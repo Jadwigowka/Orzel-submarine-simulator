@@ -130,6 +130,9 @@ class Boat_selection(arcade.View):
             text="Orp Orzeł",
             width=250
         )
+        @self.orzel.event("on_click")
+        wybierz_lodz(orzel):
+
 
 
         self.sep = arcade.gui.UIFlatButton(
@@ -141,13 +144,21 @@ class Boat_selection(arcade.View):
             text="Orp Wilk",
             width=250
         )
+        self.back = arcade.gui.UIFlatButton(
+            text="Orp Wilk",
+            width=250
+        )
+
 
         self.button_layout.add(self.orzel)
         self.button_layout.add(self.sep)
         self.button_layout.add(self.wilk)
+        self.button_layout.add(self.back)
 
         self.manager.add(self.button_layout)
-
+    def wybierz_lodz(lodz):
+        if lodz == "orzel":
+            Game_data
 class Game_view(arcade.View):
     def __init__(self, data):
         super().__init__()
@@ -160,11 +171,22 @@ class Game_view(arcade.View):
 class Game_data():
     def __init__(self):
         self.money = 4000
+        self.captain = None
         self.crew = {}
         self.boat = None
+        self.depth = 0
         self.location_x = None
         self.location_y = None
-
+        self.water_displacment = [] # Wyporność wynurzona,predkość częściowo zanurzone, wyporność na wysokości peryskopowej, wypoerność zanurzona
+        self.crew_capacity = None
+        self.prisoner_capacity = None
+        self.passager_capacity = None
+        self.officer_capacity = None
+        self.torpedo_launchers = None
+        self.front_torpedo_launchers = None
+        self.back_torpedo_launchers = None
+        self.type = None
+        self.speed = [] #prędkość wynurzona,predkość częściowo zanurzone prędkość na peryskopowej, predkość całkowite zanurzenie
 def main():
     window = MainMenu()
     arcade.run()
