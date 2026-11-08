@@ -3,6 +3,9 @@ import sys
 import random
 import arcade
 import arcade.gui
+from arcade import Window
+from arcade.color import NAVY_BLUE
+from arcade.types import RGBOrA255
 
 # Importy
 
@@ -30,13 +33,13 @@ class GameData:  # Clasa do przechowywania danych gry
         self.prisoner_capacity = None  # Ile
         self.passenger_capacity = None  # Ile pasażerów może zmieścić statek
         self.officer_capacity = None  # Ile oficerów może być na statku
-        self.torpedo_launchers = None  # Ile jest wyżutni torped
+        self.torpedo_launchers = None  # Ile jest wyrzutni torped
         self.front_torpedo_launchers = None  # Ile jest dziobowych wyrzutni torped
         self.back_torpedo_launchers = None  # Ile jest tylnych wyrzutni torped
         self.type = None  # typ łodzi(rodzina)
         self.torpedos_in_magazine = None  # Ile torped w magazynie
         self.max_torpedo_in_magazine = None  # ile maksymalnie może być
-        self.speed = []  # prędkość w wszytkich stanach  łodzi
+        self.speed = []  # prędkość w wszystkich stanach łodzi
         self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")
         self.starting_date = None  # data rozpoczęcia rozgrywki
         self.date = None  # aktualna data w grze
@@ -50,9 +53,9 @@ class GameData:  # Clasa do przechowywania danych gry
             self.prisoner_capacity = 10
             self.passenger_capacity = 5
             self.officer_capacity = 6
+            self.torpedo_launchers = 12
             self.front_torpedo_launchers = 4
             self.back_torpedo_launchers = 4
-            self.torpedo_launchers = self.front_torpedo_launchers + self.back_torpedo_launchers
             self.torpedos_in_magazine = 20
             self.max_torpedo_in_magazine = 20
             self.speed = [20, 12, 10, 9]
@@ -64,9 +67,9 @@ class GameData:  # Clasa do przechowywania danych gry
             self.prisoner_capacity = 5
             self.passenger_capacity = 3
             self.officer_capacity = 5
+            self.torpedo_launchers = 6
             self.front_torpedo_launchers = 4
             self.back_torpedo_launchers = 2
-            self.torpedo_launchers = self.front_torpedo_launchers + self.back_torpedo_launchers
             self.torpedos_in_magazine = 10
             self.max_torpedo_in_magazine = 10
             self.speed = [14.5, 10, 9, 9]
@@ -78,9 +81,9 @@ class GameData:  # Clasa do przechowywania danych gry
             self.prisoner_capacity = 10
             self.passenger_capacity = 5
             self.officer_capacity = 6
+            self.torpedo_launchers = 12
             self.front_torpedo_launchers = 4
             self.back_torpedo_launchers = 4
-            self.torpedo_launchers = self.front_torpedo_launchers + self.back_torpedo_launchers
             self.torpedos_in_magazine = 20
             self.max_torpedo_in_magazine = 20
             self.speed = [20, 12, 10, 9]
@@ -92,9 +95,9 @@ class GameData:  # Clasa do przechowywania danych gry
             self.prisoner_capacity = 10
             self.passenger_capacity = 3
             self.officer_capacity = 5
+            self.torpedo_launchers = 4
             self.front_torpedo_launchers = 4
             self.back_torpedo_launchers = 0
-            self.torpedo_launchers = self.front_torpedo_launchers + self.back_torpedo_launchers
             self.torpedos_in_magazine = 8
             self.max_torpedo_in_magazine = 8
             self.speed = [11, 10, 9, 9]
@@ -106,9 +109,9 @@ class GameData:  # Clasa do przechowywania danych gry
             self.prisoner_capacity = 10
             self.passenger_capacity = 3
             self.officer_capacity = 5
+            self.torpedo_launchers = 4
             self.front_torpedo_launchers = 4
             self.back_torpedo_launchers = 0
-            self.torpedo_launchers = self.front_torpedo_launchers + self.back_torpedo_launchers
             self.torpedos_in_magazine = 8
             self.max_torpedo_in_magazine = 8
             self.speed = [11, 10, 9, 9]
@@ -120,13 +123,26 @@ class GameData:  # Clasa do przechowywania danych gry
             self.prisoner_capacity = 10
             self.passenger_capacity = 3
             self.officer_capacity = 6
+            self.torpedo_launchers = 4
             self.front_torpedo_launchers = 4
             self.back_torpedo_launchers = 0
-            self.torpedo_launchers = self.front_torpedo_launchers + self.back_torpedo_launchers
             self.torpedos_in_magazine = 8
             self.max_torpedo_in_magazine = 8
             self.speed = [14.5, 12, 11, 11]
-
+        elif lodz == "rys":
+            self.boat = "ORP Ryś"
+            self.type = "Wilk"
+            self.water_displacement = [980, 1250]
+            self.crew_capacity = 46
+            self.prisoner_capacity = 5
+            self.passenger_capacity = 3
+            self.officer_capacity = 5
+            self.torpedo_launchers = 6
+            self.front_torpedo_launchers = 4
+            self.back_torpedo_launchers = 2
+            self.torpedos_in_magazine = 10
+            self.max_torpedo_in_magazine = 10
+            self.speed = [14.5, 10, 9, 9]
 
 class MainMenu(arcade.View):  # główne menu
     def __init__(self):  # inicjalizacja
@@ -155,7 +171,7 @@ class MainMenu(arcade.View):  # główne menu
 
         @self.exit_button.event("on_click")
         def on_exit_game(event):  # Zamknięcie aplikacji
-            arcade.exit()
+            sys.exit()
 
         self.button_layout.add(self.new_game_button)
         self.button_layout.add(self.load_game_button)
@@ -205,8 +221,8 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
         self.select_boat = arcade.gui.UIFlatButton(text="Select boat", width=250)  # Wybór łodzi
         self.select_starting_port = arcade.gui.UIFlatButton(text="Select starting port", width=250)  # Wybór portu
         self.select_difficulty = arcade.gui.UIFlatButton(text="Select difficulty", width=250)  # Wybór trudności
-        self.back_button = arcade.gui.UIFlatButton(text="Back", width=250)  # Wybór kapitana
-        self.Captain_selection = arcade.gui.UIFlatButton(text="Select captain", width=250)  # Powrót do menu
+        self.Captain_selection = arcade.gui.UIFlatButton(text="Captain Selection", width=250)  # Wybór kapitana
+        self.back_button = arcade.gui.UIFlatButton(text="Back", width=250)  # Powrót do menu
         self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")  # Tło
 
         @self.select_boat.event("on_click")
@@ -250,150 +266,212 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
         self.manager.draw()
 
 
-class BoatSelection(arcade.View):  # Widok wyboru konkretnego okrętu podwodnego
+class BoatSelection(arcade.View):
     def __init__(self, game_data: GameData):
         super().__init__()
+        self.fade_alpha = 255
+        self.fade_speed = 300
+        self.background_alpha = 0
+        self.fade_speed = 500
+        self.current_boat = None
+
         self.game_data = game_data
         self.manager = arcade.gui.UIManager()
-        self.selected_boat = None
+
         self.boat_to_hover = None
 
-        # Tekstury tła przypisane do poszczególnych okrętów.
-        self.backgrounds = {
-            "orzel": arcade.load_texture("assets/backgrounds/background_orzel.jpg"),
-            "sep": arcade.load_texture("assets/backgrounds/background_sep.jpg"),
-            "wilk": arcade.load_texture("assets/backgrounds/background_wilk.jpg"),
-            "sokol": arcade.load_texture("assets/backgrounds/background_sokol.jpg"),
-            "dzik": arcade.load_texture("assets/backgrounds/background_dzik.jpg"),
-            "jastrzab": arcade.load_texture("assets/backgrounds/background_jastrzab.jpg"),
-        }
-        self.default_background = arcade.load_texture("assets/backgrounds/background_1.jpg")
-        self.background = self.default_background
-
-        # Przyciski są po lewej stronie, a statystyki po prawej.
-        self.button_layout = arcade.gui.UIBoxLayout(
-            vertical=True,
-            space_between=10,
-            x=70,
-            y=105
+        # Tło domyślne
+        self.default_background = arcade.load_texture(
+            "assets/backgrounds/background_1.jpg"
         )
 
-        self.boat_buttons = {
-            "orzel": arcade.gui.UIFlatButton(text="ORP Orzeł", width=230),
-            "sep": arcade.gui.UIFlatButton(text="ORP Sęp", width=230),
-            "wilk": arcade.gui.UIFlatButton(text="ORP Wilk", width=230),
-            "sokol": arcade.gui.UIFlatButton(text="ORP Sokół", width=230),
-            "dzik": arcade.gui.UIFlatButton(text="ORP Dzik", width=230),
-            "jastrzab": arcade.gui.UIFlatButton(text="ORP Jastrząb", width=230),
-        }
-        self.confirm_button = arcade.gui.UIFlatButton(text="Wybierz okręt", width=230)
-        self.back_button = arcade.gui.UIFlatButton(text="Wróć", width=230)
+        self.background = self.default_background
 
-        # Kliknięcie jednostki tylko wybiera ją i pokazuje jej parametry.
-        # Przejście dalej następuje dopiero po kliknięciu „Wybierz okręt”.
-        for boat_id, button in self.boat_buttons.items():
-            button.event("on_click")(self._make_select_handler(boat_id))
-            self.button_layout.add(button)
+        # Tła poszczególnych okrętów
+        self.orzel_background = arcade.load_texture(
+            "assets/backgrounds/pictures_of_boats/background_orzel.jpg"
+        )
+        self.sep_background = arcade.load_texture(
+            "assets/backgrounds/pictures_of_boats/background_sep.jpg"
+        )
+        self.wilk_background = arcade.load_texture(
+            "assets/backgrounds/pictures_of_boats/background_wilk.jpg"
+        )
+        self.sokol_background = arcade.load_texture(
+            "assets/backgrounds/pictures_of_boats/background_sokol.jpg"
+        )
+        self.dzik_background = arcade.load_texture(
+            "assets/backgrounds/pictures_of_boats/background_dzik.jpg"
+        )
+        self.jastrzab_background = arcade.load_texture(
+            "assets/backgrounds/pictures_of_boats/background_jastrzab.jpg"
+        )
+        self.rys_background = arcade.load_texture(
+            "assets/backgrounds/pictures_of_boats/background_rys.jpg"
+        )
 
-        @self.confirm_button.event("on_click")
-        def on_confirm(event):
-            if self.selected_boat is not None:
-                self.window.show_view(GameCreation(self.game_data))
+        # Układ przycisków
+        self.button_layout = arcade.gui.UIBoxLayout(
+            vertical=False,
+            space_between=8,
+            x=100,
+            y=(HEIGHT - 500) // 2
+        )
 
-        @self.back_button.event("on_click")
+        # Przyciski okrętów
+        self.orzel = arcade.gui.UIFlatButton(text="ORP Orzeł", width=130)
+        self.sep = arcade.gui.UIFlatButton(text="ORP Sęp", width=130)
+        self.wilk = arcade.gui.UIFlatButton(text="ORP Wilk", width=130)
+        self.sokol = arcade.gui.UIFlatButton(text="ORP Sokół", width=130)
+        self.dzik = arcade.gui.UIFlatButton(text="ORP Dzik", width=130)
+        self.jastrzab = arcade.gui.UIFlatButton(text="ORP Jastrząb", width=130)
+        self.rys = arcade.gui.UIFlatButton(text="ORP Ryś", width=130)
+        self.back = arcade.gui.UIFlatButton(text="Back", width=130)
+
+        # Wybór ORP Orzeł
+        @self.orzel.event("on_click")
+        def on_orzel(event):
+            self.game_data.set_boat("orzel")
+            self.window.show_view(GameCreation(self.game_data))
+
+        # Wybór ORP Sęp
+        @self.sep.event("on_click")
+        def on_sep(event):
+            self.game_data.set_boat("sep")
+            self.window.show_view(GameCreation(self.game_data))
+
+        # Wybór ORP Wilk
+        @self.wilk.event("on_click")
+        def on_wilk(event):
+            self.game_data.set_boat("wilk")
+            self.window.show_view(GameCreation(self.game_data))
+
+        # Wybór ORP Sokół
+        @self.sokol.event("on_click")
+        def on_sokol(event):
+            self.game_data.set_boat("sokol")
+            self.window.show_view(GameCreation(self.game_data))
+
+        # Wybór ORP Dzik
+        @self.dzik.event("on_click")
+        def on_dzik(event):
+            self.game_data.set_boat("dzik")
+            self.window.show_view(GameCreation(self.game_data))
+
+        # Wybór ORP Jastrząb
+        @self.jastrzab.event("on_click")
+        def on_jastrzab(event):
+            self.game_data.set_boat("jastrzab")
+            self.window.show_view(GameCreation(self.game_data))
+
+        # Wybór ORP Ryś
+        @self.rys.event("on_click")
+        def on_rys(event):
+            self.game_data.set_boat("rys")
+            self.window.show_view(GameCreation(self.game_data))
+
+        # Powrót do konfiguracji
+        @self.back.event("on_click")
         def on_back(event):
             self.window.show_view(GameCreation(self.game_data))
 
-        self.button_layout.add(self.confirm_button)
-        self.button_layout.add(self.back_button)
+        # Dodanie przycisków do układu
+        self.button_layout.add(self.orzel)
+        self.button_layout.add(self.sep)
+        self.button_layout.add(self.wilk)
+        self.button_layout.add(self.sokol)
+        self.button_layout.add(self.dzik)
+        self.button_layout.add(self.jastrzab)
+        self.button_layout.add(self.rys)
+        self.button_layout.add(self.back)
+
         self.manager.add(self.button_layout)
 
-    def _make_select_handler(self, boat_id):
-        def on_select(event):
-            self.game_data.set_boat(boat_id)
-            self.selected_boat = boat_id
-            self.background = self.backgrounds[boat_id]
-
-        return on_select
-
-    def on_show_view(self):  # Włączenie menedżera UI
+    def on_show_view(self):
         self.manager.enable()
 
-    def on_hide_view(self):  # Wyłączenie menedżera UI
+    def on_hide_view(self):
         self.manager.disable()
 
-    def on_mouse_motion(self, x, y, dx, dy):
-        # Arcade nie udostępnia standardowego dekoratora „hover” dla UIFlatButton.
-        # Pozycję kursora sprawdzamy względem prostokątów przycisków.
-        hovered_boat = None
-        for boat_id, button in self.boat_buttons.items():
-            rect = button.rect
-            if rect.left <= x <= rect.right and rect.bottom <= y <= rect.top:
-                hovered_boat = boat_id
-                break
+    def on_update(self, delta_time):
+        def on_update(self, delta_time):
+            hovered_boat = None
 
-        self.boat_to_hover = hovered_boat
-        if hovered_boat is not None:
-            self.background = self.backgrounds[hovered_boat]
-        elif self.selected_boat is not None:
-            self.background = self.backgrounds[self.selected_boat]
+            for i, button in enumerate(self.buttons):
+                if button.hovered:
+                    hovered_boat = i
+                    break
+
+            if hovered_boat != self.current_boat:
+                self.current_boat = hovered_boat
+                self.background_alpha = 0
+
+            if self.current_boat is not None:
+                self.background_alpha = min(
+                    255,
+                    self.background_alpha + self.fade_speed * delta_time
+                )
+        if self.fade_alpha > 0:
+            self.fade_alpha -= self.fade_speed * delta_time
+            self.fade_alpha = max(0, self.fade_alpha)
+        # Sprawdzanie, nad którym przyciskiem znajduje się kursor
+        if self.orzel.hovered:
+            self.boat_to_hover = 1
+        elif self.sep.hovered:
+            self.boat_to_hover = 2
+        elif self.wilk.hovered:
+            self.boat_to_hover = 3
+        elif self.sokol.hovered:
+            self.boat_to_hover = 4
+        elif self.dzik.hovered:
+            self.boat_to_hover = 5
+        elif self.jastrzab.hovered:
+            self.boat_to_hover = 6
+        elif self.rys.hovered:
+            self.boat_to_hover = 7
         else:
-            self.background = self.default_background
+            self.boat_to_hover = None
 
-    def on_draw(self):  # Rysowanie ekranu wyboru okrętu i tabeli statystyk
+        # Ustawianie odpowiedniego tła
+        if self.boat_to_hover == 1:
+            self.background = self.orzel_background
+        elif self.boat_to_hover == 2:
+            self.background = self.sep_background
+        elif self.boat_to_hover == 3:
+            self.background = self.wilk_background
+        elif self.boat_to_hover == 4:
+            self.background = self.sokol_background
+        elif self.boat_to_hover == 5:
+            self.background = self.dzik_background
+        elif self.boat_to_hover == 6:
+            self.background = self.jastrzab_background
+        elif self.boat_to_hover == 7:
+            self.background = self.rys_background
+
+
+    def on_draw(self):
         self.clear()
+
         arcade.draw_texture_rect(
             self.background,
             arcade.rect.LBWH(0, 0, WIDTH, HEIGHT)
         )
 
-        # Przyciemnienie tła poprawia czytelność tekstu.
-        arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (0, 0, 0, 125))
         arcade.draw_text(
             "Wybierz okręt podwodny",
             WIDTH // 2,
             650,
             arcade.color.WHITE,
             28,
-            anchor_x="center",
-            bold=True
+            anchor_x="center"
         )
 
         self.manager.draw()
-
-        # Tabela aktualizuje się po kliknięciu wybranego okrętu.
-        table_x = 390
-        table_y = 515
-        arcade.draw_text("PARAMETRY OKRĘTU", table_x, table_y, arcade.color.WHITE, 22, bold=True)
-        arcade.draw_text("Parametr", table_x, table_y - 55, arcade.color.LIGHT_GRAY, 16)
-        arcade.draw_text("Wartość", table_x + 270, table_y - 55, arcade.color.LIGHT_GRAY, 16)
-        arcade.draw_line(table_x, table_y - 65, table_x + 480, table_y - 65, arcade.color.WHITE, 2)
-
-        if self.selected_boat is None:
-            arcade.draw_text(
-                "Wybierz jednostkę z listy, aby zobaczyć jej statystyki.",
-                table_x,
-                table_y - 110,
-                arcade.color.WHITE,
-                16
+        if self.fade_alpha > 0:
+            arcade.draw_lrbt_rectangle_filled(
+                0, WIDTH, 0, HEIGHT,
+                (0, 0, 0, int(self.fade_alpha))
             )
-        else:
-            data = self.game_data
-            rows = [
-                ("Okręt", data.boat),
-                ("Typ", data.type),
-                ("Wyporność naw./podw. (t)", f"{data.water_displacement[0]} / {data.water_displacement[1]}"),
-                ("Załoga", str(data.crew_capacity)),
-                ("Wyrzutnie przód/tył", f"{data.front_torpedo_launchers} / {data.back_torpedo_launchers}"),
-                ("Łączna liczba wyrzutni", str(data.torpedo_launchers)),
-                ("Torpedy w magazynie", str(data.torpedos_in_magazine)),
-                ("Prędkość nawodna (w.)", str(data.speed[0])),
-            ]
-            for index, (label, value) in enumerate(rows):
-                y = table_y - 105 - index * 38
-                arcade.draw_text(label, table_x, y, arcade.color.LIGHT_GRAY, 16)
-                arcade.draw_text(value, table_x + 270, y, arcade.color.WHITE, 16)
-
 
 class Starting_port_selection():
     def __init__(self):
@@ -408,7 +486,10 @@ class GameView(arcade.View):  # Główny widok rozgrywki
     def on_draw(self):  # Rysowanie świata gry
         self.clear()
 
-
+class Settings(arcade.View):
+    def __init__(self):
+        self.volume = 100
+        keybinds = {}
 def main():  # Główna funkcja uruchamiająca aplikację
     window = arcade.Window(WIDTH, HEIGHT, TITLE)
     menu_view = MainMenu()
