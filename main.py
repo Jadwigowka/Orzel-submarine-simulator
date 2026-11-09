@@ -233,6 +233,10 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
         def on_back(event):  # Powrót do głównego menu
             self.window.show_view(MainMenu())
 
+        @self.select_starting_port.event("on_click")
+        def on_select_starting_port(event):
+            self.window.show_view(Starting_port_selection(self.game_data))
+
         self.button_layout.add(self.select_boat)
         self.button_layout.add(self.select_starting_port)
         self.button_layout.add(self.select_difficulty)
@@ -259,7 +263,7 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
             f"Konfiguracja gry | Wybrany okręt: {wybrany_okret}",
             WIDTH // 2,
             650,
-            arcade.color.WHITE,
+            arcade.color.NAVY_BLUE,
             24,
             anchor_x="center"
         )
@@ -461,7 +465,7 @@ class BoatSelection(arcade.View):
             "Wybierz okręt podwodny",
             WIDTH // 2,
             650,
-            arcade.color.WHITE,
+            arcade.color.NAVY_BLUE,
             28,
             anchor_x="center"
         )
@@ -473,11 +477,82 @@ class BoatSelection(arcade.View):
                 (0, 0, 0, int(self.fade_alpha))
             )
 
-class Starting_port_selection():
-    def __init__(self):
+class Starting_port_selection(arcade.View):
+    def __init__(self, game_data: GameData):
         super().__init__()
+        self.game_data = game_data
+        self.manager = arcade.gui.UIManager()
+        self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")
 
+        # Układ przycisków
+        self.button_layout = arcade.gui.UIBoxLayout(
+            vertical=True,
+            space_between=15,
+            x=(WIDTH - 250) // 2,
+            y=(HEIGHT - 300) // 2
+        )
 
+        # Przyciski portów
+        self.gdynia = arcade.gui.UIFlatButton(text="Gdynia", width=250)
+        self.hel = arcade.gui.UIFlatButton(text="Hel", width=250)
+        self.rosyth = arcade.gui.UIFlatButton(text="Rosyth", width=250)
+        self.malta = arcade.gui.UIFlatButton(text="Malta", width=250)
+        self.back = arcade.gui.UIFlatButton(text="Back", width=250)
+
+        @self.gdynia.event("on_click")
+        def on_gdynia(event):
+            self.game_data.starting_port = "Gdynia"
+            self.window.show_view(GameCreation(self.game_data))
+
+        @self.hel.event("on_click")
+        def on_hel(event):
+            self.game_data.starting_port = "Hel"
+            self.window.show_view(GameCreation(self.game_data))
+
+        @self.rosyth.event("on_click")
+        def on_rosyth(event):
+            self.game_data.starting_port = "Rosyth"
+            self.window.show_view(GameCreation(self.game_data))
+
+        @self.malta.event("on_click")
+        def on_malta(event):
+            self.game_data.starting_port = "Malta"
+            self.window.show_view(GameCreation(self.game_data))
+
+        @self.back.event("on_click")
+        def on_back(event):
+            self.window.show_view(GameCreation(self.game_data))
+
+        self.button_layout.add(self.gdynia)
+        self.button_layout.add(self.hel)
+        self.button_layout.add(self.rosyth)
+        self.button_layout.add(self.malta)
+        self.button_layout.add(self.back)
+        self.manager.add(self.button_layout)
+
+    def on_show_view(self):
+        arcade.set_background_color(arcade.color.NAVY_BLUE)
+        self.manager.enable()
+
+    def on_hide_view(self):
+        self.manager.disable()
+
+    def on_draw(self):
+        self.clear()
+        arcade.draw_texture_rect(
+            self.background,
+            arcade.rect.LBWH(0, 0, WIDTH, HEIGHT)
+        )
+        arcade.draw_text(
+            "Wybierz port startowy",
+            WIDTH // 2,
+            650,
+            arcade.color.NAVY_BLUE,
+            28,
+            anchor_x="center",
+            bold=True
+        )
+        self.manager.draw()
 class GameView(arcade.View):  # Główny widok rozgrywki
     def __init__(self, data: GameData):
         super().__init__()
