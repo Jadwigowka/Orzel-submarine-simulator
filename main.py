@@ -782,6 +782,7 @@ class GameView(arcade.View):
         self.speed_level = 0
         self.max_speed = float(data.speed[0]) if data.speed else 0.0
         self.depth_step = 5.0
+        self.scene_time = 0.0
 
     def on_show_view(self):
         arcade.set_background_color((5, 22, 35))
@@ -816,6 +817,7 @@ class GameView(arcade.View):
         self.pressed_keys.discard(symbol)
 
     def on_update(self, delta_time):
+        self.scene_time += delta_time
         self.data.game_minutes += delta_time
         current_speed = self.max_speed * self.speed_level / 4
 
@@ -872,6 +874,77 @@ class GameView(arcade.View):
             left + 12, bottom + 7, UI_COLORS["muted"], 12
         )
 
+    def draw_stylized_3d_scene(self):
+        # Stylizowana scena 2.5D: perspektywa, horyzont, fale i model okrętu.
+        x1, x2 = 45, 795
+        y1, y2 = 145, 585
+        draw_panel(x1, y1, x2 - x1, y2 - y1)
+
+        # Niebo i odległy horyzont.
+        arcade.draw_lrbt_rectangle_filled(x1 + 8, x2 - 8, 355, y2 - 8, (91, 145, 169, 255))
+        arcade.draw_lrbt_rectangle_filled(x1 + 8, x2 - 8, 335, 355, (177, 190, 177, 255))
+        arcade.draw_circle_filled(675, 500, 27, (238, 210, 145, 255))
+
+        # Dalekie pasma chmur.
+        for cx, cy, width in ((170, 500, 90), (350, 535, 125), (535, 475, 75)):
+            arcade.draw_ellipse_filled(cx, cy, width, 15, (185, 202, 198, 120))
+
+        # Woda: kolejne pasma mają różną wysokość, co daje wrażenie perspektywy.
+        arcade.draw_lrbt_rectangle_filled(x1 + 8, x2 - 8, y1 + 8, 355, (19, 83, 105, 255))
+        for row in range(9):
+            y = 345 - row * 22
+            spread = 1.0 + row * 0.16
+            for col in range(7):
+                wx = x1 + 45 + col * 103 + math.sin(self.scene_time * 1.4 + row + col) * 9
+                half = (13 + (row * 2)) * spread
+                arcade.draw_line(wx - half, y, wx + half, y + math.sin(self.scene_time + col) * 2,
+                                 (93, 164, 174, 150), 1 + row * 0.12)
+
+        # Kilwater i kadłub. Po zanurzeniu sylwetka schodzi niżej i stopniowo znika.
+        depth_ratio = min(1.0, max(0.0, self.data.depth / 40.0))
+        boat_y = 292 - depth_ratio * 115
+        visibility = max(45, int(255 - depth_ratio * 205))
+        hull = (30, 48, 57, visibility)
+        detail = (155, 174, 171, visibility)
+        wake_y = boat_y - 4
+        if depth_ratio < 0.82:
+            for i in range(4):
+                spread = 38 + i * 22
+                arcade.draw_line(390 - spread, wake_y - i * 5, 390 - spread - 18, wake_y - 12 - i * 5,
+                                 (180, 218, 218, max(35, visibility - i * 35)), 2)
+                arcade.draw_line(390 + spread, wake_y - i * 5, 390 + spread + 18, wake_y - 12 - i * 5,
+                                 (180, 218, 218, max(35, visibility - i * 35)), 2)
+
+        # Kadłub w widoku bocznym z dziobem skierowanym w prawo.
+        arcade.draw_polygon_filled(
+            [(255, boat_y), (278, boat_y + 17), (475, boat_y + 17),
+             (525, boat_y + 7), (545, boat_y), (525, boat_y - 10),
+             (470, boat_y - 17), (300, boat_y - 17), (265, boat_y - 9)],
+            hull
+        )
+        arcade.draw_line(278, boat_y + 2, 520, boat_y + 2, detail, 2)
+        arcade.draw_polygon_filled(
+            [(355, boat_y + 15), (375, boat_y + 15), (385, boat_y + 38),
+             (420, boat_y + 38), (432, boat_y + 15)],
+            hull
+        )
+        arcade.draw_line(402, boat_y + 38, 402, boat_y + 58, detail, 3)
+        arcade.draw_line(395, boat_y + 48, 409, boat_y + 48, detail, 2)
+        arcade.draw_circle_filled(385, boat_y + 5, 3, (205, 190, 125, visibility))
+
+        # Gdy okręt schodzi głębiej, rysujemy delikatne bąble.
+        if self.data.depth > 0:
+            for i in range(5):
+                bx = 555 + i * 13 + math.sin(self.scene_time * 2 + i) * 5
+                by = boat_y - 8 + ((self.scene_time * 18 + i * 17) % 70)
+                arcade.draw_circle_outline(bx, by, 2 + i % 2, (160, 205, 210, 130), 1)
+
+        draw_panel(62, 160, 250, 62)
+        arcade.draw_text("WIDOK Z ZEWNĄTRZ", 78, 195, UI_COLORS["text"], 13, bold=True)
+        mode = "NA POWIERZCHNI" if self.data.depth <= 1 else f"ZANURZENIE: {self.data.depth:.0f} m"
+        arcade.draw_text(mode, 78, 174, UI_COLORS["muted"], 12)
+        arcade.draw_text("KAMERA  |  WIDOK BOCZNY", 775, 565, UI_COLORS["text"], 10, anchor_x="right")
+
     def on_draw(self):
         self.clear()
         arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (4, 17, 29, 255))
@@ -885,7 +958,7 @@ class GameView(arcade.View):
             WIDTH // 2, 628, UI_COLORS["muted"], 15, anchor_x="center"
         )
 
-        self.draw_navigation_map()
+        self.draw_stylized_3d_scene()
 
         draw_panel(825, 145, 410, 440)
         arcade.draw_text("PARAMETRY OKRĘTU", 850, 545, UI_COLORS["text"], 19, bold=True)
