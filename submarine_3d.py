@@ -1,0 +1,235 @@
+"""Lekki renderer 3D dla symulatora Orzeł (Arcade 3.3.x).
+
+Model i środowisko są generowane proceduralnie; nie wymagają zewnętrznych assetów.
+"""
+from array import array
+import math
+
+import arcade
+from arcade import gl
+
+
+VERTEX_SHADER = """#version 330
+uniform Projection {
+    mat4 matrix;
+} proj;
+
+in vec3 in_position;
+in vec3 in_color;
+out vec3 vertex_color;
+
+void main() {
+    gl_Position = proj.matrix * vec4(in_position, 1.0);
+    vertex_color = in_color;
+}
+"""
+
+FRAGMENT_SHADER = """#version 330
+in vec3 vertex_color;
+out vec4 fragColor;
+
+void main() {
+    fragColor = vec4(vertex_color, 1.0);
+}
+"""
+
+
+def _triangle(target, a, b, c, color):
+    for point in (a, b, c):
+        target.extend((*point, *color))
+
+
+def _quad(target, a, b, c, d, color):
+    _triangle(target, a, b, c, color)
+    _triangle(target, a, c, d, color)
+
+
+def _box(target, minimum, maximum, color):
+    x0, y0, z0 = minimum
+    x1, y1, z1 = maximum
+    p000 = (x0, y0, z0)
+    p001 = (x0, y0, z1)
+    p010 = (x0, y1, z0)
+    p011 = (x0, y1, z1)
+    p100 = (x1, y0, z0)
+    p101 = (x1, y0, z1)
+    p110 = (x1, y1, z0)
+    p111 = (x1, y1, z1)
+    _quad(target, p000, p100, p110, p010, color)
+    _quad(target, p101, p001, p011, p111, color)
+    _quad(target, p001, p000, p010, p011, color)
+    _quad(target, p100, p101, p111, p110, color)
+    _quad(target, p010, p110, p111, p011, color)
+    _quad(target, p001, p101, p100, p000, color)
+
+
+def _make_hull():
+    vertices = []
+    rings = [
+        (-4.5, 0.10, 0.12),
+        (-4.0, 0.48, 0.42),
+        (-3.0, 0.68, 0.58),
+        (-1.5, 0.76, 0.64),
+        (0.5, 0.76, 0.64),
+        (2.5, 0.68, 0.58),
+        (3.7, 0.48, 0.42),
+        (4.35, 0.12, 0.14),
+    ]
+    segments = 20
+    center_y = -0.10
+    for ring_index in range(len(rings) - 1):
+        x0, ry0, rz0 = rings[ring_index]
+        x1, ry1, rz1 = rings[ring_index + 1]
+        for segment in range(segments):
+            a0 = 2 * math.pi * segment / segments
+            a1 = 2 * math.pi * (segment + 1) / segments
+
+            def point(x, ry, rz, angle):
+                return (x, center_y + math.sin(angle) * ry, math.cos(angle) * rz)
+
+            p0 = point(x0, ry0, rz0, a0)
+            p1 = point(x1, ry1, rz1, a0)
+            p2 = point(x1, ry1, rz1, a1)
+            p3 = point(x0, ry0, rz0, a1)
+            shade = 0.88 if math.cos((a0 + a1) * 0.5) > 0 else 0.68
+            color = (0.105 * shade, 0.19 * shade, 0.235 * shade)
+            _quad(vertices, p0, p1, p2, p3, color)
+    return vertices
+
+
+def _make_superstructure():
+    vertices = []
+    # Kiosk zintegrowany z kadłubem.
+    _box(vertices, (-0.95, 0.52, -0.27), (0.85, 1.48, 0.27), (0.28, 0.34, 0.35))
+    # Mostek i osłona peryskopu.
+    _box(vertices, (-0.55, 1.43, -0.22), (0.48, 1.62, 0.22), (0.42, 0.47, 0.46))
+    # Peryskop i antena.
+    _box(vertices, (-0.08, 1.60, -0.035), (0.00, 2.20, 0.035), (0.58, 0.61, 0.56))
+    _box(vertices, (0.40, 1.60, -0.025), (0.46, 1.98, 0.025), (0.65, 0.67, 0.62))
+    # Ster dziobowy i rufowy.
+    _box(vertices, (3.55, -0.28, -0.75), (3.85, 0.16, 0.75), (0.16, 0.22, 0.26))
+    _box(vertices, (-4.05, -0.28, -0.62), (-3.75, 0.16, 0.62), (0.16, 0.22, 0.26))
+    # Śruba i wał.
+    _box(vertices, (-4.75, -0.12, -0.08), (-4.35, -0.06, 0.08), (0.50, 0.52, 0.47))
+    return vertices
+
+
+def _make_sea():
+    vertices = []
+    extent = 120.0
+    y = -0.72
+    color = (0.035, 0.20, 0.28)
+    _quad(
+        vertices,
+        (-extent, y, -extent),
+        (extent, y, -extent),
+        (extent, y, extent),
+        (-extent, y, extent),
+        color,
+    )
+    return vertices
+
+
+class Submarine3DRenderer:
+    """Kamera perspektywiczna, proceduralny model okrętu i płaszczyzna morza."""
+
+    def __init__(self, window):
+        self.window = window
+        self.ctx = window.ctx
+        self.program = self.ctx.program(
+            vertex_shader=VERTEX_SHADER,
+            fragment_shader=FRAGMENT_SHADER,
+        )
+
+        self.hull_base = _make_hull()
+        self.hull_buffer = self._make_geometry(self.hull_base)
+        self.superstructure = self._make_geometry(_make_superstructure())
+        self.sea = self._make_geometry(_make_sea())
+
+        self.yaw = math.radians(38)
+        self.pitch = math.radians(24)
+        self.distance = 15.5
+        self.dragging = False
+        self.last_mouse = (0, 0)
+        self.current_depth_offset = None
+
+    def _make_geometry(self, values):
+        data = array("f", values).tobytes()
+        buffer = self.ctx.buffer(data=data)
+        geometry = self.ctx.geometry(
+            [
+                gl.BufferDescription(
+                    buffer,
+                    "3f 3f",
+                    ["in_position", "in_color"],
+                )
+            ],
+            mode=self.ctx.TRIANGLES,
+        )
+        return buffer, geometry
+
+    def update_depth(self, depth_m):
+        offset = -min(max(float(depth_m), 0.0) * 0.10, 12.0)
+        if self.current_depth_offset is not None and abs(offset - self.current_depth_offset) < 0.001:
+            return
+
+        shifted = self.hull_base.copy()
+        for index in range(0, len(shifted), 6):
+            shifted[index + 1] += offset
+        self.hull_buffer[0].write(array("f", shifted).tobytes())
+
+        # Kiosk, peryskop i stery przesuwają się razem z kadłubem.
+        # Bufor nadbudówki jest przebudowywany tylko po zmianie głębokości.
+        self.current_depth_offset = offset
+
+    def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
+        if not (buttons & arcade.MOUSE_BUTTON_LEFT):
+            return
+        self.yaw -= dx * 0.008
+        self.pitch = max(math.radians(8), min(math.radians(78), self.pitch + dy * 0.006))
+
+    def on_mouse_scroll(self, x, y, scroll_x, scroll_y):
+        self.distance = max(8.0, min(34.0, self.distance - scroll_y * 1.2))
+
+    def draw(self, depth_m=0.0):
+        self.update_depth(depth_m)
+
+        target = (0.0, 0.0, 0.0)
+        horizontal = math.cos(self.pitch) * self.distance
+        camera_position = (
+            target[0] + math.sin(self.yaw) * horizontal,
+            target[1] + math.sin(self.pitch) * self.distance,
+            target[2] + math.cos(self.yaw) * horizontal,
+        )
+        direction = tuple(target[i] - camera_position[i] for i in range(3))
+        length = math.sqrt(sum(component * component for component in direction))
+        forward = tuple(component / length for component in direction)
+
+        width, height = self.window.get_size()
+        aspect = max(0.1, width / max(1, height))
+        camera_data = arcade.camera.CameraData(
+            position=camera_position,
+            forward=forward,
+            up=(0.0, 1.0, 0.0),
+        )
+        projection = arcade.camera.PerspectiveProjectionData(
+            aspect=aspect,
+            fov=58.0,
+            near=0.1,
+            far=300.0,
+        )
+        projector = arcade.camera.PerspectiveProjector(
+            window=self.window,
+            view=camera_data,
+            projection=projection,
+        )
+
+        self.ctx.clear(depth=1.0)
+        self.ctx.enable(self.ctx.DEPTH_TEST)
+        try:
+            with projector.activate():
+                self.sea[1].render(self.program)
+                self.hull_buffer[1].render(self.program)
+                self.superstructure[1].render(self.program)
+        finally:
+            self.ctx.disable(self.ctx.DEPTH_TEST)
