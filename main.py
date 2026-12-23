@@ -1,6 +1,7 @@
 # Importy
 import sys
 import random
+import math
 import arcade
 import arcade.gui
 from arcade import Window
@@ -14,6 +15,46 @@ WIDTH = 1280  # Szerokość
 HEIGHT = 720  # Wyskość
 TITLE = "Orzeł - The Submarine Simulator"  # Tytuł okna
 # Zmienne
+
+
+
+UI_COLORS = {
+    "panel": (7, 27, 44, 225), "button": (18, 68, 91, 255),
+    "hover": (28, 112, 137, 255), "text": (235, 246, 248, 255),
+    "muted": (177, 204, 211, 255)
+}
+
+def make_button(text, width=250, height=52):
+    clear = (0, 0, 0, 0)
+    style = {
+        "normal": arcade.gui.UIFlatButton.UIStyle(font_size=16, font_name=("Arial",), font_color=UI_COLORS["text"], bg=clear),
+        "hover": arcade.gui.UIFlatButton.UIStyle(font_size=16, font_name=("Arial",), font_color=(255, 255, 255, 255), bg=clear),
+        "press": arcade.gui.UIFlatButton.UIStyle(font_size=16, font_name=("Arial",), font_color=(255, 255, 255, 255), bg=clear),
+        "disabled": arcade.gui.UIFlatButton.UIStyle(font_size=16, font_name=("Arial",), font_color=UI_COLORS["muted"], bg=clear),
+    }
+    return make_button(text=text, width=width, height=height, style=style)
+
+def draw_rounded_box(x, y, width, height, color, radius=12):
+    radius = min(radius, width / 2, height / 2)
+    points = []
+    for cx, cy, start in (
+        (x + width - radius, y + radius, -90),
+        (x + width - radius, y + height - radius, 0),
+        (x + radius, y + height - radius, 90),
+        (x + radius, y + radius, 180),
+    ):
+        for step in range(5):
+            angle = math.radians(start + step * 90 / 4)
+            points.append((cx + math.cos(angle) * radius, cy + math.sin(angle) * radius))
+    arcade.draw_polygon_filled(points, color)
+
+def draw_button_group(*buttons):
+    for button in buttons:
+        color = UI_COLORS["hover"] if button.hovered else UI_COLORS["button"]
+        draw_rounded_box(button.x, button.y, button.width, button.height, color)
+
+def draw_panel(x, y, width, height):
+    draw_rounded_box(x, y, width, height, UI_COLORS["panel"], 16)
 
 
 print(f"Arcade version: {arcade.__version__}")  # Sprawdzenie wersji Arcade (Silnika)
@@ -153,14 +194,14 @@ class MainMenu(arcade.View):  # główne menu
         self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")  # Załadowania tła
         self.button_layout = arcade.gui.UIBoxLayout(
             vertical=True,
-            space_between=20,
-            x=(WIDTH - 250) // 2,
-            y=(HEIGHT - 250) // 2
+            space_between=16,
+            x=(WIDTH - 280) // 2,
+            y=205
         )
 
-        self.new_game_button = arcade.gui.UIFlatButton(text="NEW GAME", width=250)  # Przycisk nowej gry
-        self.load_game_button = arcade.gui.UIFlatButton(text="LOAD GAME", width=250)  # Przycisk wczytywania gry
-        self.exit_button = arcade.gui.UIFlatButton(text="EXIT", width=250)  # Przycisk wyjścia
+        self.new_game_button = make_button(text="NEW GAME", width=280, height=58)  # Przycisk nowej gry
+        self.load_game_button = make_button(text="LOAD GAME", width=280, height=58)  # Przycisk wczytywania gry
+        self.exit_button = make_button(text="EXIT", width=280, height=58)  # Przycisk wyjścia
 
         @self.new_game_button.event("on_click")
         def on_new_game(event):  # Rozpoczęcie nowej gry
@@ -195,6 +236,7 @@ class MainMenu(arcade.View):  # główne menu
             arcade.rect.LBWH(0, 0, WIDTH, HEIGHT)
         )
 
+        draw_button_group(self.new_game_button, self.load_game_button, self.exit_button)
         self.manager.draw()
         arcade.draw_text(
             TITLE,
@@ -215,17 +257,17 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
 
         self.button_layout = arcade.gui.UIBoxLayout(
             vertical=True,
-            space_between=20,
-            x=(WIDTH - 250) // 2,
-            y=(HEIGHT - 250) // 2
+            space_between=14,
+            x=105,
+            y=105
         )
 
-        self.select_boat = arcade.gui.UIFlatButton(text="Select boat", width=250)  # Wybór łodzi
-        self.select_starting_port = arcade.gui.UIFlatButton(text="Select starting port", width=250)  # Wybór portu
-        self.select_difficulty = arcade.gui.UIFlatButton(text="Select difficulty", width=250)  # Wybór trudności
-        self.Captain_selection = arcade.gui.UIFlatButton(text="Captain Selection", width=250)  # Wybór kapitana
-        self.start_mission_button = arcade.gui.UIFlatButton(text="START MISSION", width=250)
-        self.back_button = arcade.gui.UIFlatButton(text="Back", width=250)  # Powrót do menu
+        self.select_boat = make_button(text="Select boat", width=250)  # Wybór łodzi
+        self.select_starting_port = make_button(text="Select starting port", width=250)  # Wybór portu
+        self.select_difficulty = make_button(text="Select difficulty", width=250)  # Wybór trudności
+        self.Captain_selection = make_button(text="Captain Selection", width=250)  # Wybór kapitana
+        self.start_mission_button = make_button(text="START MISSION", width=250)
+        self.back_button = make_button(text="Back", width=250)  # Powrót do menu
         self.message = ""
         self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")  # Tło
 
@@ -292,12 +334,13 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
         captain = self.game_data.captain or "Brak"
         arcade.draw_text(
             f"Konfiguracja misji | Okręt: {wybrany_okret}",
-            WIDTH // 2, 650, arcade.color.NAVY_BLUE, 24, anchor_x="center"
+            WIDTH // 2, 660, UI_COLORS["text"], 25, anchor_x="center", bold=True
         )
         arcade.draw_text(
             f"Port: {port}   Kapitan: {captain}   Trudność: {self.game_data.difficulty}",
-            WIDTH // 2, 610, arcade.color.NAVY_BLUE, 18, anchor_x="center"
+            WIDTH // 2, 620, UI_COLORS["muted"], 16, anchor_x="center"
         )
+        draw_button_group(self.select_boat, self.select_starting_port, self.select_difficulty, self.Captain_selection, self.start_mission_button, self.back_button)
         self.manager.draw()
         if self.message:
             arcade.draw_text(
@@ -312,7 +355,8 @@ class BoatSelection(arcade.View):
         self.fade_alpha = 255
         self.fade_speed = 300
         self.background_alpha = 0
-        self.fade_speed = 500
+        self.transition_alpha = 0
+        self.preview_key = None
         self.current_boat = None
 
         self.game_data = game_data
@@ -354,19 +398,19 @@ class BoatSelection(arcade.View):
         self.button_layout = arcade.gui.UIBoxLayout(
             vertical=False,
             space_between=8,
-            x=100,
-            y=(HEIGHT - 500) // 2
+            x=38,
+            y=85
         )
 
         # Przyciski okrętów
-        self.orzel = arcade.gui.UIFlatButton(text="ORP Orzeł", width=130)
-        self.sep = arcade.gui.UIFlatButton(text="ORP Sęp", width=130)
-        self.wilk = arcade.gui.UIFlatButton(text="ORP Wilk", width=130)
-        self.sokol = arcade.gui.UIFlatButton(text="ORP Sokół", width=130)
-        self.dzik = arcade.gui.UIFlatButton(text="ORP Dzik", width=130)
-        self.jastrzab = arcade.gui.UIFlatButton(text="ORP Jastrząb", width=130)
-        self.rys = arcade.gui.UIFlatButton(text="ORP Ryś", width=130)
-        self.back = arcade.gui.UIFlatButton(text="Back", width=130)
+        self.orzel = make_button(text="ORP Orzeł", width=140, height=50)
+        self.sep = make_button(text="ORP Sęp", width=130)
+        self.wilk = make_button(text="ORP Wilk", width=130)
+        self.sokol = make_button(text="ORP Sokół", width=130)
+        self.dzik = make_button(text="ORP Dzik", width=130)
+        self.jastrzab = make_button(text="ORP Jastrząb", width=130)
+        self.rys = make_button(text="ORP Ryś", width=130)
+        self.back = make_button(text="Back", width=130)
 
         # Wybór ORP Orzeł
         @self.orzel.event("on_click")
@@ -434,43 +478,30 @@ class BoatSelection(arcade.View):
         self.manager.disable()
 
     def on_update(self, delta_time):
-        # Płynne zanikanie czarnej nakładki po wejściu do widoku.
         if self.fade_alpha > 0:
-            self.fade_alpha -= self.fade_speed * delta_time
-            self.fade_alpha = max(0, self.fade_alpha)
-        # Sprawdzanie, nad którym przyciskiem znajduje się kursor
-        if self.orzel.hovered:
-            self.boat_to_hover = 1
-        elif self.sep.hovered:
-            self.boat_to_hover = 2
-        elif self.wilk.hovered:
-            self.boat_to_hover = 3
-        elif self.sokol.hovered:
-            self.boat_to_hover = 4
-        elif self.dzik.hovered:
-            self.boat_to_hover = 5
-        elif self.jastrzab.hovered:
-            self.boat_to_hover = 6
-        elif self.rys.hovered:
-            self.boat_to_hover = 7
-        else:
-            self.boat_to_hover = None
+            self.fade_alpha = max(0, self.fade_alpha - self.fade_speed * delta_time)
 
-        # Ustawianie odpowiedniego tła
-        if self.boat_to_hover == 1:
-            self.background = self.orzel_background
-        elif self.boat_to_hover == 2:
-            self.background = self.sep_background
-        elif self.boat_to_hover == 3:
-            self.background = self.wilk_background
-        elif self.boat_to_hover == 4:
-            self.background = self.sokol_background
-        elif self.boat_to_hover == 5:
-            self.background = self.dzik_background
-        elif self.boat_to_hover == 6:
-            self.background = self.jastrzab_background
-        elif self.boat_to_hover == 7:
-            self.background = self.rys_background
+        hovered = None
+        for key, button, texture in (
+            ("orzel", self.orzel, self.orzel_background),
+            ("sep", self.sep, self.sep_background),
+            ("wilk", self.wilk, self.wilk_background),
+            ("sokol", self.sokol, self.sokol_background),
+            ("dzik", self.dzik, self.dzik_background),
+            ("jastrzab", self.jastrzab, self.jastrzab_background),
+            ("rys", self.rys, self.rys_background),
+        ):
+            if button.hovered:
+                hovered = (key, texture)
+                break
+
+        new_key = hovered[0] if hovered else None
+        if new_key != self.preview_key:
+            self.preview_key = new_key
+            self.background = hovered[1] if hovered else self.default_background
+            self.transition_alpha = 115
+
+        self.transition_alpha = max(0, self.transition_alpha - 420 * delta_time)
 
 
     def on_draw(self):
@@ -490,12 +521,35 @@ class BoatSelection(arcade.View):
             anchor_x="center"
         )
 
+        preview = {
+            "orzel": ("ORP Orzeł", "Orzeł", "1100 / 1473 t", "60", "20 w.", "4 dziobowe / 4 rufowe", "20"),
+            "sep": ("ORP Sęp", "Orzeł", "1100 / 1473 t", "60", "20 w.", "4 dziobowe / 4 rufowe", "20"),
+            "wilk": ("ORP Wilk", "Wilk", "980 / 1250 t", "46", "14,5 w.", "4 dziobowe / 2 rufowe", "10"),
+            "sokol": ("ORP Sokół", "U", "540 / 735 t", "33", "11 w.", "4 dziobowe / brak rufowych", "8"),
+            "dzik": ("ORP Dzik", "U", "540 / 735 t", "33", "11 w.", "4 dziobowe / brak rufowych", "8"),
+            "jastrzab": ("ORP Jastrząb", "S-1", "800 / 1062 t", "38", "14,5 w.", "4 dziobowe / brak rufowych", "8"),
+            "rys": ("ORP Ryś", "Wilk", "980 / 1250 t", "46", "14,5 w.", "4 dziobowe / 2 rufowe", "10"),
+        }
+        if self.preview_key in preview:
+            name, boat_type, displacement, crew, speed, launchers, torpedoes = preview[self.preview_key]
+            draw_panel(28, 300, 390, 285)
+            arcade.draw_text(name, 52, 545, UI_COLORS["text"], 23, bold=True)
+            arcade.draw_text(f"Typ: {boat_type}", 52, 500, UI_COLORS["muted"], 17)
+            arcade.draw_text(f"Wyporność: {displacement}", 52, 465, UI_COLORS["text"], 16)
+            arcade.draw_text(f"Załoga: {crew}", 52, 430, UI_COLORS["text"], 16)
+            arcade.draw_text(f"Prędkość maks.: {speed}", 52, 395, UI_COLORS["text"], 16)
+            arcade.draw_text(f"Wyrzutnie: {launchers}", 52, 360, UI_COLORS["text"], 15)
+            arcade.draw_text(f"Torpedy w magazynie: {torpedoes}", 52, 325, UI_COLORS["text"], 15)
+        else:
+            draw_panel(28, 420, 390, 145)
+            arcade.draw_text("Najedź na okręt, aby zobaczyć jego statystyki", 52, 490, UI_COLORS["text"], 16, width=340, multiline=True)
+
+        draw_button_group(self.orzel, self.sep, self.wilk, self.sokol, self.dzik, self.jastrzab, self.rys, self.back)
         self.manager.draw()
+        if self.transition_alpha > 0:
+            arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (0, 10, 18, int(self.transition_alpha)))
         if self.fade_alpha > 0:
-            arcade.draw_lrbt_rectangle_filled(
-                0, WIDTH, 0, HEIGHT,
-                (0, 0, 0, int(self.fade_alpha))
-            )
+            arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (0, 0, 0, int(self.fade_alpha)))
 
 class Starting_port_selection(arcade.View):
     def __init__(self, game_data: GameData):
@@ -507,17 +561,17 @@ class Starting_port_selection(arcade.View):
         # Układ przycisków
         self.button_layout = arcade.gui.UIBoxLayout(
             vertical=True,
-            space_between=15,
-            x=(WIDTH - 250) // 2,
-            y=(HEIGHT - 300) // 2
+            space_between=12,
+            x=(WIDTH - 280) // 2,
+            y=145
         )
 
         # Przyciski portów
-        self.gdynia = arcade.gui.UIFlatButton(text="Gdynia", width=250)
-        self.hel = arcade.gui.UIFlatButton(text="Hel", width=250)
-        self.rosyth = arcade.gui.UIFlatButton(text="Rosyth", width=250)
-        self.malta = arcade.gui.UIFlatButton(text="Malta", width=250)
-        self.back = arcade.gui.UIFlatButton(text="Back", width=250)
+        self.gdynia = make_button(text="Gdynia", width=250)
+        self.hel = make_button(text="Hel", width=250)
+        self.rosyth = make_button(text="Rosyth", width=250)
+        self.malta = make_button(text="Malta", width=250)
+        self.back = make_button(text="Back", width=250)
 
         @self.gdynia.event("on_click")
         def on_gdynia(event):
@@ -583,16 +637,16 @@ class CaptainSelection(arcade.View):
         self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")
         self.layout = arcade.gui.UIBoxLayout(
             vertical=True,
-            space_between=18,
-            x=(WIDTH - 350) // 2,
-            y=(HEIGHT - 180) // 2
+            space_between=14,
+            x=(WIDTH - 360) // 2,
+            y=215
         )
         self.name_input = arcade.gui.UIInputText(
             width=350, height=45, text=self.game_data.captain or "",
             font_size=20, text_color=arcade.color.BLACK
         )
-        self.save_button = arcade.gui.UIFlatButton(text="Save captain", width=350)
-        self.back_button = arcade.gui.UIFlatButton(text="Back", width=350)
+        self.save_button = make_button(text="Save captain", width=350)
+        self.back_button = make_button(text="Back", width=350)
 
         @self.save_button.event("on_click")
         def on_save(event):
@@ -625,10 +679,11 @@ class CaptainSelection(arcade.View):
             "Wpisz imię i nazwisko kapitana",
             WIDTH // 2, 600, arcade.color.NAVY_BLUE, 26, anchor_x="center"
         )
+        draw_button_group(self.save_button, self.back_button)
         self.manager.draw()
 
 
-class GameView(arcade.View):  # Główny widok rozgrywki
+class GameView(arcade.View):
     def __init__(self, data: GameData):
         super().__init__()
         self.data = data
@@ -637,42 +692,33 @@ class GameView(arcade.View):  # Główny widok rozgrywki
     def on_show_view(self):
         arcade.set_background_color(arcade.color.NAVY_BLUE)
 
-    def on_draw(self):  # Podstawowy panel stanu okrętu
+    def on_draw(self):
         self.clear()
-        arcade.draw_texture_rect(
-            self.background, arcade.rect.LBWH(0, 0, WIDTH, HEIGHT)
-        )
-        arcade.draw_text(
-            "ORZEŁ - THE SUBMARINE SIMULATOR",
-            WIDTH // 2, 665, arcade.color.WHITE, 26, anchor_x="center", bold=True
-        )
-        arcade.draw_text(
-            self.data.boat or "Nieznany okręt",
-            70, 590, arcade.color.WHITE, 24, bold=True
-        )
-        arcade.draw_text(f"Kapitan: {self.data.captain}", 70, 545, arcade.color.WHITE, 18)
-        arcade.draw_text(f"Port początkowy: {self.data.starting_port}", 70, 510, arcade.color.WHITE, 18)
-        arcade.draw_text(f"Poziom trudności: {self.data.difficulty}", 70, 475, arcade.color.WHITE, 18)
-        arcade.draw_text("STAN OKRĘTU", 70, 400, arcade.color.WHITE, 20, bold=True)
-        arcade.draw_text(f"Zanurzenie: {self.data.depth} m", 70, 360, arcade.color.WHITE, 18)
-        arcade.draw_text(
-            f"Wyporność: {self.data.water_displacement[0]} t (powierzchnia) / "
-            f"{self.data.water_displacement[1]} t (zanurzenie)",
-            70, 325, arcade.color.WHITE, 16
-        )
-        arcade.draw_text(f"Prędkość maksymalna: {self.data.speed[0]} w.", 70, 290, arcade.color.WHITE, 18)
-        arcade.draw_text(
-            f"Wyrzutnie torped: {self.data.front_torpedo_launchers} dziobowe / "
-            f"{self.data.back_torpedo_launchers} rufowe",
-            70, 255, arcade.color.WHITE, 18
-        )
-        arcade.draw_text(
-            f"Torpedy w magazynie: {self.data.torpedos_in_magazine}/"
-            f"{self.data.max_torpedo_in_magazine}",
-            70, 220, arcade.color.WHITE, 18
-        )
-        arcade.draw_text(f"Załoga: 0/{self.data.crew_capacity}", 70, 185, arcade.color.WHITE, 18)
-        arcade.draw_text(f"Budżet: {self.data.money}", 70, 150, arcade.color.WHITE, 18)
+        arcade.draw_texture_rect(self.background, arcade.rect.LBWH(0, 0, WIDTH, HEIGHT))
+        arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (3, 18, 30, 155))
+        arcade.draw_text("ORZEŁ — CENTRUM DOWODZENIA", WIDTH // 2, 665, UI_COLORS["text"], 27, anchor_x="center", bold=True)
+        arcade.draw_text(f"{self.data.boat}   |   Kapitan: {self.data.captain}", WIDTH // 2, 625, UI_COLORS["muted"], 17, anchor_x="center")
+
+        draw_panel(45, 330, 555, 245)
+        arcade.draw_text("DANE MISJI", 75, 535, UI_COLORS["text"], 20, bold=True)
+        arcade.draw_text(f"Port początkowy: {self.data.starting_port}", 75, 485, UI_COLORS["muted"], 17)
+        arcade.draw_text(f"Poziom trudności: {self.data.difficulty}", 75, 445, UI_COLORS["muted"], 17)
+        arcade.draw_text(f"Budżet: {self.data.money} zł", 75, 405, UI_COLORS["text"], 19, bold=True)
+
+        draw_panel(630, 330, 605, 245)
+        arcade.draw_text("PARAMETRY OKRĘTU", 660, 535, UI_COLORS["text"], 20, bold=True)
+        arcade.draw_text(f"Zanurzenie: {self.data.depth} m", 660, 485, UI_COLORS["muted"], 17)
+        arcade.draw_text(f"Wyporność: {self.data.water_displacement[0]} t naw./ {self.data.water_displacement[1]} t pod wodą", 660, 445, UI_COLORS["muted"], 16)
+        arcade.draw_text(f"Prędkość maksymalna: {self.data.speed[0]} w.", 660, 405, UI_COLORS["muted"], 17)
+
+        draw_panel(45, 80, 1190, 205)
+        arcade.draw_text("UZBROJENIE I ZAŁOGA", 75, 245, UI_COLORS["text"], 20, bold=True)
+        arcade.draw_text(f"Wyrzutnie: {self.data.front_torpedo_launchers} dziobowe / {self.data.back_torpedo_launchers} rufowe", 75, 195, UI_COLORS["muted"], 17)
+        arcade.draw_text(f"Torpedy: {self.data.torpedos_in_magazine}/{self.data.max_torpedo_in_magazine}", 75, 155, UI_COLORS["muted"], 17)
+        arcade.draw_text(f"Załoga: {len(self.data.crew)}/{self.data.crew_capacity}", 650, 195, UI_COLORS["muted"], 17)
+        arcade.draw_text(f"Więźniowie: 0/{self.data.prisoner_capacity}", 650, 155, UI_COLORS["muted"], 17)
+        arcade.draw_text(f"Pasażerowie: 0/{self.data.passenger_capacity}", 650, 115, UI_COLORS["muted"], 17)
+
 
 class Settings(arcade.View):
     def __init__(self):
