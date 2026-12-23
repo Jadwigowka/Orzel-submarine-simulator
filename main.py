@@ -2,6 +2,7 @@
 import sys
 import random
 import math
+import copy
 import arcade
 import arcade.gui
 from arcade import Window
@@ -254,6 +255,12 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
     def __init__(self, game_data: GameData):
         super().__init__()
         self.game_data = game_data
+        self.boat_preview_data = {}
+        for boat_key in ("orzel", "sep", "wilk", "sokol", "dzik", "jastrzab", "rys"):
+            preview_data = copy.copy(game_data)
+            preview_data.set_boat(boat_key)
+            self.boat_preview_data[boat_key] = preview_data
+
         self.manager = arcade.gui.UIManager()
 
         self.button_layout = arcade.gui.UIBoxLayout(
@@ -535,9 +542,8 @@ class BoatSelection(arcade.View):
         }
 
         if self.preview_key in boat_keys:
-            # Podgląd korzysta z tych samych danych co właściwa konfiguracja gry.
-            preview_data = GameData()
-            preview_data.set_boat(boat_keys[self.preview_key])
+            # Podgląd korzysta z danych przygotowanych przy tworzeniu ekranu.
+            preview_data = self.boat_preview_data[self.preview_key]
 
             draw_panel(28, 300, 390, 285)
             arcade.draw_text(preview_data.boat, 52, 545, UI_COLORS["text"], 23, bold=True)
