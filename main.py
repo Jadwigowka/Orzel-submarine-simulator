@@ -171,7 +171,7 @@ class MainMenu(arcade.View):  # główne menu
 
         @self.exit_button.event("on_click")
         def on_exit_game(event):  # Zamknięcie aplikacji
-            sys.exit()
+            self.window.close()
 
         self.button_layout.add(self.new_game_button)
         self.button_layout.add(self.load_game_button)
@@ -398,23 +398,7 @@ class BoatSelection(arcade.View):
         self.manager.disable()
 
     def on_update(self, delta_time):
-        def on_update(self, delta_time):
-            hovered_boat = None
-
-            for i, button in enumerate(self.buttons):
-                if button.hovered:
-                    hovered_boat = i
-                    break
-
-            if hovered_boat != self.current_boat:
-                self.current_boat = hovered_boat
-                self.background_alpha = 0
-
-            if self.current_boat is not None:
-                self.background_alpha = min(
-                    255,
-                    self.background_alpha + self.fade_speed * delta_time
-                )
+        # Płynne zanikanie czarnej nakładki po wejściu do widoku.
         if self.fade_alpha > 0:
             self.fade_alpha -= self.fade_speed * delta_time
             self.fade_alpha = max(0, self.fade_alpha)
