@@ -219,6 +219,7 @@ class MainMenu(arcade.View):  # główne menu
         self.button_layout.add(self.new_game_button)
         self.button_layout.add(self.load_game_button)
         self.button_layout.add(self.exit_button)
+        self.button_layout.do_layout()
         self.manager.add(self.button_layout)
 
     def on_show_view(self):  # Włączenie widoku menu
@@ -313,6 +314,7 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
         self.button_layout.add(self.Captain_selection)
         self.button_layout.add(self.start_mission_button)
         self.button_layout.add(self.back_button)
+        self.button_layout.do_layout()
         self.manager.add(self.button_layout)
 
     def on_show_view(self):  # Włączenie menedżera UI
@@ -469,6 +471,7 @@ class BoatSelection(arcade.View):
         self.button_layout.add(self.rys)
         self.button_layout.add(self.back)
 
+        self.button_layout.do_layout()
         self.manager.add(self.button_layout)
 
     def on_show_view(self):
@@ -602,6 +605,7 @@ class Starting_port_selection(arcade.View):
         self.button_layout.add(self.rosyth)
         self.button_layout.add(self.malta)
         self.button_layout.add(self.back)
+        self.button_layout.do_layout()
         self.manager.add(self.button_layout)
 
     def on_show_view(self):
@@ -662,6 +666,7 @@ class CaptainSelection(arcade.View):
         self.layout.add(self.name_input)
         self.layout.add(self.save_button)
         self.layout.add(self.back_button)
+        self.layout.do_layout()
         self.manager.add(self.layout)
 
     def on_show_view(self):
