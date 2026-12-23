@@ -22,7 +22,9 @@ print(f"Arcade version: {arcade.__version__}")  # Sprawdzenie wersji Arcade (Sil
 class GameData:  # Clasa do przechowywania danych gry
     def __init__(self):
         self.money = 4000  # kasa
-        self.captain = None  # Imię gracza
+        self.captain = None  # Imię kapitana
+        self.starting_port = None  # Port rozpoczęcia kampanii
+        self.difficulty = "Normal"  # Poziom trudności
         self.crew = {}  # załoga
         self.boat = None  # Nazwa łodzi
         self.depth = 0  # Zanurzenie łodzi
@@ -222,12 +224,38 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
         self.select_starting_port = arcade.gui.UIFlatButton(text="Select starting port", width=250)  # Wybór portu
         self.select_difficulty = arcade.gui.UIFlatButton(text="Select difficulty", width=250)  # Wybór trudności
         self.Captain_selection = arcade.gui.UIFlatButton(text="Captain Selection", width=250)  # Wybór kapitana
+        self.start_mission_button = arcade.gui.UIFlatButton(text="START MISSION", width=250)
         self.back_button = arcade.gui.UIFlatButton(text="Back", width=250)  # Powrót do menu
+        self.message = ""
         self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")  # Tło
 
         @self.select_boat.event("on_click")
         def on_select_boat(event):  # Przejście do wyboru okrętu
             self.window.show_view(BoatSelection(self.game_data))
+
+        @self.Captain_selection.event("on_click")
+        def on_captain_selection(event):
+            self.window.show_view(CaptainSelection(self.game_data))
+
+        @self.select_difficulty.event("on_click")
+        def on_select_difficulty(event):
+            levels = ["Easy", "Normal", "Hard"]
+            current = levels.index(self.game_data.difficulty)
+            self.game_data.difficulty = levels[(current + 1) % len(levels)]
+
+        @self.start_mission_button.event("on_click")
+        def on_start_mission(event):
+            missing = []
+            if not self.game_data.boat:
+                missing.append("okręt")
+            if not self.game_data.starting_port:
+                missing.append("port startowy")
+            if not self.game_data.captain:
+                missing.append("kapitan")
+            if missing:
+                self.message = "Uzupełnij: " + ", ".join(missing) + "."
+                return
+            self.window.show_view(GameView(self.game_data))
 
         @self.back_button.event("on_click")
         def on_back(event):  # Powrót do głównego menu
@@ -241,6 +269,7 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
         self.button_layout.add(self.select_starting_port)
         self.button_layout.add(self.select_difficulty)
         self.button_layout.add(self.Captain_selection)
+        self.button_layout.add(self.start_mission_button)
         self.button_layout.add(self.back_button)
         self.manager.add(self.button_layout)
 
@@ -259,15 +288,22 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
         )
 
         wybrany_okret = self.game_data.boat if self.game_data.boat else "Brak"
+        port = self.game_data.starting_port or "Brak"
+        captain = self.game_data.captain or "Brak"
         arcade.draw_text(
-            f"Konfiguracja gry | Wybrany okręt: {wybrany_okret}",
-            WIDTH // 2,
-            650,
-            arcade.color.NAVY_BLUE,
-            24,
-            anchor_x="center"
+            f"Konfiguracja misji | Okręt: {wybrany_okret}",
+            WIDTH // 2, 650, arcade.color.NAVY_BLUE, 24, anchor_x="center"
+        )
+        arcade.draw_text(
+            f"Port: {port}   Kapitan: {captain}   Trudność: {self.game_data.difficulty}",
+            WIDTH // 2, 610, arcade.color.NAVY_BLUE, 18, anchor_x="center"
         )
         self.manager.draw()
+        if self.message:
+            arcade.draw_text(
+                self.message, WIDTH // 2, 90, arcade.color.RED,
+                18, anchor_x="center"
+            )
 
 
 class BoatSelection(arcade.View):
@@ -537,13 +573,106 @@ class Starting_port_selection(arcade.View):
             bold=True
         )
         self.manager.draw()
+class CaptainSelection(arcade.View):
+    """Ekran wprowadzania imienia kapitana."""
+
+    def __init__(self, game_data: GameData):
+        super().__init__()
+        self.game_data = game_data
+        self.manager = arcade.gui.UIManager()
+        self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")
+        self.layout = arcade.gui.UIBoxLayout(
+            vertical=True,
+            space_between=18,
+            x=(WIDTH - 350) // 2,
+            y=(HEIGHT - 180) // 2
+        )
+        self.name_input = arcade.gui.UIInputText(
+            width=350, height=45, text=self.game_data.captain or "",
+            font_size=20, text_color=arcade.color.BLACK
+        )
+        self.save_button = arcade.gui.UIFlatButton(text="Save captain", width=350)
+        self.back_button = arcade.gui.UIFlatButton(text="Back", width=350)
+
+        @self.save_button.event("on_click")
+        def on_save(event):
+            name = self.name_input.text.strip()
+            if name:
+                self.game_data.captain = name
+                self.window.show_view(GameCreation(self.game_data))
+
+        @self.back_button.event("on_click")
+        def on_back(event):
+            self.window.show_view(GameCreation(self.game_data))
+
+        self.layout.add(self.name_input)
+        self.layout.add(self.save_button)
+        self.layout.add(self.back_button)
+        self.manager.add(self.layout)
+
+    def on_show_view(self):
+        self.manager.enable()
+
+    def on_hide_view(self):
+        self.manager.disable()
+
+    def on_draw(self):
+        self.clear()
+        arcade.draw_texture_rect(
+            self.background, arcade.rect.LBWH(0, 0, WIDTH, HEIGHT)
+        )
+        arcade.draw_text(
+            "Wpisz imię i nazwisko kapitana",
+            WIDTH // 2, 600, arcade.color.NAVY_BLUE, 26, anchor_x="center"
+        )
+        self.manager.draw()
+
+
 class GameView(arcade.View):  # Główny widok rozgrywki
     def __init__(self, data: GameData):
         super().__init__()
         self.data = data
+        self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")
 
-    def on_draw(self):  # Rysowanie świata gry
+    def on_show_view(self):
+        arcade.set_background_color(arcade.color.NAVY_BLUE)
+
+    def on_draw(self):  # Podstawowy panel stanu okrętu
         self.clear()
+        arcade.draw_texture_rect(
+            self.background, arcade.rect.LBWH(0, 0, WIDTH, HEIGHT)
+        )
+        arcade.draw_text(
+            "ORZEŁ - THE SUBMARINE SIMULATOR",
+            WIDTH // 2, 665, arcade.color.WHITE, 26, anchor_x="center", bold=True
+        )
+        arcade.draw_text(
+            self.data.boat or "Nieznany okręt",
+            70, 590, arcade.color.WHITE, 24, bold=True
+        )
+        arcade.draw_text(f"Kapitan: {self.data.captain}", 70, 545, arcade.color.WHITE, 18)
+        arcade.draw_text(f"Port początkowy: {self.data.starting_port}", 70, 510, arcade.color.WHITE, 18)
+        arcade.draw_text(f"Poziom trudności: {self.data.difficulty}", 70, 475, arcade.color.WHITE, 18)
+        arcade.draw_text("STAN OKRĘTU", 70, 400, arcade.color.WHITE, 20, bold=True)
+        arcade.draw_text(f"Zanurzenie: {self.data.depth} m", 70, 360, arcade.color.WHITE, 18)
+        arcade.draw_text(
+            f"Wyporność: {self.data.water_displacement[0]} t (powierzchnia) / "
+            f"{self.data.water_displacement[1]} t (zanurzenie)",
+            70, 325, arcade.color.WHITE, 16
+        )
+        arcade.draw_text(f"Prędkość maksymalna: {self.data.speed[0]} w.", 70, 290, arcade.color.WHITE, 18)
+        arcade.draw_text(
+            f"Wyrzutnie torped: {self.data.front_torpedo_launchers} dziobowe / "
+            f"{self.data.back_torpedo_launchers} rufowe",
+            70, 255, arcade.color.WHITE, 18
+        )
+        arcade.draw_text(
+            f"Torpedy w magazynie: {self.data.torpedos_in_magazine}/"
+            f"{self.data.max_torpedo_in_magazine}",
+            70, 220, arcade.color.WHITE, 18
+        )
+        arcade.draw_text(f"Załoga: 0/{self.data.crew_capacity}", 70, 185, arcade.color.WHITE, 18)
+        arcade.draw_text(f"Budżet: {self.data.money}", 70, 150, arcade.color.WHITE, 18)
 
 class Settings(arcade.View):
     def __init__(self):
