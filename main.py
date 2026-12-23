@@ -1006,11 +1006,11 @@ class GameView(arcade.View):
 
         draw_panel(45, 35, 1190, 85)
         arcade.draw_text(
-            "RUCH: WASD / STRZAŁKI     PRĘDKOŚĆ: 0–4     ZANURZENIE: Q / E     ESC: POWRÓT",
+            "RUCH: WASD / STRZAŁKI     KAMERA: PRZECIĄGNIJ MYSZĄ     ZOOM: KÓŁKO     PRĘDKOŚĆ: 0–4     Q / E: ZANURZENIE",
             WIDTH // 2, 83, UI_COLORS["text"], 15, anchor_x="center", bold=True
         )
         arcade.draw_text(
-            "1 = 1/4 mocy   |   2 = 1/2   |   3 = 3/4   |   4 = pełna moc   |   0 = stop",
+            "1–4 = moc silników   |   0 = stop   |   Q = wynurzanie   |   E = zanurzanie   |   ESC = powrót",
             WIDTH // 2, 55, UI_COLORS["muted"], 12, anchor_x="center"
         )
 
