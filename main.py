@@ -242,7 +242,7 @@ class MainMenu(arcade.View):  # główne menu
             TITLE,
             WIDTH // 2,
             650,
-            arcade.color.NAVY_BLUE,
+            UI_COLORS["text"],
             30,
             anchor_x="center",
             bold=True
@@ -516,7 +516,7 @@ class BoatSelection(arcade.View):
             "Wybierz okręt podwodny",
             WIDTH // 2,
             650,
-            arcade.color.NAVY_BLUE,
+            UI_COLORS["text"],
             28,
             anchor_x="center"
         )
