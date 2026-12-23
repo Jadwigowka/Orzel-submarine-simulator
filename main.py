@@ -51,8 +51,9 @@ def draw_rounded_box(x, y, width, height, color, radius=12):
 
 def draw_button_group(*buttons):
     for button in buttons:
+        rect = button.rect
         color = UI_COLORS["hover"] if button.hovered else UI_COLORS["button"]
-        draw_rounded_box(button.x, button.y, button.width, button.height, color)
+        draw_rounded_box(rect.left, rect.bottom, rect.width, rect.height, color)
 
 def draw_panel(x, y, width, height):
     draw_rounded_box(x, y, width, height, UI_COLORS["panel"], 16)
