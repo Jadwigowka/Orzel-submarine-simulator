@@ -405,7 +405,7 @@ class BoatSelection(arcade.View):
         )
 
         # Przyciski okrętów
-        self.orzel = make_button(text="ORP Orzeł", width=140, height=50)
+        self.orzel = make_button(text="ORP Orzeł", width=130, height=50)
         self.sep = make_button(text="ORP Sęp", width=130)
         self.wilk = make_button(text="ORP Wilk", width=130)
         self.sokol = make_button(text="ORP Sokół", width=130)
@@ -524,28 +524,49 @@ class BoatSelection(arcade.View):
             anchor_x="center"
         )
 
-        preview = {
-            "orzel": ("ORP Orzeł", "Orzeł", "1100 / 1473 t", "60", "20 w.", "4 dziobowe / 4 rufowe", "20"),
-            "sep": ("ORP Sęp", "Orzeł", "1100 / 1473 t", "60", "20 w.", "4 dziobowe / 4 rufowe", "20"),
-            "wilk": ("ORP Wilk", "Wilk", "980 / 1250 t", "46", "14,5 w.", "4 dziobowe / 2 rufowe", "10"),
-            "sokol": ("ORP Sokół", "U", "540 / 735 t", "33", "11 w.", "4 dziobowe / brak rufowych", "8"),
-            "dzik": ("ORP Dzik", "U", "540 / 735 t", "33", "11 w.", "4 dziobowe / brak rufowych", "8"),
-            "jastrzab": ("ORP Jastrząb", "S-1", "800 / 1062 t", "38", "14,5 w.", "4 dziobowe / brak rufowych", "8"),
-            "rys": ("ORP Ryś", "Wilk", "980 / 1250 t", "46", "14,5 w.", "4 dziobowe / 2 rufowe", "10"),
+        boat_keys = {
+            "orzel": "orzel",
+            "sep": "sep",
+            "wilk": "wilk",
+            "sokol": "sokol",
+            "dzik": "dzik",
+            "jastrzab": "jastrzab",
+            "rys": "rys",
         }
-        if self.preview_key in preview:
-            name, boat_type, displacement, crew, speed, launchers, torpedoes = preview[self.preview_key]
+
+        if self.preview_key in boat_keys:
+            # Podgląd korzysta z tych samych danych co właściwa konfiguracja gry.
+            preview_data = GameData()
+            preview_data.set_boat(boat_keys[self.preview_key])
+
             draw_panel(28, 300, 390, 285)
-            arcade.draw_text(name, 52, 545, UI_COLORS["text"], 23, bold=True)
-            arcade.draw_text(f"Typ: {boat_type}", 52, 500, UI_COLORS["muted"], 17)
-            arcade.draw_text(f"Wyporność: {displacement}", 52, 465, UI_COLORS["text"], 16)
-            arcade.draw_text(f"Załoga: {crew}", 52, 430, UI_COLORS["text"], 16)
-            arcade.draw_text(f"Prędkość maks.: {speed}", 52, 395, UI_COLORS["text"], 16)
-            arcade.draw_text(f"Wyrzutnie: {launchers}", 52, 360, UI_COLORS["text"], 15)
-            arcade.draw_text(f"Torpedy w magazynie: {torpedoes}", 52, 325, UI_COLORS["text"], 15)
+            arcade.draw_text(preview_data.boat, 52, 545, UI_COLORS["text"], 23, bold=True)
+            arcade.draw_text(f"Typ: {preview_data.type}", 52, 505, UI_COLORS["muted"], 17)
+            arcade.draw_text(
+                f"Wyporność: {preview_data.water_displacement[0]} t naw./ "
+                f"{preview_data.water_displacement[1]} t pod wodą",
+                52, 465, UI_COLORS["text"], 15
+            )
+            arcade.draw_text(f"Załoga: {preview_data.crew_capacity}", 52, 430, UI_COLORS["text"], 16)
+            arcade.draw_text(
+                f"Prędkość maksymalna: {preview_data.speed[0]} w.",
+                52, 395, UI_COLORS["text"], 16
+            )
+            arcade.draw_text(
+                f"Wyrzutnie: {preview_data.front_torpedo_launchers} dziobowe / "
+                f"{preview_data.back_torpedo_launchers} rufowe",
+                52, 360, UI_COLORS["text"], 14
+            )
+            arcade.draw_text(
+                f"Torpedy w magazynie: {preview_data.torpedos_in_magazine}",
+                52, 325, UI_COLORS["text"], 15
+            )
         else:
             draw_panel(28, 420, 390, 145)
-            arcade.draw_text("Najedź na okręt, aby zobaczyć jego statystyki", 52, 490, UI_COLORS["text"], 16, width=340, multiline=True)
+            arcade.draw_text(
+                "Najedź na okręt, aby zobaczyć jego statystyki",
+                52, 490, UI_COLORS["text"], 16, width=340, multiline=True
+            )
 
         draw_button_group(self.orzel, self.sep, self.wilk, self.sokol, self.dzik, self.jastrzab, self.rys, self.back)
         self.manager.draw()
