@@ -256,12 +256,6 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
     def __init__(self, game_data: GameData):
         super().__init__()
         self.game_data = game_data
-        self.boat_preview_data = {}
-        for boat_key in ("orzel", "sep", "wilk", "sokol", "dzik", "jastrzab", "rys"):
-            preview_data = copy.copy(game_data)
-            preview_data.set_boat(boat_key)
-            self.boat_preview_data[boat_key] = preview_data
-
         self.manager = arcade.gui.UIManager()
 
         self.button_layout = arcade.gui.UIBoxLayout(
@@ -698,7 +692,7 @@ class Starting_port_selection(arcade.View):
         for bx, by, bw, bh in ((520, 280, 95, 95), (650, 280, 75, 135), (760, 280, 115, 80), (920, 280, 85, 115), (1040, 280, 65, 75)):
             arcade.draw_lrbt_rectangle_filled(bx, bx + bw, by, by + bh, building_color)
         if self.preview_port == "Hel":
-            arcade.draw_lrbt_rectangle_filled(880, 280, 280, 455, (235, 230, 205, 255))
+            arcade.draw_lrbt_rectangle_filled(870, 890, 280, 455, (235, 230, 205, 255))
             arcade.draw_circle_filled(880, 455, 16, (190, 55, 45, 255))
         elif self.preview_port == "Gdynia":
             arcade.draw_lrbt_rectangle_filled(690, 710, 280, 455, (70, 75, 78, 255))
