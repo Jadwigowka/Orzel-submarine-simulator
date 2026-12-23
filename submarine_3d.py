@@ -142,8 +142,9 @@ class Submarine3DRenderer:
         )
 
         self.hull_base = _make_hull()
+        self.superstructure_base = _make_superstructure()
         self.hull_buffer = self._make_geometry(self.hull_base)
-        self.superstructure = self._make_geometry(_make_superstructure())
+        self.superstructure = self._make_geometry(self.superstructure_base)
         self.sea = self._make_geometry(_make_sea())
 
         self.yaw = math.radians(38)
@@ -178,8 +179,11 @@ class Submarine3DRenderer:
             shifted[index + 1] += offset
         self.hull_buffer[0].write(array("f", shifted).tobytes())
 
-        # Kiosk, peryskop i stery przesuwają się razem z kadłubem.
-        # Bufor nadbudówki jest przebudowywany tylko po zmianie głębokości.
+        shifted_superstructure = self.superstructure_base.copy()
+        for index in range(0, len(shifted_superstructure), 6):
+            shifted_superstructure[index + 1] += offset
+        self.superstructure[0].write(array("f", shifted_superstructure).tobytes())
+
         self.current_depth_offset = offset
 
     def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
