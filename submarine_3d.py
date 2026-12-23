@@ -228,7 +228,7 @@ class Submarine3DRenderer:
             projection=projection,
         )
 
-        self.ctx.clear(depth=1.0)
+        self.ctx.screen.clear(depth=1.0)
         self.ctx.enable(self.ctx.DEPTH_TEST)
         try:
             with projector.activate():
