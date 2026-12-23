@@ -88,6 +88,9 @@ class GameData:  # Clasa do przechowywania danych gry
         self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")
         self.starting_date = None  # data rozpoczęcia rozgrywki
         self.date = None  # aktualna data w grze
+        self.game_minutes = 0.0  # Czas kampanii w minutach
+        self.position_x_nm = 0.0  # Pozycja względem portu startowego, mile morskie
+        self.position_y_nm = 0.0
 
     def set_boat(self, lodz):  # Ustawienie statku i jego statystyk
         if lodz == "orzel":
@@ -769,40 +772,148 @@ class CaptainSelection(arcade.View):
 
 
 class GameView(arcade.View):
+    """Główny ekran nawigacyjny i podstawowa symulacja ruchu okrętu."""
+
     def __init__(self, data: GameData):
         super().__init__()
         self.data = data
         self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")
+        self.pressed_keys = set()
+        self.speed_level = 0
+        self.max_speed = float(data.speed[0]) if data.speed else 0.0
+        self.depth_step = 5.0
 
     def on_show_view(self):
-        arcade.set_background_color(arcade.color.NAVY_BLUE)
+        arcade.set_background_color((5, 22, 35))
+
+    def on_key_press(self, symbol, modifiers):
+        movement_keys = (
+            arcade.key.UP, arcade.key.DOWN, arcade.key.LEFT, arcade.key.RIGHT,
+            arcade.key.W, arcade.key.A, arcade.key.S, arcade.key.D
+        )
+        if symbol in movement_keys:
+            self.pressed_keys.add(symbol)
+            return
+
+        if symbol == arcade.key.ESCAPE:
+            self.window.show_view(GameCreation(self.data))
+        elif symbol == arcade.key.KEY_0:
+            self.speed_level = 0
+        elif symbol == arcade.key.KEY_1:
+            self.speed_level = 1
+        elif symbol == arcade.key.KEY_2:
+            self.speed_level = 2
+        elif symbol == arcade.key.KEY_3:
+            self.speed_level = 3
+        elif symbol == arcade.key.KEY_4:
+            self.speed_level = 4
+        elif symbol == arcade.key.Q:
+            self.data.depth = max(0, self.data.depth - self.depth_step)
+        elif symbol == arcade.key.E:
+            self.data.depth += self.depth_step
+
+    def on_key_release(self, symbol, modifiers):
+        self.pressed_keys.discard(symbol)
+
+    def on_update(self, delta_time):
+        self.data.game_minutes += delta_time
+        current_speed = self.max_speed * self.speed_level / 4
+
+        dx = 0
+        dy = 0
+        if arcade.key.LEFT in self.pressed_keys or arcade.key.A in self.pressed_keys:
+            dx -= 1
+        if arcade.key.RIGHT in self.pressed_keys or arcade.key.D in self.pressed_keys:
+            dx += 1
+        if arcade.key.DOWN in self.pressed_keys or arcade.key.S in self.pressed_keys:
+            dy -= 1
+        if arcade.key.UP in self.pressed_keys or arcade.key.W in self.pressed_keys:
+            dy += 1
+
+        if dx or dy:
+            length = math.sqrt(dx * dx + dy * dy)
+            distance_nm = current_speed * delta_time / 60
+            self.data.position_x_nm += dx / length * distance_nm
+            self.data.position_y_nm += dy / length * distance_nm
+
+    def draw_navigation_map(self):
+        map_x, map_y, map_width, map_height = 45, 145, 750, 440
+        draw_panel(map_x, map_y, map_width, map_height)
+        left, right = map_x + 18, map_x + map_width - 18
+        bottom, top = map_y + 18, map_y + map_height - 18
+        arcade.draw_lrbt_rectangle_filled(left, right, bottom, top, (9, 43, 58, 255))
+
+        for x in range(int(left + 50), int(right), 50):
+            arcade.draw_line(x, bottom, x, top, (35, 83, 96, 180), 1)
+        for y in range(int(bottom + 50), int(top), 50):
+            arcade.draw_line(left, y, right, y, (35, 83, 96, 180), 1)
+
+        center_x = (left + right) / 2
+        center_y = (bottom + top) / 2
+        boat_x = center_x + self.data.position_x_nm * 5
+        boat_y = center_y + self.data.position_y_nm * 5
+        boat_x = max(left + 12, min(right - 12, boat_x))
+        boat_y = max(bottom + 12, min(top - 12, boat_y))
+
+        arcade.draw_circle_outline(center_x, center_y, 7, (235, 205, 105, 255), 2)
+        arcade.draw_line(center_x - 12, center_y, center_x + 12, center_y, (235, 205, 105, 180), 1)
+        arcade.draw_line(center_x, center_y - 12, center_x, center_y + 12, (235, 205, 105, 180), 1)
+
+        arcade.draw_triangle_filled(
+            boat_x, boat_y + 13,
+            boat_x - 9, boat_y - 9,
+            boat_x + 9, boat_y - 9,
+            (230, 235, 220, 255)
+        )
+        arcade.draw_text("N", right - 18, top - 22, UI_COLORS["text"], 13, anchor_x="center")
+        arcade.draw_text("MAPA NAWIGACYJNA  |  1 kratka = 10 Mm", left + 12, top - 22, UI_COLORS["text"], 13)
+        arcade.draw_text(
+            f"X: {self.data.position_x_nm:+.2f} Mm    Y: {self.data.position_y_nm:+.2f} Mm",
+            left + 12, bottom + 7, UI_COLORS["muted"], 12
+        )
 
     def on_draw(self):
         self.clear()
-        arcade.draw_texture_rect(self.background, arcade.rect.LBWH(0, 0, WIDTH, HEIGHT))
-        arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (3, 18, 30, 155))
-        arcade.draw_text("ORZEŁ — CENTRUM DOWODZENIA", WIDTH // 2, 665, UI_COLORS["text"], 27, anchor_x="center", bold=True)
-        arcade.draw_text(f"{self.data.boat}   |   Kapitan: {self.data.captain}", WIDTH // 2, 625, UI_COLORS["muted"], 17, anchor_x="center")
+        arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (4, 17, 29, 255))
+        arcade.draw_text(
+            "ORZEŁ — CENTRUM NAWIGACYJNE",
+            WIDTH // 2, 665, UI_COLORS["text"], 27,
+            anchor_x="center", bold=True
+        )
+        arcade.draw_text(
+            f"{self.data.boat}  |  Kapitan: {self.data.captain}  |  Port: {self.data.starting_port}",
+            WIDTH // 2, 628, UI_COLORS["muted"], 15, anchor_x="center"
+        )
 
-        draw_panel(45, 330, 555, 245)
-        arcade.draw_text("DANE MISJI", 75, 535, UI_COLORS["text"], 20, bold=True)
-        arcade.draw_text(f"Port początkowy: {self.data.starting_port}", 75, 485, UI_COLORS["muted"], 17)
-        arcade.draw_text(f"Poziom trudności: {self.data.difficulty}", 75, 445, UI_COLORS["muted"], 17)
-        arcade.draw_text(f"Budżet: {self.data.money} zł", 75, 405, UI_COLORS["text"], 19, bold=True)
+        self.draw_navigation_map()
 
-        draw_panel(630, 330, 605, 245)
-        arcade.draw_text("PARAMETRY OKRĘTU", 660, 535, UI_COLORS["text"], 20, bold=True)
-        arcade.draw_text(f"Zanurzenie: {self.data.depth} m", 660, 485, UI_COLORS["muted"], 17)
-        arcade.draw_text(f"Wyporność: {self.data.water_displacement[0]} t naw./ {self.data.water_displacement[1]} t pod wodą", 660, 445, UI_COLORS["muted"], 16)
-        arcade.draw_text(f"Prędkość maksymalna: {self.data.speed[0]} w.", 660, 405, UI_COLORS["muted"], 17)
+        draw_panel(825, 145, 410, 440)
+        arcade.draw_text("PARAMETRY OKRĘTU", 850, 545, UI_COLORS["text"], 19, bold=True)
+        current_speed = self.max_speed * self.speed_level / 4
+        elapsed_hours = int(self.data.game_minutes // 60)
+        elapsed_minutes = int(self.data.game_minutes % 60)
 
-        draw_panel(45, 80, 1190, 205)
-        arcade.draw_text("UZBROJENIE I ZAŁOGA", 75, 245, UI_COLORS["text"], 20, bold=True)
-        arcade.draw_text(f"Wyrzutnie: {self.data.front_torpedo_launchers} dziobowe / {self.data.back_torpedo_launchers} rufowe", 75, 195, UI_COLORS["muted"], 17)
-        arcade.draw_text(f"Torpedy: {self.data.torpedos_in_magazine}/{self.data.max_torpedo_in_magazine}", 75, 155, UI_COLORS["muted"], 17)
-        arcade.draw_text(f"Załoga: {len(self.data.crew)}/{self.data.crew_capacity}", 650, 195, UI_COLORS["muted"], 17)
-        arcade.draw_text(f"Więźniowie: 0/{self.data.prisoner_capacity}", 650, 155, UI_COLORS["muted"], 17)
-        arcade.draw_text(f"Pasażerowie: 0/{self.data.passenger_capacity}", 650, 115, UI_COLORS["muted"], 17)
+        status_rows = (
+            (495, "Prędkość", f"{current_speed:.1f} / {self.max_speed:.1f} w."),
+            (450, "Zanurzenie", f"{self.data.depth:.0f} m"),
+            (405, "Czas misji", f"{elapsed_hours:02d}:{elapsed_minutes:02d}"),
+            (360, "Wyporność", f"{self.data.water_displacement[0]} / {self.data.water_displacement[1]} t"),
+            (315, "Torpedy", f"{self.data.torpedos_in_magazine}/{self.data.max_torpedo_in_magazine}"),
+            (270, "Załoga", f"{len(self.data.crew)}/{self.data.crew_capacity}"),
+        )
+        for y, label, value in status_rows:
+            arcade.draw_text(label, 850, y, UI_COLORS["muted"], 14)
+            arcade.draw_text(value, 1205, y, UI_COLORS["text"], 15, anchor_x="right")
+
+        draw_panel(45, 35, 1190, 85)
+        arcade.draw_text(
+            "RUCH: WASD / STRZAŁKI     PRĘDKOŚĆ: 0–4     ZANURZENIE: Q / E     ESC: POWRÓT",
+            WIDTH // 2, 83, UI_COLORS["text"], 15, anchor_x="center", bold=True
+        )
+        arcade.draw_text(
+            "1 = 1/4 mocy   |   2 = 1/2   |   3 = 3/4   |   4 = pełna moc   |   0 = stop",
+            WIDTH // 2, 55, UI_COLORS["muted"], 12, anchor_x="center"
+        )
 
 
 class Settings(arcade.View):
