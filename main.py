@@ -5,6 +5,7 @@ import math
 import copy
 import arcade
 import arcade.gui
+from submarine_3d import Submarine3DRenderer
 from arcade import Window
 from arcade.color import NAVY_BLUE
 from arcade.types import RGBOrA255
@@ -783,9 +784,25 @@ class GameView(arcade.View):
         self.max_speed = float(data.speed[0]) if data.speed else 0.0
         self.depth_step = 5.0
         self.scene_time = 0.0
+        self.renderer = None
+        self.renderer_error = None
 
     def on_show_view(self):
         arcade.set_background_color((5, 22, 35))
+        if self.renderer is None and self.renderer_error is None:
+            try:
+                self.renderer = Submarine3DRenderer(self.window)
+            except Exception as error:
+                self.renderer_error = str(error)
+                print(f"Nie udało się uruchomić renderera 3D: {error}")
+
+    def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
+        if self.renderer:
+            self.renderer.on_mouse_drag(x, y, dx, dy, buttons, modifiers)
+
+    def on_mouse_scroll(self, x, y, scroll_x, scroll_y):
+        if self.renderer:
+            self.renderer.on_mouse_scroll(x, y, scroll_x, scroll_y)
 
     def on_key_press(self, symbol, modifiers):
         movement_keys = (
@@ -958,7 +975,16 @@ class GameView(arcade.View):
             WIDTH // 2, 628, UI_COLORS["muted"], 15, anchor_x="center"
         )
 
-        self.draw_stylized_3d_scene()
+        if self.renderer:
+            self.renderer.draw(self.data.depth)
+        else:
+            self.draw_stylized_3d_scene()
+            if self.renderer_error:
+                arcade.draw_text(
+                    "3D niedostępne — uruchomiono tryb zgodności",
+                    WIDTH // 2, 600, (255, 205, 120, 255), 13,
+                    anchor_x="center"
+                )
 
         draw_panel(825, 145, 410, 440)
         arcade.draw_text("PARAMETRY OKRĘTU", 850, 545, UI_COLORS["text"], 19, bold=True)
