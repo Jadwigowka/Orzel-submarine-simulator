@@ -32,7 +32,7 @@ def make_button(text, width=250, height=52):
         "press": arcade.gui.UIFlatButton.UIStyle(font_size=16, font_name=("Arial",), font_color=(255, 255, 255, 255), bg=clear),
         "disabled": arcade.gui.UIFlatButton.UIStyle(font_size=16, font_name=("Arial",), font_color=UI_COLORS["muted"], bg=clear),
     }
-    return make_button(text=text, width=width, height=height, style=style)
+    return arcade.gui.UIFlatButton(text=text, width=width, height=height, style=style)
 
 def draw_rounded_box(x, y, width, height, color, radius=12):
     radius = min(radius, width / 2, height / 2)
