@@ -355,7 +355,7 @@ def fire_torpedo(data: GameData) -> bool:
         data.last_torpedo_message = "CEL POZA SEKTOREM WYRZUTNI"
         return False
     # Kąt żyroskopu ustawia bieg torpedy na namiar celu w dozwolonym sektorze.
-    launch_course = target_bearing
+    launch_course = bearing
     data.active_torpedoes.append({
         "x_nm": data.position_x_nm,
         "y_nm": data.position_y_nm,
