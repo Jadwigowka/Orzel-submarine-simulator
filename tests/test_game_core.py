@@ -88,9 +88,10 @@ class SubmarineSystemsTests(unittest.TestCase):
 
     def test_surface_diesel_consumes_fuel_and_charges_battery(self):
         self.data.speed_level = 4
+        self.data.battery_percent = 50
         advance_systems(self.data, 60)
         self.assertLess(self.data.fuel_percent, 100)
-        self.assertGreater(self.data.battery_percent, 100 - 60 * 0.006)
+        self.assertGreater(self.data.battery_percent, 50)
 
     def test_submerged_propulsion_consumes_battery(self):
         self.data.depth = 30
