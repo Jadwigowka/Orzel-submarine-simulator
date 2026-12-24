@@ -81,6 +81,9 @@ class GameData:
         self.position_y_nm = 0.0
         self.heading_degrees = 0.0
         self.speed_level = 0
+        self.waypoint_x_nm: float | None = None
+        self.waypoint_y_nm: float | None = None
+        self.autopilot = False
         self.interior_systems = DEFAULT_INTERIOR_SYSTEMS.copy()
 
     def set_boat(self, key: str) -> None:
