@@ -59,6 +59,7 @@ The project is being separated into independently testable layers:
 
 - `game_core.py`: campaign state, ship specifications, engine state and navigation simulation. It has no Arcade or OpenGL dependency.
 - `historical_data.py`: commander reference data.
+- `save_system.py`: versioned JSON saves with validation and atomic file replacement.
 - `main.py`: Arcade window, menus, UI and input handling.
 - `submarine_3d.py`: exterior 3D rendering.
 - `submarine_interior.py`: interior 3D rendering.
@@ -70,7 +71,7 @@ Run the logic tests without opening the game window:
 python3 -m unittest discover -s tests -v
 ```
 
-The automated tests currently cover ship configuration, launcher totals, commander compatibility, engine state and basic navigation. They do not yet test Arcade UI events, OpenGL rendering, asset loading or full mission flow.
+The automated tests currently cover ship configuration, launcher totals, commander compatibility, engine state, basic navigation and save-file validation. They do not yet test Arcade UI events, OpenGL rendering, asset loading or full mission flow.
 
 ## Development and validation
 
@@ -81,5 +82,7 @@ Run locally:
 ```bash
 python3 main.py
 ```
+
+Press `F5` during a mission to save; `LOAD GAME` in the main menu loads the autosave from `saves/autosave.json`. Saves are versioned and validated before being loaded.
 
 The 3D renderers require a compatible OpenGL driver. Runtime testing on the target computer is still necessary.
