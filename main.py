@@ -716,8 +716,25 @@ class Starting_port_selection(arcade.View):
         self.manager.draw()
 
 
+HISTORICAL_COMMANDERS = {
+    "ORP Orzeł": ["Henryk Kłoczkowski", "Jan Grudziński"],
+    "ORP Sęp": ["Władysław Salamon"],
+    "ORP Wilk": [
+        "Aleksander Mohuczy", "Brunon Jabłoński", "Władysław Salamon",
+        "Bogusław Krawczyk", "Borys Karnicki (p.o.)"
+    ],
+    "ORP Sokół": [
+        "Borys Karnicki", "Jerzy Koziołkowski",
+        "Bolesław Romanowski", "Tadeusz Bernas"
+    ],
+    "ORP Dzik": ["Bolesław Romanowski", "Andrzej Kłopotowski"],
+    "ORP Jastrząb": ["Bolesław Romanowski"],
+    "ORP Ryś": [],
+}
+
+
 class CaptainSelection(arcade.View):
-    """Ekran wprowadzania imienia kapitana."""
+    """Wybór historycznego dowódcy lub wpisanie własnego kapitana."""
 
     def __init__(self, game_data: GameData):
         super().__init__()
@@ -734,8 +751,21 @@ class CaptainSelection(arcade.View):
             width=350, height=45, text=self.game_data.captain or "",
             font_size=20, text_color=arcade.color.BLACK
         )
+        self.historical_commanders = HISTORICAL_COMMANDERS.get(self.game_data.boat, [])
+        self.commander_index = -1
+        self.historical_button = make_button(text="Next historical commander", width=350)
         self.save_button = make_button(text="Save captain", width=350)
         self.back_button = make_button(text="Back", width=350)
+        self.message = ""
+
+        @self.historical_button.event("on_click")
+        def on_historical(event):
+            if not self.historical_commanders:
+                self.message = "Brak potwierdzonej listy dla tego okrętu. Wpisz nazwisko ręcznie."
+                return
+            self.commander_index = (self.commander_index + 1) % len(self.historical_commanders)
+            self.name_input.text = self.historical_commanders[self.commander_index]
+            self.message = "Wybrano historycznego dowódcę. Zapisz wybór."
 
         @self.save_button.event("on_click")
         def on_save(event):
@@ -749,6 +779,7 @@ class CaptainSelection(arcade.View):
             self.window.show_view(GameCreation(self.game_data))
 
         self.layout.add(self.name_input)
+        self.layout.add(self.historical_button)
         self.layout.add(self.save_button)
         self.layout.add(self.back_button)
         self.layout.do_layout()
@@ -766,11 +797,18 @@ class CaptainSelection(arcade.View):
             self.background, arcade.rect.LBWH(0, 0, WIDTH, HEIGHT)
         )
         arcade.draw_text(
-            "Wpisz imię i nazwisko kapitana",
-            WIDTH // 2, 600, arcade.color.NAVY_BLUE, 26, anchor_x="center"
+            f"Dowódca jednostki: {self.game_data.boat or 'najpierw wybierz okręt'}",
+            WIDTH // 2, 630, arcade.color.NAVY_BLUE, 20, anchor_x="center"
         )
-        draw_button_group(self.save_button, self.back_button)
+        arcade.draw_text(
+            "Wpisz nazwisko albo przejrzyj historycznych dowódców tej jednostki",
+            WIDTH // 2, 595, arcade.color.NAVY_BLUE, 16, anchor_x="center"
+        )
+        draw_button_group(self.historical_button, self.save_button, self.back_button)
         self.manager.draw()
+        if self.message:
+            arcade.draw_text(self.message, WIDTH // 2, 150, arcade.color.DARK_RED,
+                             14, anchor_x="center")
 
 
 class GameView(arcade.View):
