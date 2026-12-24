@@ -187,7 +187,7 @@ class Submarine3DRenderer:
         self.wake = self._make_geometry(_make_wake())
         self.current_transform = None
 
-        self.yaw = math.radians(38)
+        self.yaw = math.radians(-145)
         self.pitch = math.radians(24)
         self.distance = 12.5
         self.dragging = False
@@ -253,7 +253,7 @@ class Submarine3DRenderer:
         self.current_transform = transform
 
     def reset_camera(self):
-        self.yaw = math.radians(38)
+        self.yaw = math.radians(-145)
         self.pitch = math.radians(24)
         self.distance = 12.5
 
@@ -272,10 +272,12 @@ class Submarine3DRenderer:
 
         target = (world_x, -0.05 - min(max(float(depth_m), 0.0) * 0.10, 12.0), world_z)
         horizontal = math.cos(self.pitch) * self.distance
+        # Kamera pozostaje za okrętem, zachowując ręcznie ustawiony kąt orbitowania.
+        camera_yaw = self.yaw + heading
         camera_position = (
-            target[0] + math.sin(self.yaw) * horizontal,
+            target[0] + math.sin(camera_yaw) * horizontal,
             target[1] + math.sin(self.pitch) * self.distance,
-            target[2] + math.cos(self.yaw) * horizontal,
+            target[2] + math.cos(camera_yaw) * horizontal,
         )
         direction = tuple(target[i] - camera_position[i] for i in range(3))
         length = math.sqrt(sum(component * component for component in direction))
