@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from game_core import GameData, SHIPS, DEFAULT_INTERIOR_SYSTEMS
+from historical_data import HISTORICAL_COMMANDERS
 
 SAVE_VERSION = 1
 DEFAULT_SAVE_PATH = Path("saves/autosave.json")
@@ -53,10 +54,11 @@ def to_dict(data: GameData) -> dict[str, Any]:
 def from_dict(payload: Any) -> GameData:
     if not isinstance(payload, dict):
         raise SaveError("Plik zapisu musi zawierać obiekt JSON.")
-    if payload.get("version") != SAVE_VERSION:
+    version = payload.get("version")
+    if isinstance(version, bool) or version != SAVE_VERSION:
         raise SaveError("Nieobsługiwana wersja zapisu.")
     ship_key = payload.get("ship")
-    if ship_key not in SHIPS:
+    if not isinstance(ship_key, str) or ship_key not in SHIPS:
         raise SaveError("Zapis wskazuje nieznany okręt.")
 
     data = GameData()
@@ -66,9 +68,11 @@ def from_dict(payload: Any) -> GameData:
     difficulty = payload.get("difficulty", "Normal")
     if captain is not None and (not isinstance(captain, str) or len(captain) > 80):
         raise SaveError("Nieprawidłowe nazwisko kapitana.")
+    if captain in {name for names in HISTORICAL_COMMANDERS.values() for name in names} and captain not in HISTORICAL_COMMANDERS.get(SHIPS[ship_key].name, []):
+        raise SaveError("Historyczny dowódca nie pasuje do wybranego okrętu.")
     if port is not None and (not isinstance(port, str) or len(port) > 80):
         raise SaveError("Nieprawidłowy port startowy.")
-    if difficulty not in ALLOWED_DIFFICULTIES:
+    if not isinstance(difficulty, str) or difficulty not in ALLOWED_DIFFICULTIES:
         raise SaveError("Nieprawidłowy poziom trudności.")
 
     crew = payload.get("crew", {})
@@ -86,7 +90,7 @@ def from_dict(payload: Any) -> GameData:
     }
     clean_systems = DEFAULT_INTERIOR_SYSTEMS.copy()
     for key, value in systems.items():
-        if key not in allowed_systems or value not in allowed_systems[key]:
+        if key not in allowed_systems or not isinstance(value, str) or value not in allowed_systems[key]:
             raise SaveError(f"Nieprawidłowy stan systemu: {key}")
         clean_systems[key] = value
 
