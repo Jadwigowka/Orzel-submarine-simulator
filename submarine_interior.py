@@ -152,7 +152,8 @@ class SubmarineInteriorRenderer:
             )
             self.geometries[mode] = (buffer, geometry)
         self.mode = "first"
-        self.position = [-8.5, -0.15, 0.0]
+        # Kamera zaczyna na wysokości oczu, a nie przy samej podłodze.
+        self.position = [-8.5, 0.12, 0.0]
         self.yaw = 0.0
         self.pitch = 0.0
         self.distance = 25.0
@@ -178,6 +179,11 @@ class SubmarineInteriorRenderer:
     def set_mode(self, mode):
         # Przełączenie kamery nie resetuje pozycji ani kierunku patrzenia.
         self.mode = mode
+
+    def reset_camera(self):
+        self.yaw = 0.0
+        self.pitch = 0.0
+        self.distance = 25.0
 
     def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
         if not (buttons & arcade.MOUSE_BUTTON_LEFT):
