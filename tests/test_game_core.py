@@ -1,3 +1,4 @@
+import math
 import unittest
 
 from game_core import GameData, SHIPS, advance_navigation, set_engine_state, advance_systems, apply_damage, set_propulsion_mode, advance_sonar, set_sonar_mode, trigger_active_sonar, initialize_sonar_contacts, select_sonar_target, fire_torpedo, advance_torpedoes
@@ -209,6 +210,24 @@ class TorpedoCombatTests(unittest.TestCase):
         select_sonar_target(self.data)
         self.data.torpedos_in_magazine = 0
         self.assertFalse(fire_torpedo(self.data))
+
+
+    def test_torpedo_gyro_is_set_to_target_bearing(self):
+        target = self.data.sonar_contacts[0]
+        target["x_nm"] = 5.0
+        target["y_nm"] = 4.0
+        select_sonar_target(self.data)
+        self.assertTrue(fire_torpedo(self.data))
+        expected = math.degrees(math.atan2(-4.0, 5.0)) % 360.0
+        self.assertAlmostEqual(self.data.active_torpedoes[0]["course"], expected)
+
+    def test_rear_torpedo_launcher_can_engage_astern_target(self):
+        target = self.data.sonar_contacts[0]
+        target["x_nm"] = -5.0
+        target["y_nm"] = 0.0
+        select_sonar_target(self.data)
+        self.assertTrue(fire_torpedo(self.data))
+        self.assertEqual(self.data.active_torpedoes[0]["launcher"], "RUFA")
 
     def test_torpedo_rejects_target_outside_front_arc(self):
         self.data.sonar_contacts[0]["x_nm"] = 0.0
