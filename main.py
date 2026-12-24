@@ -5,7 +5,7 @@ import arcade
 import arcade.gui
 from submarine_3d import Submarine3DRenderer
 from submarine_interior import SubmarineInteriorRenderer
-from game_core import GameData, advance_navigation, advance_systems, set_engine_state, set_propulsion_mode
+from game_core import GameData, advance_navigation, advance_systems, advance_sonar, set_engine_state, set_propulsion_mode, set_sonar_mode, trigger_active_sonar
 from historical_data import HISTORICAL_COMMANDERS
 from save_system import save_game, load_game, SaveError
 
@@ -847,6 +847,15 @@ class GameView(arcade.View):
             self.speed_level = self.data.speed_level
         elif not self.interior_active and symbol == arcade.key.V:
             set_propulsion_mode(self.data, not self.data.electric_motor)
+        elif not self.interior_active and symbol == arcade.key.H:
+            mode = "OFF" if self.data.sonar_mode == "PASSIVE" else "PASSIVE"
+            set_sonar_mode(self.data, mode)
+            self.map_message = "SONAR PASYWNY WŁĄCZONY" if mode == "PASSIVE" else "SONAR WYŁĄCZONY"
+        elif not self.interior_active and symbol == arcade.key.J:
+            if trigger_active_sonar(self.data):
+                self.map_message = "IMPULS AKTYWNEGO SONARU — OKRĘT MOŻE ZOSTAĆ WYKRYTY"
+            else:
+                self.map_message = self.data.last_system_warning
 
         elif symbol == arcade.key.F and self.interior_active and self.interior_renderer:
             previous_engine_state = self.data.interior_systems["engines"]
@@ -900,6 +909,7 @@ class GameView(arcade.View):
         self.data.game_minutes += delta_time
         self.engine_warning_timer = max(0.0, self.engine_warning_timer - delta_time)
         advance_systems(self.data, delta_time)
+        advance_sonar(self.data, delta_time)
         if self.interior_active and self.interior_renderer:
             self.interior_renderer.update(delta_time, self.pressed_keys)
             return
@@ -995,6 +1005,18 @@ class GameView(arcade.View):
         arcade.draw_line(sx, sy, hx, hy, (245, 220, 145, 255), 3)
         arcade.draw_circle_filled(sx, sy, 8, (238, 235, 210, 255))
         arcade.draw_circle_outline(sx, sy, 13, (12, 18, 22, 255), 2)
+        detected_contacts = [contact for contact in self.data.sonar_contacts if contact.get("detected")]
+        for contact in detected_contacts:
+            cx, cy = project(float(contact["x_nm"]), float(contact["y_nm"]))
+            if left <= cx <= right and bottom <= cy <= top:
+                is_escort = contact["kind"] == "ESCORT"
+                contact_color = (230, 105, 92, 255) if is_escort else (110, 220, 165, 255)
+                arcade.draw_circle_filled(cx, cy, 6, contact_color)
+                arcade.draw_circle_outline(cx, cy, 10, contact_color, 2)
+                arcade.draw_text(contact["id"], cx + 12, cy + 7, contact_color, 10)
+                contact_heading = math.radians(float(contact["course"]))
+                arcade.draw_line(cx, cy, cx + math.cos(contact_heading) * 18,
+                                 cy - math.sin(contact_heading) * 18, contact_color, 2)
         distance = 0.0
         if self.data.waypoint_x_nm is not None and self.data.waypoint_y_nm is not None:
             wx, wy = project(self.data.waypoint_x_nm, self.data.waypoint_y_nm)
@@ -1013,9 +1035,13 @@ class GameView(arcade.View):
         arcade.draw_text('Y [Mm]', 75, top+8, UI_COLORS['muted'], 10, anchor_x='center')
         current_speed = self.max_speed * self.speed_level / 4
         autopilot_label = 'WŁĄCZONY' if self.data.autopilot else 'WYŁĄCZONY'
+        sonar_label = "PASYWNY" if self.data.sonar_mode == "PASSIVE" else "WYŁĄCZONY"
+        detected_count = len(detected_contacts)
+        if self.data.self_detectable_timer > 0:
+            sonar_label += " | NASZ OKRĘT MOŻE BYĆ WYKRYTY"
         arcade.draw_text(f'{self.data.boat} | KURS {((self.data.heading_degrees + 90) % 360):05.1f}° | {current_speed:.1f} w. | ZANURZENIE {self.data.depth:.0f} m', WIDTH//2, 645, UI_COLORS['muted'], 13, anchor_x='center')
-        arcade.draw_text(f'AUTOPILOT: {autopilot_label} | DO CELU: {distance:.1f} Mm | {self.map_message}', WIDTH//2, 55, UI_COLORS['text'], 12, anchor_x='center')
-        arcade.draw_text('LPM: WYZNACZ PUNKT TRASY   P: AUTOPILOT   M: POWRÓT   G: SILNIKI   1–4: PRĘDKOŚĆ', WIDTH//2, 28, UI_COLORS['muted'], 11, anchor_x='center')
+        arcade.draw_text(f'AUTOPILOT: {autopilot_label} | SONAR: {sonar_label} | KONTAKTY: {detected_count} | DO CELU: {distance:.1f} Mm | {self.map_message}', WIDTH//2, 55, UI_COLORS['text'], 11, anchor_x='center')
+        arcade.draw_text('LPM: PUNKT TRASY   P: AUTOPILOT   H: SONAR PASYWNY   J: IMPULS AKTYWNY   M: POWRÓT', WIDTH//2, 28, UI_COLORS['muted'], 11, anchor_x='center')
 
     def draw_stylized_3d_scene(self):
         # Stylizowana scena 2.5D: perspektywa, horyzont, fale i model okrętu.
