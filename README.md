@@ -17,6 +17,8 @@ The interior is procedural and currently represents a generic early prototype. I
 |---|---|
 | `G` | Start / stop engines |
 | `V` | Switch diesel / electric propulsion mode |
+| `H` | Toggle passive sonar |
+| `J` | Send active sonar ping (reveals your position) |
 | `1`–`4` | Set engine telegraph / speed level |
 | `W` / `S` or up / down | Ahead / astern |
 | `A` / `D` or left / right | Turn port / starboard |
@@ -41,6 +43,18 @@ The first resource-simulation layer is integrated into the mission loop. Ballast
 - Press `V` to select diesel or electric propulsion. This is a prototype-level resource model, not yet a historically calibrated engine-room simulation.
 
 The mission HUD displays fuel, battery, oxygen, morale, hull condition, flooding and propulsion mode. Damage can currently be applied by the simulation API; combat sources, compartment-level leaks, repair teams and detailed ballast tanks remain future integration work.
+
+## Sonar and contact tracking
+
+The prototype now simulates four moving surface contacts: merchant ships and escorts. Their positions, courses and speeds advance with mission time.
+
+- Press `H` to toggle passive sonar. It detects nearby contacts according to their acoustic signature and your own machinery/speed noise.
+- Press `J` to send an active sonar ping. It can reveal contacts at longer range, but also makes your submarine detectable for a short period.
+- Detected contacts appear on the tactical map. Merchant contacts are green; escorts are red. Their heading vectors are shown.
+- Contact confidence builds while a target is detected and decays when contact is lost.
+- Sonar mode and contact tracks are stored in the campaign save.
+
+This is a gameplay prototype, not a historically calibrated acoustic propagation model. It does not yet include bearing-only tracking, hydrophone operator stations, sea-state effects, thermal layers or enemy AI reactions to a ping.
 
 ## Tactical navigation map
 
@@ -95,7 +109,7 @@ Run the logic tests without opening the game window:
 python3 -m unittest discover -s tests -v
 ```
 
-The automated tests cover ship configuration, launcher totals, commander compatibility, engine state, basic navigation, resource consumption, damage bounds and save-file validation. They do not yet test Arcade UI events, OpenGL rendering, asset loading or full mission flow.
+The automated tests cover ship configuration, launcher totals, commander compatibility, engine state, basic navigation, resource consumption, damage bounds, sonar detection, moving contacts and save-file validation. They do not yet test Arcade UI events, OpenGL rendering, asset loading or full mission flow.
 
 ## Development and validation
 
