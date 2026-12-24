@@ -135,6 +135,7 @@ class SubmarineInteriorRenderer:
         self.distance = 25.0
         self.message = "Wnętrze okrętu: podejdź do stanowiska i naciśnij F."
         self.message_timer = 8.0
+        self.selected_station_index = 0
         self.stations = (
             ("CENTRALA NAWIGACYJNA", -1.2, -1.15, "navigation"),
             ("MASZYNOWNIA", 4.0, -0.95, "engines"),
@@ -191,8 +192,17 @@ class SubmarineInteriorRenderer:
         distance, name, key = min(nearby)
         return (name, key) if distance < 1.8 else (None, None)
 
+    def select_station(self, index):
+        if 0 <= index < len(self.stations):
+            self.selected_station_index = index
+            self.message = f"Wybrano: {self.stations[index][0]}. Naciśnij F, aby użyć."
+            self.message_timer = 3.0
+
     def interact(self):
-        name, key = self._nearby_station()
+        if self.mode == "cutaway":
+            name, _, _, key = self.stations[self.selected_station_index]
+        else:
+            name, key = self._nearby_station()
         if key is None:
             self.message = "Brak urządzenia w zasięgu. Podejdź bliżej stanowiska."
             self.message_timer = 3.5
@@ -205,6 +215,11 @@ class SubmarineInteriorRenderer:
         }
         systems = self.game_data.interior_systems
         current = systems.get(key, labels[key][1])
+        if key == "torpedoes" and current == labels[key][1]:
+            if self.game_data.torpedos_in_magazine <= 0:
+                self.message = "Magazyn torped jest pusty. Nie można uzbroić wyrzutni."
+                self.message_timer = 4.0
+                return
         systems[key] = labels[key][1] if current == labels[key][0] else labels[key][0]
         self.message = f"{name}: {systems[key]}."
         self.message_timer = 4.0
