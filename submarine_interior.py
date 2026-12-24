@@ -95,14 +95,26 @@ def _build_interior(cutaway=False):
     for x in (3.0, 4.2, 5.0):
         _box(v, x, -1.45, -1.35, x + 0.65, 0.25, -0.55, (0.32, 0.36, 0.34))
         _box(v, x + 0.12, 0.25, -1.22, x + 0.5, 0.42, -0.68, (0.58, 0.48, 0.30))
+    # Radiostacja i regały z wyposażeniem.
+    _box(v, -3.35, -1.45, 0.65, -2.55, -0.55, 1.45, (0.20, 0.28, 0.31))
+    _box(v, -3.28, -0.55, 0.72, -2.62, -0.28, 1.38, (0.52, 0.48, 0.34))
+    for z in (-1.35, 1.15):
+        _box(v, -5.8, -1.45, z - 0.18, -5.35, 0.15, z + 0.18, (0.34, 0.32, 0.27))
+    # Rurociągi biegnące pod stropem przedziałów.
+    for z in (-1.35, 1.35):
+        _box(v, -9.7, 1.35, z - 0.07, 9.7, 1.48, z + 0.07, (0.48, 0.49, 0.43))
+    # Lampy sufitowe wzdłuż osi kadłuba.
+    for x in (-8.0, -4.3, -0.2, 3.8, 8.0):
+        _box(v, x - 0.28, 1.55, -0.35, x + 0.28, 1.68, 0.35, (0.75, 0.65, 0.40))
     return v
 
 
 class SubmarineInteriorRenderer:
     """Dwa tryby kamery korzystające z jednej sceny 3D wnętrza."""
 
-    def __init__(self, window):
+    def __init__(self, window, game_data=None):
         self.window = window
+        self.game_data = game_data
         self.ctx = window.ctx
         self.program = self.ctx.program(
             vertex_shader=VERTEX_SHADER, fragment_shader=FRAGMENT_SHADER
@@ -121,6 +133,21 @@ class SubmarineInteriorRenderer:
         self.yaw = 0.0
         self.pitch = 0.0
         self.distance = 25.0
+        self.message = "Wnętrze okrętu: podejdź do stanowiska i naciśnij F."
+        self.message_timer = 8.0
+        self.stations = (
+            ("CENTRALA NAWIGACYJNA", -1.2, -1.15, "navigation"),
+            ("MASZYNOWNIA", 4.0, -0.95, "engines"),
+            ("RADIOSTACJA", -2.9, 1.05, "radio"),
+            ("PRZEDZIAŁ TORPEDOWY", 8.1, 0.0, "torpedoes"),
+        )
+        if self.game_data is not None and not hasattr(self.game_data, "interior_systems"):
+            self.game_data.interior_systems = {
+                "navigation": "GOTOWA",
+                "engines": "ZATRZYMANE",
+                "radio": "WYŁĄCZONE",
+                "torpedoes": "ZABEZPIECZONE",
+            }
 
     def set_mode(self, mode):
         self.mode = mode
@@ -143,7 +170,48 @@ class SubmarineInteriorRenderer:
         if self.mode == "cutaway":
             self.distance = max(15.0, min(38.0, self.distance - scroll_y * 1.5))
 
+    def _room_name(self):
+        x = self.position[0]
+        if x > 6.0:
+            return "PRZEDZIAŁ TORPEDOWY"
+        if x > 2.0:
+            return "MASZYNOWNIA"
+        if x > -2.4:
+            return "CENTRALA DOWODZENIA"
+        if x > -6.2:
+            return "POMIESZCZENIA ZAŁOGI"
+        return "PRZEDZIAŁ RUFOWY"
+
+    def _nearby_station(self):
+        x, z = self.position[0], self.position[2]
+        nearby = [
+            (math.hypot(x - sx, z - sz), name, key)
+            for name, sx, sz, key in self.stations
+        ]
+        distance, name, key = min(nearby)
+        return (name, key) if distance < 1.8 else (None, None)
+
+    def interact(self):
+        name, key = self._nearby_station()
+        if key is None:
+            self.message = "Brak urządzenia w zasięgu. Podejdź bliżej stanowiska."
+            self.message_timer = 3.5
+            return
+        labels = {
+            "navigation": ("GOTOWA", "WYŁĄCZONA"),
+            "engines": ("PRACUJĄ", "ZATRZYMANE"),
+            "radio": ("WŁĄCZONE", "WYŁĄCZONE"),
+            "torpedoes": ("UZBROJONE", "ZABEZPIECZONE"),
+        }
+        systems = self.game_data.interior_systems
+        current = systems.get(key, labels[key][1])
+        systems[key] = labels[key][1] if current == labels[key][0] else labels[key][0]
+        self.message = f"{name}: {systems[key]}."
+        self.message_timer = 4.0
+
     def update(self, delta_time, pressed_keys):
+        if self.message_timer > 0:
+            self.message_timer = max(0.0, self.message_timer - delta_time)
         if self.mode != "first":
             return
         forward = (math.cos(self.yaw), math.sin(self.yaw))
@@ -164,8 +232,17 @@ class SubmarineInteriorRenderer:
         length = math.hypot(dx, dy)
         if length:
             step = 2.4 * delta_time / length
-            self.position[0] = max(-9.5, min(9.5, self.position[0] + dx * step))
-            self.position[2] = max(-1.35, min(1.35, self.position[2] + dy * step))
+            old_x, old_z = self.position[0], self.position[2]
+            new_x = max(-9.5, min(9.5, old_x + dx * step))
+            new_z = max(-1.35, min(1.35, old_z + dy * step))
+            # Grodzie mają przejście tylko w środkowej części korytarza.
+            for wall_x in (-6.2, -2.4, 2.0, 6.0):
+                crossed = (old_x < wall_x <= new_x) or (new_x <= wall_x < old_x)
+                if crossed and abs(new_z) > 0.48:
+                    new_x = old_x
+                    break
+            self.position[0] = new_x
+            self.position[2] = new_z
 
     def draw(self):
         width, height = self.window.get_size()
@@ -199,7 +276,7 @@ class SubmarineInteriorRenderer:
         projector = arcade.camera.PerspectiveProjector(
             window=self.window, view=camera, projection=projection
         )
-        self.ctx.screen.clear(depth=1.0)
+        self.ctx.screen.clear((0.025, 0.045, 0.055, 1.0), depth=1.0)
         self.ctx.enable(self.ctx.DEPTH_TEST)
         try:
             with projector.activate():
