@@ -123,6 +123,16 @@ class SubmarineSystemsTests(unittest.TestCase):
         self.assertFalse(self.data.electric_motor)
         self.assertEqual(self.data.last_system_warning, "BATERIE ROZŁADOWANE")
 
+
+    def test_ballast_controls_gradual_diving_and_surfacing(self):
+        self.data.ballast_level = 50
+        advance_systems(self.data, 10)
+        self.assertGreater(self.data.depth, 0)
+        submerged_depth = self.data.depth
+        self.data.ballast_level = 0
+        advance_systems(self.data, 10)
+        self.assertLess(self.data.depth, submerged_depth)
+
     def test_invalid_system_time_is_rejected(self):
         with self.assertRaises(ValueError):
             advance_systems(self.data, -1)
