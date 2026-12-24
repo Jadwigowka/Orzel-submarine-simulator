@@ -21,9 +21,9 @@ The interior is procedural and currently represents a generic early prototype. I
 | Left mouse drag | Look around / rotate cutaway |
 | Mouse wheel | Zoom in cutaway |
 | `F` | Interact with a nearby station |
-| Cutaway `1`–`4` | Select navigation, engines, radio or torpedo station |
+| Cutaway `1`–`5` | Select navigation, periscope, engines, radio or torpedo station |
 
-The engine room must be started before external throttle keys `1`–`4` can increase speed. Use `F` near the engine station in first-person mode, or select station 2 in cutaway mode and press `F`.
+The engine room must be started before external throttle keys `1`–`4` can increase speed. Use `F` near the engine station in first-person mode, or select station 3 in cutaway mode and press `F`. The periscope can be raised or lowered at its station, or by selecting station 2 in cutaway mode.
 
 ## Historical commanders
 
