@@ -21,7 +21,7 @@ The interior is procedural and currently represents a generic early prototype. I
 | `W` / `S` or up / down | Ahead / astern |
 | `A` / `D` or left / right | Turn port / starboard |
 | `0` | Stop |
-| `Q` / `E` | Change depth |
+| `Q` / `E` | Decrease / increase ballast setting; depth changes gradually |
 | `M` | Open / close tactical map |
 | Map left-click | Place waypoint |
 | `P` | Engage / disengage autopilot |
@@ -30,12 +30,13 @@ The 3D submarine now follows the campaign's map position and turns its bow towar
 
 ## Submarine resources and condition
 
-The first resource-simulation layer is integrated into the mission loop:
+The first resource-simulation layer is integrated into the mission loop. Ballast input changes the tank setting, and depth responds gradually instead of jumping instantly:
 
 - Fuel is consumed by diesel propulsion while surfaced.
 - Batteries are consumed by electric propulsion and whenever the boat moves submerged; surfaced diesel operation charges them slowly.
 - Oxygen decreases over mission time. At zero oxygen, crew morale begins to fall.
 - Hull integrity and flooding are tracked independently. Flooding slowly decreases while pumps have power, but can increase depth.
+- `Q` reduces ballast and `E` increases it. Emptying ballast causes gradual surfacing; filling it causes gradual diving.
 - Fuel, battery, oxygen, hull integrity, flooding, morale, ballast setting and propulsion mode are saved with the campaign.
 - Press `V` to select diesel or electric propulsion. This is a prototype-level resource model, not yet a historically calibrated engine-room simulation.
 
