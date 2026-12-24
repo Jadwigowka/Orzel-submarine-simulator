@@ -99,6 +99,9 @@ class GameData:
         self.active_ping_timer = 0.0
         self.self_detectable_timer = 0.0
         self.sonar_scan_timer = 0.0
+        self.selected_target_id = None
+        self.active_torpedoes = []
+        self.last_torpedo_message = ""
 
 
     def set_boat(self, key: str) -> None:
@@ -235,7 +238,7 @@ def advance_systems(data: GameData, delta_time: float) -> None:
 
 SONAR_CONTACT_SCENARIO: Final[tuple[dict, ...]] = (
     {"id": "C-01", "name": "Kontakt 01", "kind": "MERCHANT", "x_nm": 5.0, "y_nm": 4.0,
-     "course": 225.0, "speed": 7.0, "noise": 1.0, "confidence": 0.0, "detected": False},
+     "course": 225.0, "speed": 7.0, "noise": 1.0, "confidence": 0.0, "detected": False, "hull_percent": 100.0, "sunk": False},
     {"id": "C-02", "name": "Kontakt 02", "kind": "ESCORT", "x_nm": -8.0, "y_nm": 3.0,
      "course": 90.0, "speed": 12.0, "noise": 3.0, "confidence": 0.0, "detected": False},
     {"id": "C-03", "name": "Kontakt 03", "kind": "MERCHANT", "x_nm": 6.0, "y_nm": -10.0,
@@ -302,3 +305,97 @@ def trigger_active_sonar(data: GameData) -> bool:
     data.self_detectable_timer = 12.0
     data.last_system_warning = "WYSŁANO IMPULS SONAROWY — MOŻLIWE WYKRYCIE OKRĘTU"
     return True
+
+
+def select_sonar_target(data: GameData, direction: int = 1):
+    """Przełącza wybrany cel po wykrytych kontaktach."""
+    if direction not in (-1, 1):
+        raise ValueError("Kierunek wyboru celu musi wynosić -1 albo 1")
+    contacts = [item for item in data.sonar_contacts
+                if item.get("detected") and not item.get("sunk", False)]
+    if not contacts:
+        data.selected_target_id = None
+        data.last_torpedo_message = "BRAK WYKRYTYCH CELÓW"
+        return None
+    ids = [item["id"] for item in contacts]
+    if data.selected_target_id not in ids:
+        index = 0 if direction > 0 else len(ids) - 1
+    else:
+        index = (ids.index(data.selected_target_id) + direction) % len(ids)
+    data.selected_target_id = ids[index]
+    target = contacts[index]
+    data.last_torpedo_message = "CEL WYBRANY: " + target["id"]
+    return target
+
+
+def fire_torpedo(data: GameData) -> bool:
+    """Wystrzeliwuje torpedę po sprawdzeniu wykrycia, zasięgu i sektorów wyrzutni."""
+    target = next((item for item in data.sonar_contacts
+                   if item.get("id") == data.selected_target_id
+                   and item.get("detected") and not item.get("sunk", False)), None)
+    if target is None:
+        data.last_torpedo_message = "WYBIERZ WYKRYTY CEL (T)"
+        return False
+    if data.torpedos_in_magazine <= 0:
+        data.last_torpedo_message = "BRAK TORPED W MAGAZYNIE"
+        return False
+    dx = float(target["x_nm"]) - data.position_x_nm
+    dy = float(target["y_nm"]) - data.position_y_nm
+    distance = math.hypot(dx, dy)
+    if distance > 15.0:
+        data.last_torpedo_message = "CEL POZA ZASIĘGIEM: %.1f Mm" % distance
+        return False
+    bearing = math.degrees(math.atan2(-dy, dx)) % 360.0
+    relative = (bearing - data.heading_degrees + 180.0) % 360.0 - 180.0
+    if abs(relative) <= 70.0 and data.front_torpedo_launchers > 0:
+        launch_course = data.heading_degrees
+        launcher = "DZIÓB"
+    elif abs(relative) >= 110.0 and data.back_torpedo_launchers > 0:
+        launch_course = (data.heading_degrees + 180.0) % 360.0
+        launcher = "RUFA"
+    else:
+        data.last_torpedo_message = "CEL POZA SEKTOREM WYRZUTNI"
+        return False
+    data.active_torpedoes.append({
+        "x_nm": data.position_x_nm,
+        "y_nm": data.position_y_nm,
+        "course": launch_course,
+        "target_id": target["id"],
+        "speed": 40.0,
+        "remaining_seconds": 1200.0,
+        "launcher": launcher,
+    })
+    data.torpedos_in_magazine -= 1
+    data.last_torpedo_message = "TORPEDA WYSTRZELONA Z WYRZUTNI " + launcher
+    return True
+
+
+def advance_torpedoes(data: GameData, delta_time: float) -> None:
+    """Prowadzi torpedy po stałym kursie i sprawdza trafienie."""
+    if not math.isfinite(delta_time) or delta_time < 0:
+        raise ValueError("Czas symulacji torped musi być nieujemny i skończony")
+    survivors = []
+    for torpedo in data.active_torpedoes:
+        course = math.radians(float(torpedo["course"]))
+        travel = float(torpedo["speed"]) * delta_time / 3600.0
+        torpedo["x_nm"] += math.cos(course) * travel
+        torpedo["y_nm"] -= math.sin(course) * travel
+        torpedo["remaining_seconds"] -= delta_time
+        target = next((item for item in data.sonar_contacts
+                       if item["id"] == torpedo["target_id"] and not item.get("sunk", False)), None)
+        if target is not None:
+            separation = math.hypot(float(target["x_nm"]) - torpedo["x_nm"],
+                                    float(target["y_nm"]) - torpedo["y_nm"])
+            if separation <= 0.35:
+                target["hull_percent"] = 0.0
+                target["sunk"] = True
+                target["detected"] = False
+                if data.selected_target_id == target["id"]:
+                    data.selected_target_id = None
+                data.last_torpedo_message = "TRAFIENIE — " + target["id"] + " ZATOPIONY"
+                continue
+        if torpedo["remaining_seconds"] > 0:
+            survivors.append(torpedo)
+        else:
+            data.last_torpedo_message = "TORPEDA MINĘŁA CEL / KONIEC BIEGU"
+    data.active_torpedoes = survivors
