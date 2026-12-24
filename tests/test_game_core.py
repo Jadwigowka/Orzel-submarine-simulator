@@ -211,7 +211,8 @@ class TorpedoCombatTests(unittest.TestCase):
         self.assertFalse(fire_torpedo(self.data))
 
     def test_torpedo_rejects_target_outside_front_arc(self):
-        self.data.sonar_contacts[0]["x_nm"] = -5.0
+        self.data.sonar_contacts[0]["x_nm"] = 0.0
+        self.data.sonar_contacts[0]["y_nm"] = 5.0
         select_sonar_target(self.data)
         self.assertFalse(fire_torpedo(self.data))
 
