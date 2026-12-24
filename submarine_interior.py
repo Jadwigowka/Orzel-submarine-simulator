@@ -343,7 +343,7 @@ class SubmarineInteriorRenderer:
         )
         self.ctx.screen.use()
         self.ctx.viewport = (0, 0, *self.ctx.screen.size)
-        self.ctx.screen.clear((0.018, 0.055, 0.075, 1.0), depth=1.0)
+        self.ctx.screen.clear(color_normalized=(0.018, 0.055, 0.075, 1.0), depth=1.0)
         self.ctx.enable(self.ctx.DEPTH_TEST)
         try:
             with projector.activate():
