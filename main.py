@@ -93,6 +93,7 @@ class GameData:  # Clasa do przechowywania danych gry
         self.game_minutes = 0.0  # Czas kampanii w minutach
         self.position_x_nm = 0.0  # Pozycja względem portu startowego, mile morskie
         self.position_y_nm = 0.0
+        self.heading_degrees = 0.0
         self.interior_systems = {
             "navigation": "GOTOWA",
             "periscope": "SCHOWANY",
@@ -903,6 +904,14 @@ class GameView(arcade.View):
                 self.interior_renderer.reset_camera()
             elif self.renderer:
                 self.renderer.reset_camera()
+        elif not self.interior_active and symbol == arcade.key.G:
+            engines = self.data.interior_systems["engines"]
+            self.data.interior_systems["engines"] = (
+                "ZATRZYMANE" if engines == "PRACUJĄ" else "PRACUJĄ"
+            )
+            if self.data.interior_systems["engines"] == "ZATRZYMANE":
+                self.speed_level = 0
+
         elif symbol == arcade.key.F and self.interior_active and self.interior_renderer:
             self.interior_renderer.interact()
             if self.data.interior_systems["engines"] == "ZATRZYMANE":
@@ -959,6 +968,8 @@ class GameView(arcade.View):
             distance_nm = current_speed * delta_time / 60
             self.data.position_x_nm += dx / length * distance_nm
             self.data.position_y_nm += dy / length * distance_nm
+            # Dziób obraca się w kierunku rzeczywistego ruchu na mapie.
+            self.data.heading_degrees = math.degrees(math.atan2(-dy, dx)) % 360
 
     def draw_navigation_map(self):
         map_x, map_y, map_width, map_height = 45, 145, 750, 440
@@ -1137,7 +1148,14 @@ class GameView(arcade.View):
 
         if self.renderer:
             try:
-                self.renderer.draw(self.data.depth)
+                self.renderer.draw(
+                    self.data.depth,
+                    position=(
+                        self.data.position_x_nm * 5.0,
+                        self.data.position_y_nm * 5.0
+                    ),
+                    heading=math.radians(self.data.heading_degrees)
+                )
             except Exception as error:
                 print(f"Błąd renderowania zewnętrznego 3D: {error}")
                 self.renderer_error = str(error)
@@ -1188,11 +1206,11 @@ class GameView(arcade.View):
 
         draw_panel(45, 35, 1190, 85)
         arcade.draw_text(
-            "RUCH: WASD / STRZAŁKI     KAMERA: MYSZ     ZOOM: KÓŁKO     R: RESET KAMERY     PRĘDKOŚĆ: 0–4     Q / E: ZANURZENIE     I: WNĘTRZE",
+            "RUCH: WASD / STRZAŁKI     G: SILNIKI     1–4: PRĘDKOŚĆ     KAMERA: MYSZ     R: RESET     Q / E: ZANURZENIE     I: WNĘTRZE",
             WIDTH // 2, 83, UI_COLORS["text"], 15, anchor_x="center", bold=True
         )
         arcade.draw_text(
-            "1–4 = prędkość (po uruchomieniu silników)   |   0 = stop   |   Q / E = zanurzenie   |   I = wnętrze   |   ESC = powrót",
+            f"Silniki: {self.data.interior_systems['engines']}   |   Kurs: {self.data.heading_degrees:05.1f}°   |   Pozycja: {self.data.position_x_nm:+.2f}, {self.data.position_y_nm:+.2f} Mm   |   0 = stop   |   ESC = powrót",
             WIDTH // 2, 55, UI_COLORS["muted"], 12, anchor_x="center"
         )
 
