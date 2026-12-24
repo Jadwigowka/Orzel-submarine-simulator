@@ -5,7 +5,7 @@ import arcade
 import arcade.gui
 from submarine_3d import Submarine3DRenderer
 from submarine_interior import SubmarineInteriorRenderer
-from game_core import GameData, advance_navigation, set_engine_state
+from game_core import GameData, advance_navigation, advance_systems, set_engine_state, set_propulsion_mode
 from historical_data import HISTORICAL_COMMANDERS
 from save_system import save_game, load_game, SaveError
 
@@ -845,6 +845,8 @@ class GameView(arcade.View):
         elif not self.interior_active and symbol == arcade.key.G:
             set_engine_state(self.data, self.data.interior_systems["engines"] != "PRACUJĄ")
             self.speed_level = self.data.speed_level
+        elif not self.interior_active and symbol == arcade.key.V:
+            set_propulsion_mode(self.data, not self.data.electric_motor)
 
         elif symbol == arcade.key.F and self.interior_active and self.interior_renderer:
             previous_engine_state = self.data.interior_systems["engines"]
@@ -897,6 +899,7 @@ class GameView(arcade.View):
         self.scene_time += delta_time
         self.data.game_minutes += delta_time
         self.engine_warning_timer = max(0.0, self.engine_warning_timer - delta_time)
+        advance_systems(self.data, delta_time)
         if self.interior_active and self.interior_renderer:
             self.interior_renderer.update(delta_time, self.pressed_keys)
             return
@@ -1203,12 +1206,14 @@ class GameView(arcade.View):
 
         status_rows = (
             (495, "Prędkość", f"{current_speed:.1f} / {self.max_speed:.1f} w."),
-            (450, "Zanurzenie", f"{self.data.depth:.0f} m"),
-            (405, "Czas misji", f"{elapsed_hours:02d}:{elapsed_minutes:02d}"),
-            (360, "Wyporność", f"{self.data.water_displacement[0]} / {self.data.water_displacement[1]} t"),
-            (315, "Torpedy", f"{self.data.torpedos_in_magazine}/{self.data.max_torpedo_in_magazine}"),
-            (270, "Załoga", f"{len(self.data.crew)}/{self.data.crew_capacity}"),
-            (225, "Silniki", self.data.interior_systems["engines"]),
+            (455, "Zanurzenie", f"{self.data.depth:.0f} m"),
+            (415, "Czas misji", f"{elapsed_hours:02d}:{elapsed_minutes:02d}"),
+            (375, "Torpedy", f"{self.data.torpedos_in_magazine}/{self.data.max_torpedo_in_magazine}"),
+            (335, "Paliwo / bateria", f"{self.data.fuel_percent:.0f}% / {self.data.battery_percent:.0f}%"),
+            (295, "Tlen / morale", f"{self.data.oxygen_percent:.0f}% / {self.data.crew_morale:.0f}%"),
+            (255, "Kadłub / zalanie", f"{self.data.hull_integrity:.0f}% / {self.data.flooding_percent:.0f}%"),
+            (215, "Załoga", f"{len(self.data.crew)}/{self.data.crew_capacity}"),
+            (175, "Napęd", ("ELEKTRYCZNY" if self.data.electric_motor else "DIESEL") + " | " + self.data.interior_systems["engines"]),
         )
         for y, label, value in status_rows:
             arcade.draw_text(label, 850, y, UI_COLORS["muted"], 14)
@@ -1216,7 +1221,7 @@ class GameView(arcade.View):
 
         draw_panel(45, 35, 1190, 85)
         arcade.draw_text(
-            "W/S: NAPRZÓD / WSTECZ     A/D: STER     G: SILNIKI     F5: ZAPIS     1–4: PRĘDKOŚĆ     KAMERA: MYSZ     R: RESET     M: MAPA     P: AUTOPILOT     Q/E: ZANURZENIE     I: WNĘTRZE",
+            "W/S: NAPRZÓD / WSTECZ     A/D: STER     G: SILNIKI     V: DIESEL/ELEKTRYCZNY     F5: ZAPIS     1–4: PRĘDKOŚĆ     M: MAPA     P: AUTOPILOT     Q/E: ZANURZENIE     I: WNĘTRZE",
             WIDTH // 2, 83, UI_COLORS["text"], 15, anchor_x="center", bold=True
         )
         arcade.draw_text(
