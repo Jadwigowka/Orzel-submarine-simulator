@@ -590,29 +590,24 @@ class Starting_port_selection(arcade.View):
 
 
 class CaptainSelection(arcade.View):
-    """Wybór historycznego dowódcy lub wpisanie własnego kapitana."""
+    """Archiwalna kartoteka personalna dowódców okrętu."""
 
     def __init__(self, game_data: GameData):
         super().__init__()
         self.game_data = game_data
         self.manager = arcade.gui.UIManager()
         self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")
-        self.layout = arcade.gui.UIBoxLayout(
-            vertical=True,
-            space_between=14,
-            x=(WIDTH - 360) // 2,
-            y=215
-        )
-        self.name_input = arcade.gui.UIInputText(
-            width=350, height=45, text=self.game_data.captain or "",
-            font_size=20, text_color=arcade.color.BLACK
-        )
         self.historical_commanders = HISTORICAL_COMMANDERS.get(self.game_data.boat, [])
         self.commander_index = -1
-        self.historical_button = make_button(text="Next historical commander", width=350)
-        self.save_button = make_button(text="Save captain", width=350)
-        self.back_button = make_button(text="Back", width=350)
         self.message = ""
+        self.name_input = arcade.gui.UIInputText(
+            width=330, height=42, text=self.game_data.captain or "",
+            font_size=18, text_color=arcade.color.BLACK
+        )
+        self.historical_button = make_button(text="NASTĘPNY OFICER", width=330, height=46)
+        self.test_button = make_button(text="TEST KARTY", width=330, height=46)
+        self.save_button = make_button(text="WYBIERZ DOWÓDCĘ", width=330, height=46)
+        self.back_button = make_button(text="WRÓĆ", width=330, height=46)
 
         @self.historical_button.event("on_click")
         def on_historical(event):
@@ -621,21 +616,38 @@ class CaptainSelection(arcade.View):
                 return
             self.commander_index = (self.commander_index + 1) % len(self.historical_commanders)
             self.name_input.text = self.historical_commanders[self.commander_index]
-            self.message = "Wybrano historycznego dowódcę. Zapisz wybór."
+            self.message = "Załadowano akta oficera. Zapisz wybór, aby przypisać go do kampanii."
+
+        @self.test_button.event("on_click")
+        def on_test(event):
+            # Test prezentacji nie zmienia danych kampanii ani wybranego dowódcy.
+            if not self.historical_commanders:
+                self.message = "TEST: kartoteka działa. Brak historycznych danych dla tej jednostki."
+                return
+            sample = self.historical_commanders[0]
+            self.name_input.text = sample
+            self.commander_index = 0
+            self.message = "TEST: przykładowa karta oficera. Kampania nie została zmieniona."
 
         @self.save_button.event("on_click")
         def on_save(event):
             name = self.name_input.text.strip()
-            if name:
-                self.game_data.captain = name
-                self.window.show_view(GameCreation(self.game_data))
+            if not name:
+                self.message = "Wpisz nazwisko lub wybierz oficera z kartoteki."
+                return
+            self.game_data.captain = name
+            self.window.show_view(GameCreation(self.game_data))
 
         @self.back_button.event("on_click")
         def on_back(event):
             self.window.show_view(GameCreation(self.game_data))
 
+        self.layout = arcade.gui.UIBoxLayout(
+            vertical=True, space_between=12, x=790, y=205
+        )
         self.layout.add(self.name_input)
         self.layout.add(self.historical_button)
+        self.layout.add(self.test_button)
         self.layout.add(self.save_button)
         self.layout.add(self.back_button)
         self.layout.do_layout()
@@ -652,23 +664,76 @@ class CaptainSelection(arcade.View):
         arcade.draw_texture_rect(
             self.background, arcade.rect.LBWH(0, 0, WIDTH, HEIGHT)
         )
+
+        # Teczka archiwalna.
+        draw_panel(115, 115, 1050, 500)
         arcade.draw_text(
-            f"Dowódca jednostki: {self.game_data.boat or 'najpierw wybierz okręt'}",
-            WIDTH // 2, 630, arcade.color.NAVY_BLUE, 20, anchor_x="center"
+            "ARCHIWUM PERSONALNE  •  MARYNARKA WOJENNA",
+            150, 575, UI_COLORS["text"], 21, bold=True
         )
         arcade.draw_text(
-            "Wpisz nazwisko albo przejrzyj historycznych dowódców tej jednostki",
-            WIDTH // 2, 595, arcade.color.NAVY_BLUE, 16, anchor_x="center"
+            f"AKTA DOWÓDCY  /  {self.game_data.boat or 'NIE WYBRANO JEDNOSTKI'}",
+            150, 540, UI_COLORS["muted"], 13
+        )
+        arcade.draw_line(150, 520, 1130, 520, (177, 204, 211, 170), 1)
+
+        # Ramka fotografii. Oryginalne fotografie będą ładowane z assets/portraits.
+        photo_x, photo_y, photo_w, photo_h = 165, 190, 245, 300
+        arcade.draw_lrbt_rectangle_filled(
+            photo_x, photo_x + photo_w, photo_y, photo_y + photo_h,
+            (24, 34, 39, 255)
+        )
+        arcade.draw_lrbt_rectangle_outline(
+            photo_x, photo_x + photo_w, photo_y, photo_y + photo_h,
+            (190, 173, 132, 255), 3
         )
         arcade.draw_text(
-            "Dowódcy mogli obejmować okręt w różnych okresach — lista nie zastępuje wyboru daty kampanii.",
-            WIDTH // 2, 565, arcade.color.NAVY_BLUE, 12, anchor_x="center"
+            "FOTOGRAFIA\nARCHIWALNA",
+            photo_x + photo_w / 2, photo_y + 145,
+            (210, 210, 195, 255), 17, anchor_x="center",
+            align="center", multiline=True
         )
-        draw_button_group(self.historical_button, self.save_button, self.back_button)
+        arcade.draw_text(
+            "MIEJSCE NA PORTRET",
+            photo_x + photo_w / 2, photo_y + 25,
+            (170, 180, 175, 255), 10, anchor_x="center"
+        )
+
+        selected_name = self.name_input.text.strip() or "NIE WYBRANO"
+        arcade.draw_text("NAZWISKO I IMIĘ", 455, 475, UI_COLORS["muted"], 11)
+        arcade.draw_text(
+            selected_name.upper(), 455, 438, UI_COLORS["text"], 25, bold=True
+        )
+        arcade.draw_text("STOPIEŃ / FUNKCJA", 455, 385, UI_COLORS["muted"], 11)
+        arcade.draw_text(
+            "OFICER MARYNARKI WOJENNEJ  •  DOWÓDCA",
+            455, 357, UI_COLORS["text"], 15
+        )
+        arcade.draw_text("PRZYDZIAŁ", 455, 310, UI_COLORS["muted"], 11)
+        arcade.draw_text(
+            self.game_data.boat or "Nie przypisano", 455, 283,
+            UI_COLORS["text"], 16
+        )
+        arcade.draw_text("STATUS AKT", 455, 235, UI_COLORS["muted"], 11)
+        arcade.draw_text(
+            "DANE HISTORYCZNE — WERYFIKACJA W TOKU",
+            455, 208, (222, 194, 126, 255), 12
+        )
+
+        draw_button_group(
+            self.historical_button, self.test_button,
+            self.save_button, self.back_button
+        )
         self.manager.draw()
+        arcade.draw_text(
+            "DANE BIOGRAFICZNE I FOTOGRAFIE BĘDĄ DODAWANE WYŁĄCZNIE ZE ŹRÓDEŁ ARCHIWALNYCH",
+            WIDTH // 2, 75, UI_COLORS["muted"], 10, anchor_x="center"
+        )
         if self.message:
-            arcade.draw_text(self.message, WIDTH // 2, 150, (150, 35, 35, 255),
-                             14, anchor_x="center")
+            arcade.draw_text(
+                self.message, WIDTH // 2, 40, (238, 210, 145, 255),
+                12, anchor_x="center"
+            )
 
 
 class GameView(arcade.View):
