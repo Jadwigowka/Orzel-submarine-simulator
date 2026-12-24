@@ -65,7 +65,7 @@ Detected sonar contacts can be selected and attacked:
 - Press `T` to cycle through currently detected, unsunk contacts.
 - Press `Space` to launch a torpedo at the selected target.
 - The firing check uses target range, relative bearing and the selected boat's forward/rear launcher availability.
-- Torpedoes run straight at 40 knots; they do not home onto the target. A hit is registered when the torpedo passes within 0.35 nautical miles of the moving contact.
+- The torpedo gyro is set to the target's current bearing inside the selected launcher sector. It then runs straight at 40 knots and does not home onto the target. A hit is registered when it passes within 0.35 nautical miles of the moving contact.
 - Ammunition is deducted at launch. Active torpedoes and the selected target are saved with the campaign.
 - The tactical map shows the selected target with a gold ring and torpedoes as yellow markers.
 
