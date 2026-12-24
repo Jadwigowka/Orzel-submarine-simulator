@@ -16,6 +16,7 @@ The interior is procedural and currently represents a generic early prototype. I
 | Key / input | Action |
 |---|---|
 | `G` | Start / stop engines |
+| `V` | Switch diesel / electric propulsion mode |
 | `1`–`4` | Set engine telegraph / speed level |
 | `W` / `S` or up / down | Ahead / astern |
 | `A` / `D` or left / right | Turn port / starboard |
@@ -26,6 +27,19 @@ The interior is procedural and currently represents a generic early prototype. I
 | `P` | Engage / disengage autopilot |
 
 The 3D submarine now follows the campaign's map position and turns its bow toward the movement direction. Fixed navigation buoys and a surface wake provide visible motion references. The engine state must be `PRACUJĄ` before selecting a speed level. Pressing `G` starts the engines and engages the first ahead setting; pressing it again stops the engines.
+
+## Submarine resources and condition
+
+The first resource-simulation layer is integrated into the mission loop:
+
+- Fuel is consumed by diesel propulsion while surfaced.
+- Batteries are consumed by electric propulsion and whenever the boat moves submerged; surfaced diesel operation charges them slowly.
+- Oxygen decreases over mission time. At zero oxygen, crew morale begins to fall.
+- Hull integrity and flooding are tracked independently. Flooding slowly decreases while pumps have power, but can increase depth.
+- Fuel, battery, oxygen, hull integrity, flooding, morale, ballast setting and propulsion mode are saved with the campaign.
+- Press `V` to select diesel or electric propulsion. This is a prototype-level resource model, not yet a historically calibrated engine-room simulation.
+
+The mission HUD displays fuel, battery, oxygen, morale, hull condition, flooding and propulsion mode. Damage can currently be applied by the simulation API; combat sources, compartment-level leaks, repair teams and detailed ballast tanks remain future integration work.
 
 ## Tactical navigation map
 
@@ -80,7 +94,7 @@ Run the logic tests without opening the game window:
 python3 -m unittest discover -s tests -v
 ```
 
-The automated tests currently cover ship configuration, launcher totals, commander compatibility, engine state, basic navigation and save-file validation. They do not yet test Arcade UI events, OpenGL rendering, asset loading or full mission flow.
+The automated tests cover ship configuration, launcher totals, commander compatibility, engine state, basic navigation, resource consumption, damage bounds and save-file validation. They do not yet test Arcade UI events, OpenGL rendering, asset loading or full mission flow.
 
 ## Development and validation
 
