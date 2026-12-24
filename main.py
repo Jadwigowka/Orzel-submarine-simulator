@@ -1222,7 +1222,7 @@ class GameView(arcade.View):
 
         draw_panel(45, 35, 1190, 85)
         arcade.draw_text(
-            "RUCH: WASD / STRZAŁKI     G: SILNIKI     1–4: PRĘDKOŚĆ     KAMERA: MYSZ     R: RESET     Q / E: ZANURZENIE     I: WNĘTRZE",
+            "W/S: NAPRZÓD / WSTECZ     A/D: STER     G: SILNIKI     1–4: PRĘDKOŚĆ     KAMERA: MYSZ     R: RESET     Q/E: ZANURZENIE     I: WNĘTRZE",
             WIDTH // 2, 83, UI_COLORS["text"], 15, anchor_x="center", bold=True
         )
         arcade.draw_text(
