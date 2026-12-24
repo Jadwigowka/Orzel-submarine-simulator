@@ -62,21 +62,21 @@ def _box(out, x0, y0, z0, x1, y1, z1, color, omit=()):
             _quad(out, *(p[key] for key in keys), color)
 
 
-def _build_interior():
+def _build_interior(cutaway=False):
     v = []
     # Główna przestrzeń kadłuba: podłoga i ściana zewnętrzna.
     _box(v, -10, -1.7, -2.0, 10, -1.48, 2.0, (0.25, 0.27, 0.25))
-    _box(v, -10, -1.48, 1.78, 10, 2.0, 2.0, (0.31, 0.34, 0.32))
-    # Daleka burta i sufit; w przekroju widokowym zostaną pominięte.
-    _box(v, -10, -1.48, -2.0, 10, 2.0, -1.82, (0.30, 0.33, 0.31))
-    _box(v, -10, 1.82, -2.0, 10, 2.0, 2.0, (0.34, 0.35, 0.31))
+    if not cutaway:
+        _box(v, -10, -1.48, 1.78, 10, 2.0, 2.0, (0.31, 0.34, 0.32))
+        # Daleka burta i sufit zamykają scenę w widoku pierwszoosobowym.
+        _box(v, -10, -1.48, -2.0, 10, 2.0, -1.82, (0.30, 0.33, 0.31))
+        _box(v, -10, 1.82, -2.0, 10, 2.0, 2.0, (0.34, 0.35, 0.31))
     # Grodzie dzielące okręt na przedziały.
     for x in (-6.2, -2.4, 2.0, 6.0):
-        _box(v, x - 0.12, -1.48, -1.82, x + 0.12, 1.82, 1.78,
-             (0.38, 0.40, 0.36), omit=("front",))
-        # Otwór drzwiowy jest zaznaczony ciemnym obramowaniem.
-        _box(v, x - 0.16, -1.48, -0.55, x + 0.16, 0.35, 0.55,
-             (0.12, 0.15, 0.15))
+        # Trzy fragmenty grodzi pozostawiają rzeczywisty otwór przejściowy.
+        _box(v, x - 0.12, -1.48, -1.82, x + 0.12, 1.82, -0.55, (0.38, 0.40, 0.36))
+        _box(v, x - 0.12, -1.48, 0.55, x + 0.12, 1.82, 1.78, (0.38, 0.40, 0.36))
+        _box(v, x - 0.12, 0.35, -0.55, x + 0.12, 1.82, 0.55, (0.38, 0.40, 0.36))
     # Torpedy i stojaki w przedziale dziobowym.
     for z in (-0.85, 0.0, 0.85):
         _box(v, 7.0, -0.95, z - 0.18, 9.5, -0.72, z + 0.18,
@@ -107,13 +107,15 @@ class SubmarineInteriorRenderer:
         self.program = self.ctx.program(
             vertex_shader=VERTEX_SHADER, fragment_shader=FRAGMENT_SHADER
         )
-        self.vertices = _build_interior()
-        buffer = self.ctx.buffer(data=array("f", self.vertices).tobytes())
-        self.geometry = self.ctx.geometry(
-            [gl.BufferDescription(buffer, "3f 3f", ["in_position", "in_color"])],
-            mode=self.ctx.TRIANGLES,
-        )
-        self.buffer = buffer
+        self.geometries = {}
+        for mode, cutaway in (("first", False), ("cutaway", True)):
+            vertices = _build_interior(cutaway=cutaway)
+            buffer = self.ctx.buffer(data=array("f", vertices).tobytes())
+            geometry = self.ctx.geometry(
+                [gl.BufferDescription(buffer, "3f 3f", ["in_position", "in_color"])],
+                mode=self.ctx.TRIANGLES,
+            )
+            self.geometries[mode] = (buffer, geometry)
         self.mode = "first"
         self.position = [-8.5, -0.15, 0.0]
         self.yaw = 0.0
@@ -201,6 +203,6 @@ class SubmarineInteriorRenderer:
         self.ctx.enable(self.ctx.DEPTH_TEST)
         try:
             with projector.activate():
-                self.geometry.render(self.program)
+                self.geometries[self.mode][1].render(self.program)
         finally:
             self.ctx.disable(self.ctx.DEPTH_TEST)
