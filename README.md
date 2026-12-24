@@ -21,8 +21,17 @@ The interior is procedural and currently represents a generic early prototype. I
 | `A` / `D` or left / right | Turn port / starboard |
 | `0` | Stop |
 | `Q` / `E` | Change depth |
+| `M` | Open / close tactical map |
+| Map left-click | Place waypoint |
+| `P` | Engage / disengage autopilot |
 
 The 3D submarine now follows the campaign's map position and turns its bow toward the movement direction. Fixed navigation buoys and a surface wake provide visible motion references. The engine state must be `PRACUJĄ` before selecting a speed level. Pressing `G` starts the engines and engages the first ahead setting; pressing it again stops the engines.
+
+## Tactical navigation map
+
+Press `M` to open the full-screen chart. Left-click inside the chart to place or replace the active waypoint. Press `P` to engage/disengage the autopilot; engines must be running. The autopilot turns toward the waypoint and advances at the current telegraph setting. If speed is zero, set a low ahead setting before engaging the autopilot. The waypoint and autopilot state are included in campaign saves.
+
+The current chart is a local coordinate plotting surface, not a historically georeferenced North Sea map. Its grid is measured in nautical miles. The map uses the prototype's internal world axes.
 
 ## Exterior camera controls
 
