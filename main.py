@@ -902,6 +902,20 @@ class GameView(arcade.View):
             return
         turn_input = 0
         throttle_input = 0
+        if self.data.autopilot and self.data.waypoint_x_nm is not None:
+            dx = self.data.waypoint_x_nm - self.data.position_x_nm
+            dy = self.data.waypoint_y_nm - self.data.position_y_nm
+            distance = math.hypot(dx, dy)
+            if distance < 0.25:
+                self.data.autopilot = False
+                self.data.waypoint_x_nm = None
+                self.data.waypoint_y_nm = None
+                self.map_message = 'PUNKT TRASY OSIĄGNIĘTY.'
+            else:
+                desired_heading = math.degrees(math.atan2(-dy, dx)) % 360.0
+                error = (desired_heading - self.data.heading_degrees + 180.0) % 360.0 - 180.0
+                turn_input = 1 if error > 2.0 else -1 if error < -2.0 else 0
+                throttle_input = 1
         if arcade.key.A in self.pressed_keys or arcade.key.LEFT in self.pressed_keys:
             turn_input += 1
         if arcade.key.D in self.pressed_keys or arcade.key.RIGHT in self.pressed_keys:
