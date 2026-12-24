@@ -964,6 +964,11 @@ class GameView(arcade.View):
             dy += 1
 
         if dx or dy:
+            if self.data.interior_systems["engines"] != "PRACUJĄ":
+                self.engine_warning_timer = max(self.engine_warning_timer, 1.0)
+                return
+            if self.speed_level <= 0:
+                return
             length = math.sqrt(dx * dx + dy * dy)
             distance_nm = current_speed * delta_time / 60
             self.data.position_x_nm += dx / length * distance_nm
@@ -1185,7 +1190,7 @@ class GameView(arcade.View):
         draw_panel(825, 145, 410, 440)
         arcade.draw_text("PARAMETRY OKRĘTU", 850, 545, UI_COLORS["text"], 19, bold=True)
         if self.engine_warning_timer > 0:
-            arcade.draw_text("SILNIKI SĄ ZATRZYMANE — uruchom je w maszynowni (I, potem F)",
+            arcade.draw_text("SILNIKI SĄ ZATRZYMANE — naciśnij G albo uruchom je w maszynowni (I, potem F)",
                              1030, 190, (255, 190, 110, 255), 12, anchor_x="center")
         current_speed = self.max_speed * self.speed_level / 4
         elapsed_hours = int(self.data.game_minutes // 60)
