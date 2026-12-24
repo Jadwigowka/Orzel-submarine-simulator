@@ -737,7 +737,7 @@ HISTORICAL_COMMANDERS = {
     "ORP Sęp": ["Władysław Salamon"],
     "ORP Wilk": [
         "Aleksander Mohuczy", "Brunon Jabłoński", "Władysław Salamon",
-        "Bogusław Krawczyk", "Borys Karnicki (p.o.)"
+        "Bogusław Krawczyk", "Borys Karnicki"
     ],
     "ORP Sokół": [
         "Borys Karnicki", "Jerzy Koziołkowski",
