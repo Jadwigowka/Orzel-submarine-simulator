@@ -148,6 +148,7 @@ class SubmarineInteriorRenderer:
         self.selected_station_index = 0
         self.stations = (
             ("CENTRALA NAWIGACYJNA", -1.2, -1.15, "navigation"),
+            ("PERYSkOP", -0.4, 0.58, "periscope"),
             ("MASZYNOWNIA", 4.0, -0.95, "engines"),
             ("RADIOSTACJA", -2.9, 1.05, "radio"),
             ("PRZEDZIAŁ TORPEDOWY", 8.1, 0.0, "torpedoes"),
@@ -155,6 +156,7 @@ class SubmarineInteriorRenderer:
         if self.game_data is not None and not hasattr(self.game_data, "interior_systems"):
             self.game_data.interior_systems = {
                 "navigation": "GOTOWA",
+                "periscope": "SCHOWANY",
                 "engines": "ZATRZYMANE",
                 "radio": "WYŁĄCZONE",
                 "torpedoes": "ZABEZPIECZONE",
@@ -216,6 +218,7 @@ class SubmarineInteriorRenderer:
             return
         labels = {
             "navigation": ("GOTOWA", "WYŁĄCZONA"),
+            "periscope": ("PODNIESIONY", "SCHOWANY"),
             "engines": ("PRACUJĄ", "ZATRZYMANE"),
             "radio": ("WŁĄCZONE", "WYŁĄCZONE"),
             "torpedoes": ("UZBROJONE", "ZABEZPIECZONE"),
@@ -272,6 +275,8 @@ class SubmarineInteriorRenderer:
                 (3.32, -0.95, 0.55),
                 (4.52, -0.95, 0.55),
                 (5.32, -0.95, 0.55),
+                (-0.4, 0.58, 0.42),
+                (0.75, 1.10, 0.50),
             )
             if any(math.hypot(new_x - ox, new_z - oz) < radius
                    for ox, oz, radius in obstacles):
