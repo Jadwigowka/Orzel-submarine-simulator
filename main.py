@@ -846,6 +846,7 @@ class GameView(arcade.View):
         self.renderer = None
         self.renderer_error = None
         self.interior_renderer = None
+        self.interior_error = None
         self.interior_active = False
         self.interior_mode = "first"
         self.engine_warning_timer = 0.0
@@ -862,6 +863,7 @@ class GameView(arcade.View):
             try:
                 self.interior_renderer = SubmarineInteriorRenderer(self.window, self.data)
             except Exception as error:
+                self.interior_error = str(error)
                 print(f"Nie udało się uruchomić renderera wnętrza: {error}")
 
     def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
@@ -891,7 +893,11 @@ class GameView(arcade.View):
             else:
                 self.window.show_view(GameCreation(self.data))
         elif symbol == arcade.key.I:
-            self.interior_active = not self.interior_active
+            if self.interior_renderer:
+                self.interior_active = not self.interior_active
+            else:
+                self.interior_error = self.interior_error or "Renderer wnętrza nie został uruchomiony."
+
         elif symbol == arcade.key.R:
             if self.interior_active and self.interior_renderer:
                 self.interior_renderer.reset_camera()
@@ -1070,6 +1076,7 @@ class GameView(arcade.View):
                 print(f"Błąd renderowania wnętrza 3D: {error}")
                 self.interior_active = False
                 self.interior_renderer = None
+                self.interior_error = str(error)
                 self.renderer_error = f"Wnętrze 3D: {error}"
                 self.draw_stylized_3d_scene()
                 arcade.draw_text(
@@ -1149,6 +1156,13 @@ class GameView(arcade.View):
                     WIDTH // 2, 600, (255, 205, 120, 255), 13,
                     anchor_x="center"
                 )
+
+        if self.interior_error:
+            arcade.draw_text(
+                f"Wnętrze 3D niedostępne: {self.interior_error[:110]}",
+                WIDTH // 2, 600, (255, 190, 120, 255), 11,
+                anchor_x="center"
+            )
 
         draw_panel(825, 145, 410, 440)
         arcade.draw_text("PARAMETRY OKRĘTU", 850, 545, UI_COLORS["text"], 19, bold=True)
