@@ -214,7 +214,10 @@ class Submarine3DRenderer:
         length = math.sqrt(sum(component * component for component in direction))
         forward = tuple(component / length for component in direction)
 
-        width, height = self.window.get_size()
+        # Proporcje liczymy z rozmiaru framebuffer'a, także na ekranach HiDPI.
+        width, height = self.ctx.screen.size
+        if not width or not height:
+            width, height = self.window.get_size()
         aspect = max(0.1, width / max(1, height))
         camera_data = arcade.camera.CameraData(
             position=camera_position,
