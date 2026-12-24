@@ -93,6 +93,12 @@ class GameData:  # Clasa do przechowywania danych gry
         self.game_minutes = 0.0  # Czas kampanii w minutach
         self.position_x_nm = 0.0  # Pozycja względem portu startowego, mile morskie
         self.position_y_nm = 0.0
+        self.interior_systems = {
+            "navigation": "GOTOWA",
+            "engines": "ZATRZYMANE",
+            "radio": "WYŁĄCZONE",
+            "torpedoes": "ZABEZPIECZONE",
+        }
 
     def set_boat(self, lodz):  # Ustawienie statku i jego statystyk
         if lodz == "orzel":
@@ -828,6 +834,7 @@ class GameView(arcade.View):
         self.interior_renderer = None
         self.interior_active = False
         self.interior_mode = "first"
+        self.engine_warning_timer = 0.0
 
     def on_show_view(self):
         arcade.set_background_color((5, 22, 35))
@@ -873,6 +880,8 @@ class GameView(arcade.View):
             self.interior_active = not self.interior_active
         elif symbol == arcade.key.F and self.interior_active and self.interior_renderer:
             self.interior_renderer.interact()
+            if self.data.interior_systems["engines"] == "ZATRZYMANE":
+                self.speed_level = 0
         elif (self.interior_active and self.interior_mode == "cutaway"
               and self.interior_renderer and symbol in (
                   arcade.key.KEY_1, arcade.key.KEY_2, arcade.key.KEY_3, arcade.key.KEY_4
@@ -883,14 +892,12 @@ class GameView(arcade.View):
             self.interior_renderer.set_mode(self.interior_mode)
         elif symbol == arcade.key.KEY_0:
             self.speed_level = 0
-        elif symbol == arcade.key.KEY_1:
-            self.speed_level = 1
-        elif symbol == arcade.key.KEY_2:
-            self.speed_level = 2
-        elif symbol == arcade.key.KEY_3:
-            self.speed_level = 3
-        elif symbol == arcade.key.KEY_4:
-            self.speed_level = 4
+        elif symbol in (arcade.key.KEY_1, arcade.key.KEY_2, arcade.key.KEY_3, arcade.key.KEY_4):
+            if self.data.interior_systems["engines"] != "PRACUJĄ":
+                self.speed_level = 0
+                self.engine_warning_timer = 3.0
+            else:
+                self.speed_level = symbol - arcade.key.KEY_0
         elif symbol == arcade.key.Q:
             self.data.depth = max(0, self.data.depth - self.depth_step)
         elif symbol == arcade.key.E:
@@ -902,6 +909,7 @@ class GameView(arcade.View):
     def on_update(self, delta_time):
         self.scene_time += delta_time
         self.data.game_minutes += delta_time
+        self.engine_warning_timer = max(0.0, self.engine_warning_timer - delta_time)
         if self.interior_active and self.interior_renderer:
             self.interior_renderer.update(delta_time, self.pressed_keys)
             return
@@ -1098,6 +1106,9 @@ class GameView(arcade.View):
 
         draw_panel(825, 145, 410, 440)
         arcade.draw_text("PARAMETRY OKRĘTU", 850, 545, UI_COLORS["text"], 19, bold=True)
+        if self.engine_warning_timer > 0:
+            arcade.draw_text("SILNIKI SĄ ZATRZYMANE — uruchom je w maszynowni (I, potem F)",
+                             1030, 190, (255, 190, 110, 255), 12, anchor_x="center")
         current_speed = self.max_speed * self.speed_level / 4
         elapsed_hours = int(self.data.game_minutes // 60)
         elapsed_minutes = int(self.data.game_minutes % 60)
