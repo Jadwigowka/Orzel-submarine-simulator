@@ -1,6 +1,6 @@
 import unittest
 
-from game_core import GameData, SHIPS, advance_navigation, set_engine_state
+from game_core import GameData, SHIPS, advance_navigation, set_engine_state, advance_systems, apply_damage, set_propulsion_mode
 
 
 class ShipDataTests(unittest.TestCase):
@@ -77,6 +77,55 @@ class NavigationTests(unittest.TestCase):
     def test_invalid_input_is_rejected(self):
         with self.assertRaises(ValueError):
             advance_navigation(self.data, 1, throttle_input=2)
+
+
+
+class SubmarineSystemsTests(unittest.TestCase):
+    def setUp(self):
+        self.data = GameData()
+        self.data.set_boat("orzel")
+        set_engine_state(self.data, True)
+
+    def test_surface_diesel_consumes_fuel_and_charges_battery(self):
+        self.data.speed_level = 4
+        advance_systems(self.data, 60)
+        self.assertLess(self.data.fuel_percent, 100)
+        self.assertGreater(self.data.battery_percent, 100 - 60 * 0.006)
+
+    def test_submerged_propulsion_consumes_battery(self):
+        self.data.depth = 30
+        self.data.speed_level = 3
+        advance_systems(self.data, 60)
+        self.assertLess(self.data.battery_percent, 100)
+
+    def test_empty_battery_stops_submerged_drive(self):
+        self.data.depth = 20
+        self.data.battery_percent = 0.001
+        self.data.speed_level = 4
+        advance_systems(self.data, 60)
+        self.assertEqual(self.data.speed_level, 0)
+
+    def test_damage_is_clamped(self):
+        apply_damage(self.data, hull=20, flooding=35)
+        self.assertEqual(self.data.hull_integrity, 80)
+        self.assertEqual(self.data.flooding_percent, 35)
+        apply_damage(self.data, hull=500, flooding=500)
+        self.assertEqual(self.data.hull_integrity, 0)
+        self.assertEqual(self.data.flooding_percent, 100)
+
+    def test_negative_damage_is_rejected(self):
+        with self.assertRaises(ValueError):
+            apply_damage(self.data, hull=-1)
+
+    def test_electric_mode_requires_battery(self):
+        self.data.battery_percent = 0
+        set_propulsion_mode(self.data, True)
+        self.assertFalse(self.data.electric_motor)
+        self.assertEqual(self.data.last_system_warning, "BATERIE ROZŁADOWANE")
+
+    def test_invalid_system_time_is_rejected(self):
+        with self.assertRaises(ValueError):
+            advance_systems(self.data, -1)
 
 
 if __name__ == "__main__":
