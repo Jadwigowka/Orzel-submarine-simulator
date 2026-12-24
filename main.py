@@ -1120,6 +1120,7 @@ class GameView(arcade.View):
             (360, "Wyporność", f"{self.data.water_displacement[0]} / {self.data.water_displacement[1]} t"),
             (315, "Torpedy", f"{self.data.torpedos_in_magazine}/{self.data.max_torpedo_in_magazine}"),
             (270, "Załoga", f"{len(self.data.crew)}/{self.data.crew_capacity}"),
+            (225, "Silniki", self.data.interior_systems["engines"]),
         )
         for y, label, value in status_rows:
             arcade.draw_text(label, 850, y, UI_COLORS["muted"], 14)
@@ -1131,7 +1132,7 @@ class GameView(arcade.View):
             WIDTH // 2, 83, UI_COLORS["text"], 15, anchor_x="center", bold=True
         )
         arcade.draw_text(
-            "1–4 = moc silników   |   0 = stop   |   Q = wynurzanie   |   E = zanurzanie   |   I = wnętrze   |   ESC = powrót",
+            "1–4 = prędkość (po uruchomieniu silników)   |   0 = stop   |   Q / E = zanurzenie   |   I = wnętrze   |   ESC = powrót",
             WIDTH // 2, 55, UI_COLORS["muted"], 12, anchor_x="center"
         )
 
