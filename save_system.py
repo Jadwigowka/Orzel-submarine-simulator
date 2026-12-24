@@ -47,6 +47,9 @@ def to_dict(data: GameData) -> dict[str, Any]:
         "heading_degrees": float(data.heading_degrees),
         "game_minutes": float(data.game_minutes),
         "speed_level": int(data.speed_level),
+        "waypoint_x_nm": data.waypoint_x_nm,
+        "waypoint_y_nm": data.waypoint_y_nm,
+        "autopilot": bool(data.autopilot),
         "interior_systems": data.interior_systems,
     }
 
@@ -118,9 +121,21 @@ def from_dict(payload: Any) -> GameData:
     data.heading_degrees = _finite_number(payload.get("heading_degrees", 0), "heading_degrees") % 360.0
     data.game_minutes = max(0.0, _finite_number(payload.get("game_minutes", 0), "game_minutes"))
     data.speed_level = speed_level
+    waypoint_x = payload.get("waypoint_x_nm")
+    waypoint_y = payload.get("waypoint_y_nm")
+    if (waypoint_x is None) != (waypoint_y is None):
+        raise SaveError("Punkt trasy musi zawierać obie współrzędne.")
+    if waypoint_x is not None:
+        data.waypoint_x_nm = _finite_number(waypoint_x, "waypoint_x_nm")
+        data.waypoint_y_nm = _finite_number(waypoint_y, "waypoint_y_nm")
+    autopilot = payload.get("autopilot", False)
+    if not isinstance(autopilot, bool):
+        raise SaveError("Nieprawidłowy stan autopilota.")
+    data.autopilot = autopilot and data.waypoint_x_nm is not None
     data.interior_systems = clean_systems
     if data.interior_systems["engines"] != "PRACUJĄ":
         data.speed_level = 0
+        data.autopilot = False
     return data
 
 
