@@ -807,7 +807,7 @@ class CaptainSelection(arcade.View):
         draw_button_group(self.historical_button, self.save_button, self.back_button)
         self.manager.draw()
         if self.message:
-            arcade.draw_text(self.message, WIDTH // 2, 150, arcade.color.DARK_RED,
+            arcade.draw_text(self.message, WIDTH // 2, 150, (150, 35, 35, 255),
                              14, anchor_x="center")
 
 
@@ -873,6 +873,11 @@ class GameView(arcade.View):
             self.interior_active = not self.interior_active
         elif symbol == arcade.key.F and self.interior_active and self.interior_renderer:
             self.interior_renderer.interact()
+        elif (self.interior_active and self.interior_mode == "cutaway"
+              and self.interior_renderer and symbol in (
+                  arcade.key.KEY_1, arcade.key.KEY_2, arcade.key.KEY_3, arcade.key.KEY_4
+              )):
+            self.interior_renderer.select_station(symbol - arcade.key.KEY_1)
         elif symbol == arcade.key.TAB and self.interior_renderer:
             self.interior_mode = "cutaway" if self.interior_mode == "first" else "first"
             self.interior_renderer.set_mode(self.interior_mode)
@@ -1055,7 +1060,14 @@ class GameView(arcade.View):
                     f"RADIO: {systems['radio']}   |   TORPEDY: {systems['torpedoes']}",
                     50, 42, UI_COLORS["text"], 10
                 )
-            arcade.draw_text("TAB: zmień widok   |   I: wróć na zewnątrz   |   ESC: wyjście z wnętrza",
+                arcade.draw_text(
+                    "1: centrala   2: silniki   3: radiostacja   4: torpedy   |   F: obsługa wybranego stanowiska",
+                    WIDTH // 2, 150, UI_COLORS["text"], 13, anchor_x="center"
+                )
+                if self.interior_renderer.message_timer > 0:
+                    arcade.draw_text(self.interior_renderer.message, WIDTH // 2, 175,
+                                     (255, 220, 145, 255), 14, anchor_x="center", bold=True)
+            arcade.draw_text("TAB: zmień widok   |   I: przełącz wnętrze   |   ESC: powrót",
                              1225, 63, UI_COLORS["text"], 12, anchor_x="right")
             return
         arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (4, 17, 29, 255))
