@@ -35,6 +35,12 @@ class SaveSystemTests(unittest.TestCase):
         data.sonar_mode = "PASSIVE"
         data.sonar_contacts[0]["confidence"] = 65.0
         data.sonar_contacts[0]["detected"] = True
+        data.selected_target_id = "C-01"
+        data.active_torpedoes = [{
+            "x_nm": 1.0, "y_nm": 2.0, "course": 15.0,
+            "target_id": "C-01", "speed": 40.0,
+            "remaining_seconds": 500.0, "launcher": "DZIÓB",
+        }]
         return data
 
     def test_round_trip(self):
@@ -63,6 +69,9 @@ class SaveSystemTests(unittest.TestCase):
         self.assertEqual(len(restored.sonar_contacts), 4)
         self.assertEqual(restored.sonar_contacts[0]["confidence"], 65.0)
         self.assertTrue(restored.sonar_contacts[0]["detected"])
+        self.assertEqual(restored.selected_target_id, "C-01")
+        self.assertEqual(len(restored.active_torpedoes), 1)
+        self.assertEqual(restored.active_torpedoes[0]["target_id"], "C-01")
 
     def test_atomic_file_round_trip(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -138,6 +147,13 @@ class SaveSystemTests(unittest.TestCase):
     def test_rejects_non_string_sonar_contact_kind(self):
         payload = to_dict(self.make_game())
         payload["sonar_contacts"][0]["kind"] = []
+        with self.assertRaises(SaveError):
+            from_dict(payload)
+
+
+    def test_rejects_invalid_active_torpedo(self):
+        payload = to_dict(self.make_game())
+        payload["active_torpedoes"][0]["speed"] = 200
         with self.assertRaises(SaveError):
             from_dict(payload)
 
