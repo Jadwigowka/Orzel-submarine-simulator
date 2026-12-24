@@ -61,6 +61,8 @@ def to_dict(data: GameData) -> dict[str, Any]:
         "electric_motor": bool(data.electric_motor),
         "sonar_mode": data.sonar_mode,
         "sonar_contacts": data.sonar_contacts,
+        "selected_target_id": data.selected_target_id,
+        "active_torpedoes": data.active_torpedoes,
     }
 
 
@@ -188,8 +190,46 @@ def from_dict(payload: Any) -> GameData:
         if not isinstance(detected, bool):
             raise SaveError("Nieprawidłowy stan wykrycia kontaktu.")
         clean["detected"] = detected
+        hull_percent = _finite_number(contact.get("hull_percent", 100), "sonar_contacts.hull_percent")
+        if not 0 <= hull_percent <= 100:
+            raise SaveError("Nieprawidłowy stan kadłuba kontaktu.")
+        sunk = contact.get("sunk", False)
+        if not isinstance(sunk, bool):
+            raise SaveError("Nieprawidłowy stan zatopienia kontaktu.")
+        clean["hull_percent"] = hull_percent
+        clean["sunk"] = sunk
         clean_contacts.append(clean)
     data.sonar_contacts = clean_contacts
+    selected_target_id = payload.get("selected_target_id")
+    if selected_target_id is not None and (
+        not isinstance(selected_target_id, str)
+        or selected_target_id not in {item["id"] for item in clean_contacts}
+    ):
+        raise SaveError("Nieprawidłowy wybrany cel.")
+    data.selected_target_id = selected_target_id
+    torpedoes_in_water = payload.get("active_torpedoes", [])
+    if not isinstance(torpedoes_in_water, list) or len(torpedoes_in_water) > 20:
+        raise SaveError("Nieprawidłowa lista wystrzelonych torped.")
+    clean_torpedoes = []
+    for torpedo in torpedoes_in_water:
+        if not isinstance(torpedo, dict):
+            raise SaveError("Nieprawidłowe dane wystrzelonej torpedy.")
+        target_id = torpedo.get("target_id")
+        launcher = torpedo.get("launcher")
+        if not isinstance(target_id, str) or target_id not in {item["id"] for item in clean_contacts}:
+            raise SaveError("Torpeda wskazuje nieznany cel.")
+        if launcher not in {"DZIÓB", "RUFA"}:
+            raise SaveError("Nieprawidłowa wyrzutnia torpedy.")
+        clean_torpedo = {"target_id": target_id, "launcher": launcher}
+        for field in ("x_nm", "y_nm", "course", "speed", "remaining_seconds"):
+            value = _finite_number(torpedo.get(field), "active_torpedoes." + field)
+            if field == "speed" and not 0 < value <= 80:
+                raise SaveError("Nieprawidłowa prędkość torpedy.")
+            if field == "remaining_seconds" and not 0 < value <= 1200:
+                raise SaveError("Nieprawidłowy czas biegu torpedy.")
+            clean_torpedo[field] = value % 360.0 if field == "course" else value
+        clean_torpedoes.append(clean_torpedo)
+    data.active_torpedoes = clean_torpedoes
     if data.interior_systems["engines"] != "PRACUJĄ":
         data.speed_level = 0
         data.autopilot = False
