@@ -128,5 +128,18 @@ class SaveSystemTests(unittest.TestCase):
         with self.assertRaises(SaveError):
             from_dict(payload)
 
+
+    def test_rejects_non_string_sonar_mode(self):
+        payload = to_dict(self.make_game())
+        payload["sonar_mode"] = []
+        with self.assertRaises(SaveError):
+            from_dict(payload)
+
+    def test_rejects_non_string_sonar_contact_kind(self):
+        payload = to_dict(self.make_game())
+        payload["sonar_contacts"][0]["kind"] = []
+        with self.assertRaises(SaveError):
+            from_dict(payload)
+
 if __name__ == "__main__":
     unittest.main()
