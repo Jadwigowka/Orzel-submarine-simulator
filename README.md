@@ -17,7 +17,8 @@ The interior is procedural and currently represents a generic early prototype. I
 |---|---|
 | `G` | Start / stop engines |
 | `1`–`4` | Set engine telegraph / speed level |
-| `WASD` / arrows | Move across the navigation area |
+| `W` / `S` or up / down | Ahead / astern |
+| `A` / `D` or left / right | Turn port / starboard |
 | `0` | Stop |
 | `Q` / `E` | Change depth |
 
