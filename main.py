@@ -7,6 +7,7 @@ from submarine_3d import Submarine3DRenderer
 from submarine_interior import SubmarineInteriorRenderer
 from game_core import GameData, advance_navigation, set_engine_state
 from historical_data import HISTORICAL_COMMANDERS
+from save_system import save_game, load_game, SaveError
 
 # Importy
 
@@ -83,8 +84,13 @@ class MainMenu(arcade.View):  # główne menu
             self.window.show_view(GameCreation(game_data))
 
         @self.load_game_button.event("on_click")
-        def on_load_game(event):  # Wczytywanie zapisu gry
-            print("Load game button clicked")
+        def on_load_game(event):
+            try:
+                game_data = load_game()
+            except SaveError as error:
+                print(f"Nie udało się wczytać kampanii: {error}")
+                return
+            self.window.show_view(GameView(game_data))
 
         @self.exit_button.event("on_click")
         def on_exit_game(event):  # Zamknięcie aplikacji
@@ -730,6 +736,14 @@ class GameView(arcade.View):
             self.pressed_keys.add(symbol)
             return
 
+        if symbol == arcade.key.F5:
+            try:
+                path = save_game(self.data)
+                print(f"Zapisano kampanię: {path}")
+            except (SaveError, OSError) as error:
+                print(f"Nie udało się zapisać kampanii: {error}")
+            return
+
         if symbol == arcade.key.ESCAPE:
             if self.interior_active:
                 self.interior_active = False
@@ -1046,7 +1060,7 @@ class GameView(arcade.View):
 
         draw_panel(45, 35, 1190, 85)
         arcade.draw_text(
-            "W/S: NAPRZÓD / WSTECZ     A/D: STER     G: SILNIKI     1–4: PRĘDKOŚĆ     KAMERA: MYSZ     R: RESET     Q/E: ZANURZENIE     I: WNĘTRZE",
+            "W/S: NAPRZÓD / WSTECZ     A/D: STER     G: SILNIKI     F5: ZAPIS     1–4: PRĘDKOŚĆ     KAMERA: MYSZ     R: RESET     Q/E: ZANURZENIE     I: WNĘTRZE",
             WIDTH // 2, 83, UI_COLORS["text"], 15, anchor_x="center", bold=True
         )
         arcade.draw_text(
