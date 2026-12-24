@@ -1,1 +1,42 @@
-# Orzel-submarine-simulator
+# Orzeł – The Submarine Simulator
+
+A Python/Arcade submarine simulator focused on Polish submarines and their crews.
+
+## Current prototype
+
+The game contains an experimental 3D exterior renderer and an early 3D interior prototype. The interior has two camera modes built from the same compartment layout:
+
+- First-person mode: walk through the submarine and inspect stations.
+- Cutaway mode: inspect the open hull and operate selected stations.
+
+The interior is procedural and currently represents a generic early prototype. It is not yet a historically exact reconstruction of every Polish submarine. Compartment dimensions, equipment placement and ship-specific layouts still need research and validation.
+
+## Interior controls
+
+| Key / input | Action |
+|---|---|
+| `I` | Enter or leave the interior |
+| `TAB` | Switch first-person / cutaway |
+| `WASD` / arrows | Walk in first-person mode |
+| Left mouse drag | Look around / rotate cutaway |
+| Mouse wheel | Zoom in cutaway |
+| `F` | Interact with a nearby station |
+| Cutaway `1`–`4` | Select navigation, engines, radio or torpedo station |
+
+The engine room must be started before external throttle keys `1`–`4` can increase speed. Use `F` near the engine station in first-person mode, or select station 2 in cutaway mode and press `F`.
+
+## Historical commanders
+
+The commander selector offers a preliminary list of documented commanders for selected boats. Commanders served during different periods, so the list is not a substitute for selecting a historically appropriate campaign date. ORP Ryś currently has no verified commander list in the selector; a custom name can be entered.
+
+## Development and validation
+
+The project uses Python and Arcade. A GitHub Actions workflow compiles the Python sources with Python 3.10 on pushes and pull requests. This checks syntax only; it does not verify graphics rendering, OpenGL compatibility or gameplay behavior.
+
+Run locally:
+
+```bash
+python3 main.py
+```
+
+The 3D renderers require a compatible OpenGL driver. Runtime testing on the target computer is still necessary.
