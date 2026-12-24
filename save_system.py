@@ -59,6 +59,8 @@ def to_dict(data: GameData) -> dict[str, Any]:
         "crew_morale": float(data.crew_morale),
         "ballast_level": float(data.ballast_level),
         "electric_motor": bool(data.electric_motor),
+        "sonar_mode": data.sonar_mode,
+        "sonar_contacts": data.sonar_contacts,
     }
 
 
@@ -152,6 +154,42 @@ def from_dict(payload: Any) -> GameData:
     if not isinstance(electric_motor, bool):
         raise SaveError("Nieprawidłowy tryb napędu.")
     data.electric_motor = electric_motor
+    sonar_mode = payload.get("sonar_mode", "OFF")
+    if sonar_mode not in {"OFF", "PASSIVE"}:
+        raise SaveError("Nieprawidłowy tryb sonaru.")
+    data.sonar_mode = sonar_mode
+    contacts = payload.get("sonar_contacts", [])
+    if not isinstance(contacts, list) or len(contacts) > 50:
+        raise SaveError("Nieprawidłowa lista kontaktów sonarowych.")
+    clean_contacts = []
+    for index, contact in enumerate(contacts):
+        if not isinstance(contact, dict):
+            raise SaveError(f"Nieprawidłowy kontakt sonarowy: {index}.")
+        contact_id = contact.get("id")
+        name = contact.get("name")
+        kind = contact.get("kind")
+        if not isinstance(contact_id, str) or len(contact_id) > 20:
+            raise SaveError("Nieprawidłowy identyfikator kontaktu.")
+        if not isinstance(name, str) or len(name) > 80:
+            raise SaveError("Nieprawidłowa nazwa kontaktu.")
+        if kind not in {"MERCHANT", "ESCORT"}:
+            raise SaveError("Nieprawidłowy typ kontaktu.")
+        clean = {"id": contact_id, "name": name, "kind": kind}
+        for field in ("x_nm", "y_nm", "course", "speed", "noise", "confidence"):
+            value = _finite_number(contact.get(field), f"sonar_contacts.{field}")
+            if field == "speed" and not 0 <= value <= 40:
+                raise SaveError("Nieprawidłowa prędkość kontaktu.")
+            if field == "noise" and not 0 <= value <= 10:
+                raise SaveError("Nieprawidłowy poziom hałasu kontaktu.")
+            if field == "confidence" and not 0 <= value <= 100:
+                raise SaveError("Nieprawidłowa pewność kontaktu.")
+            clean[field] = value % 360.0 if field == "course" else value
+        detected = contact.get("detected", False)
+        if not isinstance(detected, bool):
+            raise SaveError("Nieprawidłowy stan wykrycia kontaktu.")
+        clean["detected"] = detected
+        clean_contacts.append(clean)
+    data.sonar_contacts = clean_contacts
     if data.interior_systems["engines"] != "PRACUJĄ":
         data.speed_level = 0
         data.autopilot = False
