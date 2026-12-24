@@ -85,6 +85,16 @@ class GameData:
         self.waypoint_y_nm: float | None = None
         self.autopilot = False
         self.interior_systems = DEFAULT_INTERIOR_SYSTEMS.copy()
+        self.fuel_percent = 100.0
+        self.battery_percent = 100.0
+        self.oxygen_percent = 100.0
+        self.hull_integrity = 100.0
+        self.flooding_percent = 0.0
+        self.crew_morale = 100.0
+        self.ballast_level = 0.0
+        self.electric_motor = False
+        self.last_system_warning = ""
+
 
     def set_boat(self, key: str) -> None:
         try:
@@ -151,3 +161,62 @@ def advance_navigation(
 def set_engine_state(data: GameData, running: bool) -> None:
     data.interior_systems["engines"] = "PRACUJĄ" if running else "ZATRZYMANE"
     data.speed_level = 1 if running else 0
+
+
+def _clamp_percent(value: float) -> float:
+    return max(0.0, min(100.0, float(value)))
+
+
+def set_propulsion_mode(data: GameData, electric: bool) -> None:
+    """Przełącza tryb napędu; napęd elektryczny wymaga dostępnej baterii."""
+    if electric and data.battery_percent <= 0:
+        data.last_system_warning = "BATERIE ROZŁADOWANE"
+        return
+    data.electric_motor = bool(electric)
+    data.last_system_warning = "NAPĘD ELEKTRYCZNY" if electric else "NAPĘD DIESLA"
+
+
+def apply_damage(data: GameData, hull: float = 0.0, flooding: float = 0.0) -> None:
+    """Nakłada uszkodzenia kadłuba i zalanie."""
+    if not math.isfinite(hull) or not math.isfinite(flooding) or hull < 0 or flooding < 0:
+        raise ValueError("Uszkodzenia muszą być skończonymi, nieujemnymi wartościami")
+    data.hull_integrity = _clamp_percent(data.hull_integrity - hull)
+    data.flooding_percent = _clamp_percent(data.flooding_percent + flooding)
+    if data.flooding_percent >= 100:
+        data.last_system_warning = "KRYTYCZNE ZALANIE"
+    elif data.hull_integrity <= 25:
+        data.last_system_warning = "KRYTYCZNY STAN KADŁUBA"
+
+
+def advance_systems(data: GameData, delta_time: float) -> None:
+    """Symuluje zużycie paliwa, baterii i tlenu oraz działanie pomp."""
+    if not math.isfinite(delta_time) or delta_time < 0:
+        raise ValueError("delta_time musi być skończoną, nieujemną liczbą")
+    if delta_time == 0:
+        return
+    engines_running = data.interior_systems.get("engines") == "PRACUJĄ"
+    submerged = data.depth > 1.0
+    if engines_running and data.speed_level > 0:
+        load = data.speed_level / 4.0
+        if data.electric_motor or submerged:
+            data.battery_percent = _clamp_percent(data.battery_percent - delta_time * (0.0015 + load * 0.004))
+            if data.battery_percent <= 0:
+                data.speed_level = 0
+                data.last_system_warning = "BATERIE ROZŁADOWANE — NAPĘD ZATRZYMANY"
+        else:
+            data.fuel_percent = _clamp_percent(data.fuel_percent - delta_time * (0.0005 + load * 0.0018))
+            data.battery_percent = _clamp_percent(data.battery_percent + delta_time * 0.002)
+            if data.fuel_percent <= 0:
+                data.speed_level = 0
+                data.last_system_warning = "BRAK PALIWA — SILNIKI ZATRZYMANE"
+    crew_factor = max(1, len(data.crew))
+    data.oxygen_percent = _clamp_percent(data.oxygen_percent - delta_time * (0.00015 + min(crew_factor, 60) * 0.000003))
+    if data.oxygen_percent <= 0:
+        data.crew_morale = _clamp_percent(data.crew_morale - delta_time * 0.01)
+        data.last_system_warning = "KRYTYCZNY POZIOM TLENU"
+    if data.flooding_percent > 0:
+        pump_rate = 0.0008 if engines_running and data.battery_percent > 0 else 0.0002
+        data.flooding_percent = _clamp_percent(data.flooding_percent - delta_time * pump_rate)
+        data.depth = max(0.0, data.depth + delta_time * data.flooding_percent * 0.0005)
+    data.ballast_level = _clamp_percent(data.ballast_level)
+    data.depth = max(0.0, min(200.0, float(data.depth)))
