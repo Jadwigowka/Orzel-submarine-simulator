@@ -65,6 +65,11 @@ class NavigationTests(unittest.TestCase):
         advance_navigation(self.data, 1, turn_input=1)
         self.assertGreater(self.data.heading_degrees, 0)
 
+    def test_new_campaign_has_no_waypoint_or_autopilot(self):
+        self.assertIsNone(self.data.waypoint_x_nm)
+        self.assertIsNone(self.data.waypoint_y_nm)
+        self.assertFalse(self.data.autopilot)
+
     def test_invalid_time_is_rejected(self):
         with self.assertRaises(ValueError):
             advance_navigation(self.data, -1)
