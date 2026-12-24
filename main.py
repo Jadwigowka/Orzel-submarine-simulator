@@ -801,7 +801,7 @@ class GameView(arcade.View):
                 print(f"Nie udało się uruchomić renderera 3D: {error}")
         if self.interior_renderer is None:
             try:
-                self.interior_renderer = SubmarineInteriorRenderer(self.window)
+                self.interior_renderer = SubmarineInteriorRenderer(self.window, self.data)
             except Exception as error:
                 print(f"Nie udało się uruchomić renderera wnętrza: {error}")
 
@@ -833,6 +833,8 @@ class GameView(arcade.View):
                 self.window.show_view(GameCreation(self.data))
         elif symbol == arcade.key.I:
             self.interior_active = not self.interior_active
+        elif symbol == arcade.key.F and self.interior_active and self.interior_renderer:
+            self.interior_renderer.interact()
         elif symbol == arcade.key.TAB and self.interior_renderer:
             self.interior_mode = "cutaway" if self.interior_mode == "first" else "first"
             self.interior_renderer.set_mode(self.interior_mode)
@@ -994,22 +996,29 @@ class GameView(arcade.View):
             mode_title = "WNĘTRZE OKRĘTU — WIDOK PIERWSZOOSOBOWY" if self.interior_mode == "first" else "WNĘTRZE OKRĘTU — PRZEKRÓJ KADŁUBA"
             arcade.draw_text(mode_title, 50, 95, UI_COLORS["text"], 19, bold=True)
             if self.interior_mode == "first":
-                room = "PRZEDZIAŁ MIESZKALNY"
-                px = self.interior_renderer.position[0]
-                if px > 6.0:
-                    room = "PRZEDZIAŁ TORPEDOWY"
-                elif px > 2.0:
-                    room = "MASZYNOWNIA"
-                elif px > -2.4:
-                    room = "CENTRALA DOWODZENIA"
-                elif px > -6.2:
-                    room = "POMIESZCZENIA ZAŁOGI"
-                else:
-                    room = "PRZEDZIAŁ RUFOWY"
-                arcade.draw_text(f"{room}   |   WASD: ruch   |   Mysz: rozglądanie", 50, 63, UI_COLORS["muted"], 13)
+                room = self.interior_renderer._room_name()
+                arcade.draw_text(f"{room}   |   WASD: ruch   |   Mysz: rozglądanie   |   F: interakcja",
+                                 50, 63, UI_COLORS["muted"], 12)
+                systems = self.data.interior_systems
+                status_text = (
+                    f"NAWIGACJA: {systems['navigation']}   |   SILNIKI: {systems['engines']}   |   "
+                    f"RADIO: {systems['radio']}   |   TORPEDY: {systems['torpedoes']}"
+                )
+                arcade.draw_text(status_text, 50, 42, UI_COLORS["text"], 10)
+                if self.interior_renderer.message_timer > 0:
+                    arcade.draw_text(self.interior_renderer.message, WIDTH // 2, 150,
+                                     (255, 220, 145, 255), 14, anchor_x="center", bold=True)
             else:
-                arcade.draw_text("Przekrój: dziób — torpedy | maszynownia | centrala | koje i zapasy | rufa", 50, 63, UI_COLORS["muted"], 13)
-            arcade.draw_text("TAB: zmień widok   |   I: wróć na zewnątrz   |   ESC: wyjście z wnętrza", 1225, 63, UI_COLORS["text"], 12, anchor_x="right")
+                arcade.draw_text("Przekrój: dziób — torpedy | maszynownia | centrala | koje i zapasy | rufa",
+                                 50, 63, UI_COLORS["muted"], 13)
+                systems = self.data.interior_systems
+                arcade.draw_text(
+                    f"NAWIGACJA: {systems['navigation']}   |   SILNIKI: {systems['engines']}   |   "
+                    f"RADIO: {systems['radio']}   |   TORPEDY: {systems['torpedoes']}",
+                    50, 42, UI_COLORS["text"], 10
+                )
+            arcade.draw_text("TAB: zmień widok   |   I: wróć na zewnątrz   |   ESC: wyjście z wnętrza",
+                             1225, 63, UI_COLORS["text"], 12, anchor_x="right")
             return
         arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (4, 17, 29, 255))
         arcade.draw_text(
