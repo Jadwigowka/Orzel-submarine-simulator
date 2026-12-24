@@ -1280,7 +1280,7 @@ class GameView(arcade.View):
         draw_panel(45, 35, 1190, 85)
         arcade.draw_text(
             "W/S: NAPRZÓD / WSTECZ     A/D: STER     G: SILNIKI     V: DIESEL/ELEKTRYCZNY     F5: ZAPIS     1–4: PRĘDKOŚĆ     M: MAPA     P: AUTOPILOT     Q/E: BALAST     H: SONAR     J: PING     T: CEL     SPACJA: TORPEDA     I: WNĘTRZE",
-            WIDTH // 2, 83, UI_COLORS["text"], 15, anchor_x="center", bold=True
+            WIDTH // 2, 83, UI_COLORS["text"], 12, anchor_x="center", bold=True
         )
         arcade.draw_text(
             f"Silniki: {self.data.interior_systems['engines']}   |   Prędkość: {current_speed:.1f} w.   |   Kurs: {self.data.heading_degrees:05.1f}°   |   Pozycja: {self.data.position_x_nm:+.2f}, {self.data.position_y_nm:+.2f} Mm   |   0 = stop",
