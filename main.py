@@ -877,9 +877,9 @@ class GameView(arcade.View):
             else:
                 self.speed_level = symbol - arcade.key.KEY_0
         elif not self.interior_active and symbol == arcade.key.Q:
-            self.data.depth = max(0, self.data.depth - self.depth_step)
+            self.data.ballast_level = max(0.0, self.data.ballast_level - 5.0)
         elif not self.interior_active and symbol == arcade.key.E:
-            self.data.depth += self.depth_step
+            self.data.ballast_level = min(100.0, self.data.ballast_level + 5.0)
 
     def on_key_release(self, symbol, modifiers):
         self.pressed_keys.discard(symbol)
