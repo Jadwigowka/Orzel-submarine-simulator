@@ -186,6 +186,11 @@ class Submarine3DRenderer:
 
         self.current_depth_offset = offset
 
+    def reset_camera(self):
+        self.yaw = math.radians(38)
+        self.pitch = math.radians(24)
+        self.distance = 12.5
+
     def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
         if not (buttons & arcade.MOUSE_BUTTON_LEFT):
             return
