@@ -1,0 +1,148 @@
+"""Walidowany, wersjonowany zapis kampanii w formacie JSON."""
+from __future__ import annotations
+
+import json
+import math
+import os
+from pathlib import Path
+from typing import Any
+
+from game_core import GameData, SHIPS, DEFAULT_INTERIOR_SYSTEMS
+
+SAVE_VERSION = 1
+DEFAULT_SAVE_PATH = Path("saves/autosave.json")
+ALLOWED_DIFFICULTIES = {"Easy", "Normal", "Hard"}
+
+
+class SaveError(ValueError):
+    """Nieprawidłowy lub nieobsługiwany plik zapisu."""
+
+
+def _finite_number(value: Any, field: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise SaveError(f"Nieprawidłowe pole: {field}")
+    result = float(value)
+    if not math.isfinite(result):
+        raise SaveError(f"Nieprawidłowa wartość liczbowa: {field}")
+    return result
+
+
+def to_dict(data: GameData) -> dict[str, Any]:
+    ship_key = next((key for key, spec in SHIPS.items() if spec.name == data.boat), None)
+    if ship_key is None:
+        raise SaveError("Nie można zapisać kampanii bez wybranego okrętu.")
+    return {
+        "version": SAVE_VERSION,
+        "ship": ship_key,
+        "captain": data.captain,
+        "starting_port": data.starting_port,
+        "difficulty": data.difficulty,
+        "money": int(data.money),
+        "crew": data.crew,
+        "depth": float(data.depth),
+        "torpedoes": int(data.torpedos_in_magazine),
+        "position_x_nm": float(data.position_x_nm),
+        "position_y_nm": float(data.position_y_nm),
+        "heading_degrees": float(data.heading_degrees),
+        "game_minutes": float(data.game_minutes),
+        "speed_level": int(data.speed_level),
+        "interior_systems": data.interior_systems,
+    }
+
+
+def from_dict(payload: Any) -> GameData:
+    if not isinstance(payload, dict):
+        raise SaveError("Plik zapisu musi zawierać obiekt JSON.")
+    if payload.get("version") != SAVE_VERSION:
+        raise SaveError("Nieobsługiwana wersja zapisu.")
+    ship_key = payload.get("ship")
+    if ship_key not in SHIPS:
+        raise SaveError("Zapis wskazuje nieznany okręt.")
+
+    data = GameData()
+    data.set_boat(ship_key)
+    captain = payload.get("captain")
+    port = payload.get("starting_port")
+    difficulty = payload.get("difficulty", "Normal")
+    if captain is not None and (not isinstance(captain, str) or len(captain) > 80):
+        raise SaveError("Nieprawidłowe nazwisko kapitana.")
+    if port is not None and (not isinstance(port, str) or len(port) > 80):
+        raise SaveError("Nieprawidłowy port startowy.")
+    if difficulty not in ALLOWED_DIFFICULTIES:
+        raise SaveError("Nieprawidłowy poziom trudności.")
+
+    crew = payload.get("crew", {})
+    if not isinstance(crew, dict):
+        raise SaveError("Nieprawidłowe dane załogi.")
+    systems = payload.get("interior_systems", DEFAULT_INTERIOR_SYSTEMS)
+    if not isinstance(systems, dict):
+        raise SaveError("Nieprawidłowe stany systemów okrętu.")
+    allowed_systems = {
+        "navigation": {"GOTOWA", "WYŁĄCZONA"},
+        "periscope": {"PODNIESIONY", "SCHOWANY"},
+        "engines": {"PRACUJĄ", "ZATRZYMANE"},
+        "radio": {"WŁĄCZONE", "WYŁĄCZONE"},
+        "torpedoes": {"UZBROJONE", "ZABEZPIECZONE"},
+    }
+    clean_systems = DEFAULT_INTERIOR_SYSTEMS.copy()
+    for key, value in systems.items():
+        if key not in allowed_systems or value not in allowed_systems[key]:
+            raise SaveError(f"Nieprawidłowy stan systemu: {key}")
+        clean_systems[key] = value
+
+    money = payload.get("money", 4000)
+    torpedoes = payload.get("torpedoes", data.max_torpedo_in_magazine)
+    speed_level = payload.get("speed_level", 0)
+    if isinstance(money, bool) or not isinstance(money, int) or money < 0:
+        raise SaveError("Nieprawidłowy stan konta.")
+    if isinstance(torpedoes, bool) or not isinstance(torpedoes, int):
+        raise SaveError("Nieprawidłowa liczba torped.")
+    if not 0 <= torpedoes <= data.max_torpedo_in_magazine:
+        raise SaveError("Liczba torped wykracza poza pojemność magazynu.")
+    if isinstance(speed_level, bool) or not isinstance(speed_level, int) or not 0 <= speed_level <= 4:
+        raise SaveError("Nieprawidłowa nastawa silników.")
+
+    data.captain = captain
+    data.starting_port = port
+    data.difficulty = difficulty
+    data.money = money
+    data.crew = crew
+    data.depth = max(0.0, _finite_number(payload.get("depth", 0), "depth"))
+    data.torpedos_in_magazine = torpedoes
+    data.position_x_nm = _finite_number(payload.get("position_x_nm", 0), "position_x_nm")
+    data.position_y_nm = _finite_number(payload.get("position_y_nm", 0), "position_y_nm")
+    data.heading_degrees = _finite_number(payload.get("heading_degrees", 0), "heading_degrees") % 360.0
+    data.game_minutes = max(0.0, _finite_number(payload.get("game_minutes", 0), "game_minutes"))
+    data.speed_level = speed_level
+    data.interior_systems = clean_systems
+    if data.interior_systems["engines"] != "PRACUJĄ":
+        data.speed_level = 0
+    return data
+
+
+def save_game(data: GameData, path: str | Path = DEFAULT_SAVE_PATH) -> Path:
+    destination = Path(path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    payload = json.dumps(to_dict(data), ensure_ascii=False, indent=2)
+    temporary = destination.with_suffix(destination.suffix + ".tmp")
+    try:
+        temporary.write_text(payload, encoding="utf-8")
+        os.replace(temporary, destination)
+    except OSError:
+        try:
+            temporary.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+    return destination
+
+
+def load_game(path: str | Path = DEFAULT_SAVE_PATH) -> GameData:
+    source = Path(path)
+    try:
+        payload = json.loads(source.read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise SaveError("Nie znaleziono pliku zapisu.") from exc
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SaveError(f"Nie można odczytać zapisu: {exc}") from exc
+    return from_dict(payload)
