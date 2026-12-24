@@ -756,6 +756,7 @@ class GameView(arcade.View):
         self.interior_mode = "first"
         self.engine_warning_timer = 0.0
         self.map_active = False
+        self.mouse_captured = False
         self.map_message = 'Kliknij mapę, aby wyznaczyć punkt trasy.'
 
     @property
@@ -766,6 +767,17 @@ class GameView(arcade.View):
     @speed_level.setter
     def speed_level(self, value):
         self.data.speed_level = max(0, min(4, int(value)))
+
+    def _set_mouse_capture(self, captured):
+        """Przechwytuje kursor podczas rozgrywki i zwalnia go na mapie/menu."""
+        captured = bool(captured)
+        try:
+            self.window.set_exclusive_mouse(captured)
+            self.window.set_mouse_visible(not captured)
+            self.mouse_captured = captured
+        except Exception as error:
+            self.mouse_captured = False
+            print(f"Nie udało się zmienić trybu myszy: {error}")
 
     def on_show_view(self):
         arcade.set_background_color((5, 22, 35))
@@ -781,6 +793,18 @@ class GameView(arcade.View):
             except Exception as error:
                 self.interior_error = str(error)
                 print(f"Nie udało się uruchomić renderera wnętrza: {error}")
+        self._set_mouse_capture(not self.map_active)
+
+    def on_hide_view(self):
+        self._set_mouse_capture(False)
+
+    def on_mouse_motion(self, x, y, dx, dy):
+        if self.map_active:
+            return
+        if self.interior_active and self.interior_renderer:
+            self.interior_renderer.on_mouse_motion(x, y, dx, dy)
+        elif self.renderer:
+            self.renderer.on_mouse_motion(x, y, dx, dy)
 
     def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
         if self.interior_active and self.interior_renderer:
@@ -815,12 +839,15 @@ class GameView(arcade.View):
         if symbol == arcade.key.ESCAPE:
             if self.map_active:
                 self.map_active = False
+                self._set_mouse_capture(True)
             elif self.interior_active:
                 self.interior_active = False
             else:
+                self._set_mouse_capture(False)
                 self.window.show_view(GameCreation(self.data))
         elif not self.interior_active and symbol == arcade.key.M:
             self.map_active = not self.map_active
+            self._set_mouse_capture(not self.map_active)
         elif not self.interior_active and symbol == arcade.key.P:
             if self.data.waypoint_x_nm is None or self.data.waypoint_y_nm is None:
                 self.map_message = 'Najpierw kliknij punkt docelowy na mapie (M).'
