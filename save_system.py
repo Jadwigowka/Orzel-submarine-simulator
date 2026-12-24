@@ -218,7 +218,7 @@ def from_dict(payload: Any) -> GameData:
         launcher = torpedo.get("launcher")
         if not isinstance(target_id, str) or target_id not in {item["id"] for item in clean_contacts}:
             raise SaveError("Torpeda wskazuje nieznany cel.")
-        if launcher not in {"DZIÓB", "RUFA"}:
+        if not isinstance(launcher, str) or launcher not in {"DZIÓB", "RUFA"}:
             raise SaveError("Nieprawidłowa wyrzutnia torpedy.")
         clean_torpedo = {"target_id": target_id, "launcher": launcher}
         for field in ("x_nm", "y_nm", "course", "speed", "remaining_seconds"):
