@@ -1,6 +1,4 @@
 # Importy
-import sys
-import random
 import math
 import copy
 import arcade
@@ -9,9 +7,6 @@ from submarine_3d import Submarine3DRenderer
 from submarine_interior import SubmarineInteriorRenderer
 from game_core import GameData, advance_navigation, set_engine_state
 from historical_data import HISTORICAL_COMMANDERS
-from arcade import Window
-from arcade.color import NAVY_BLUE
-from arcade.types import RGBOrA255
 
 # Importy
 
@@ -689,6 +684,15 @@ class GameView(arcade.View):
         self.interior_active = False
         self.interior_mode = "first"
         self.engine_warning_timer = 0.0
+
+    @property
+    def speed_level(self):
+        """Jedno źródło prawdy dla nastawy silników."""
+        return self.data.speed_level
+
+    @speed_level.setter
+    def speed_level(self, value):
+        self.data.speed_level = max(0, min(4, int(value)))
 
     def on_show_view(self):
         arcade.set_background_color((5, 22, 35))
