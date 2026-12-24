@@ -239,7 +239,7 @@ class Submarine3DRenderer:
         self.ctx.screen.use()
         self.ctx.viewport = (0, 0, *self.ctx.screen.size)
         # Jawne czyszczenie koloru usuwa pozostałości poprzedniej klatki.
-        self.ctx.screen.clear((0.12, 0.28, 0.38, 1.0), depth=1.0)
+        self.ctx.screen.clear(color_normalized=(0.12, 0.28, 0.38, 1.0), depth=1.0)
         self.ctx.enable(self.ctx.DEPTH_TEST)
         try:
             with projector.activate():
