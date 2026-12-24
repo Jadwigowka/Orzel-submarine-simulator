@@ -53,6 +53,25 @@ The engine room must be started before external throttle keys `1`–`4` can incr
 
 The commander selector offers a preliminary list of documented commanders for selected boats. Commanders served during different periods, so the list is not a substitute for selecting a historically appropriate campaign date. ORP Ryś currently has no verified commander list in the selector; a custom name can be entered.
 
+## Code architecture
+
+The project is being separated into independently testable layers:
+
+- `game_core.py`: campaign state, ship specifications, engine state and navigation simulation. It has no Arcade or OpenGL dependency.
+- `historical_data.py`: commander reference data.
+- `main.py`: Arcade window, menus, UI and input handling.
+- `submarine_3d.py`: exterior 3D rendering.
+- `submarine_interior.py`: interior 3D rendering.
+- `tests/`: automated tests for the simulation core.
+
+Run the logic tests without opening the game window:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+The automated tests currently cover ship configuration, launcher totals, commander compatibility, engine state and basic navigation. They do not yet test Arcade UI events, OpenGL rendering, asset loading or full mission flow.
+
 ## Development and validation
 
 The project uses Python and Arcade. A GitHub Actions workflow compiles the Python sources with Python 3.10 on pushes and pull requests. This checks syntax only; it does not verify graphics rendering, OpenGL compatibility or gameplay behavior.
