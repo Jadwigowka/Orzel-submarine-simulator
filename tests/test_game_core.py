@@ -229,6 +229,22 @@ class TorpedoCombatTests(unittest.TestCase):
         self.assertTrue(fire_torpedo(self.data))
         self.assertEqual(self.data.active_torpedoes[0]["launcher"], "RUFA")
 
+
+    def test_sokoll_without_rear_tubes_cannot_fire_astern(self):
+        self.data.set_boat("sokol")
+        target = self.data.sonar_contacts[0]
+        target["x_nm"] = -5.0
+        target["y_nm"] = 0.0
+        target["detected"] = True
+        select_sonar_target(self.data)
+        self.assertFalse(fire_torpedo(self.data))
+
+    def test_torpedo_rejects_target_beyond_maximum_range(self):
+        self.data.sonar_contacts[0]["x_nm"] = 20.0
+        self.data.sonar_contacts[0]["y_nm"] = 0.0
+        select_sonar_target(self.data)
+        self.assertFalse(fire_torpedo(self.data))
+
     def test_torpedo_rejects_target_outside_front_arc(self):
         self.data.sonar_contacts[0]["x_nm"] = 0.0
         self.data.sonar_contacts[0]["y_nm"] = 5.0
