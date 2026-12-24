@@ -257,11 +257,15 @@ class Submarine3DRenderer:
         self.pitch = math.radians(24)
         self.distance = 12.5
 
-    def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
-        if not (buttons & arcade.MOUSE_BUTTON_LEFT):
-            return
+    def _rotate_camera(self, dx, dy):
         self.yaw -= dx * 0.008
         self.pitch = max(math.radians(8), min(math.radians(78), self.pitch + dy * 0.006))
+
+    def on_mouse_motion(self, x, y, dx, dy):
+        self._rotate_camera(dx, dy)
+
+    def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
+        self._rotate_camera(dx, dy)
 
     def on_mouse_scroll(self, x, y, scroll_x, scroll_y):
         self.distance = max(6.5, min(34.0, self.distance - scroll_y * 1.2))
