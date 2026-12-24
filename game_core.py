@@ -234,13 +234,13 @@ def advance_systems(data: GameData, delta_time: float) -> None:
 
 
 SONAR_CONTACT_SCENARIO: Final[tuple[dict, ...]] = (
-    {"id": "C-01", "name": "Kontakt 01", "kind": "MERCHANT", "x_nm": 14.0, "y_nm": 8.0,
+    {"id": "C-01", "name": "Kontakt 01", "kind": "MERCHANT", "x_nm": 5.0, "y_nm": 4.0,
      "course": 225.0, "speed": 7.0, "noise": 1.0, "confidence": 0.0, "detected": False},
-    {"id": "C-02", "name": "Kontakt 02", "kind": "ESCORT", "x_nm": -19.0, "y_nm": 5.0,
+    {"id": "C-02", "name": "Kontakt 02", "kind": "ESCORT", "x_nm": -8.0, "y_nm": 3.0,
      "course": 90.0, "speed": 12.0, "noise": 3.0, "confidence": 0.0, "detected": False},
-    {"id": "C-03", "name": "Kontakt 03", "kind": "MERCHANT", "x_nm": 7.0, "y_nm": -18.0,
+    {"id": "C-03", "name": "Kontakt 03", "kind": "MERCHANT", "x_nm": 6.0, "y_nm": -10.0,
      "course": 315.0, "speed": 5.5, "noise": 0.8, "confidence": 0.0, "detected": False},
-    {"id": "C-04", "name": "Kontakt 04", "kind": "ESCORT", "x_nm": -34.0, "y_nm": -12.0,
+    {"id": "C-04", "name": "Kontakt 04", "kind": "ESCORT", "x_nm": -18.0, "y_nm": -8.0,
      "course": 180.0, "speed": 10.0, "noise": 2.5, "confidence": 0.0, "detected": False},
 )
 
