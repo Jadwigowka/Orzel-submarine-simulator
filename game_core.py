@@ -143,7 +143,6 @@ def advance_navigation(
         data.position_x_nm += math.cos(heading) * distance_nm
         data.position_y_nm -= math.sin(heading) * distance_nm
 
-    data.game_minutes += delta_time / 60.0
 
 
 def set_engine_state(data: GameData, running: bool) -> None:
