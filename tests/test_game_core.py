@@ -1,6 +1,6 @@
 import unittest
 
-from game_core import GameData, SHIPS, advance_navigation, set_engine_state, advance_systems, apply_damage, set_propulsion_mode, advance_sonar, set_sonar_mode, trigger_active_sonar, initialize_sonar_contacts
+from game_core import GameData, SHIPS, advance_navigation, set_engine_state, advance_systems, apply_damage, set_propulsion_mode, advance_sonar, set_sonar_mode, trigger_active_sonar, initialize_sonar_contacts, select_sonar_target, fire_torpedo, advance_torpedoes
 
 
 class ShipDataTests(unittest.TestCase):
@@ -170,6 +170,50 @@ class SonarTests(unittest.TestCase):
     def test_sonar_mode_rejects_unknown_value(self):
         with self.assertRaises(ValueError):
             set_sonar_mode(self.data, "ACTIVE")
+
+
+
+class TorpedoCombatTests(unittest.TestCase):
+    def setUp(self):
+        self.data = GameData()
+        self.data.set_boat("orzel")
+        initialize_sonar_contacts(self.data)
+        target = self.data.sonar_contacts[0]
+        target["x_nm"] = 5.0
+        target["y_nm"] = 0.0
+        target["course"] = 0.0
+        target["speed"] = 0.0
+        target["detected"] = True
+
+    def test_select_and_fire_torpedo(self):
+        target = select_sonar_target(self.data)
+        self.assertIsNotNone(target)
+        before = self.data.torpedos_in_magazine
+        self.assertTrue(fire_torpedo(self.data))
+        self.assertEqual(self.data.torpedos_in_magazine, before - 1)
+        self.assertEqual(len(self.data.active_torpedoes), 1)
+
+    def test_torpedo_hits_stationary_target(self):
+        select_sonar_target(self.data)
+        self.assertTrue(fire_torpedo(self.data))
+        advance_torpedoes(self.data, 450)
+        self.assertTrue(self.data.sonar_contacts[0]["sunk"])
+        self.assertEqual(len(self.data.active_torpedoes), 0)
+
+    def test_torpedo_requires_detected_target(self):
+        self.data.sonar_contacts[0]["detected"] = False
+        select_sonar_target(self.data)
+        self.assertFalse(fire_torpedo(self.data))
+
+    def test_torpedo_requires_ammunition(self):
+        select_sonar_target(self.data)
+        self.data.torpedos_in_magazine = 0
+        self.assertFalse(fire_torpedo(self.data))
+
+    def test_torpedo_rejects_target_outside_front_arc(self):
+        self.data.sonar_contacts[0]["x_nm"] = -5.0
+        select_sonar_target(self.data)
+        self.assertFalse(fire_torpedo(self.data))
 
 
 if __name__ == "__main__":
