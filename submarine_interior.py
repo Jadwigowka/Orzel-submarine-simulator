@@ -151,11 +151,8 @@ class SubmarineInteriorRenderer:
             }
 
     def set_mode(self, mode):
+        # Przełączenie kamery nie resetuje pozycji ani kierunku patrzenia.
         self.mode = mode
-        if mode == "first":
-            self.position = [-8.5, -0.15, 0.0]
-            self.yaw = 0.0
-            self.pitch = 0.0
 
     def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
         if not (buttons & arcade.MOUSE_BUTTON_LEFT):
@@ -256,6 +253,22 @@ class SubmarineInteriorRenderer:
                 if crossed and abs(new_z) > 0.48:
                     new_x = old_x
                     break
+            # Wyposażenie zajmuje przestrzeń: nie pozwalamy przechodzić przez
+            # koje, radiostację, konsolę nawigacyjną ani duże maszyny.
+            obstacles = (
+                (-4.9, -1.12, 0.62),
+                (-2.95, 1.05, 0.58),
+                (-1.2, -1.15, 0.58),
+                (3.32, -0.95, 0.55),
+                (4.52, -0.95, 0.55),
+                (5.32, -0.95, 0.55),
+            )
+            if any(math.hypot(new_x - ox, new_z - oz) < radius
+                   for ox, oz, radius in obstacles):
+                new_x = old_x
+            if any(math.hypot(new_x - ox, new_z - oz) < radius
+                   for ox, oz, radius in obstacles):
+                new_z = old_z
             self.position[0] = new_x
             self.position[2] = new_z
 
