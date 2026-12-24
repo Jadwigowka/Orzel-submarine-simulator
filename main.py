@@ -5,7 +5,7 @@ import arcade
 import arcade.gui
 from submarine_3d import Submarine3DRenderer
 from submarine_interior import SubmarineInteriorRenderer
-from game_core import GameData, advance_navigation, advance_systems, advance_sonar, set_engine_state, set_propulsion_mode, set_sonar_mode, trigger_active_sonar
+from game_core import GameData, advance_navigation, advance_systems, advance_sonar, advance_torpedoes, set_engine_state, set_propulsion_mode, set_sonar_mode, trigger_active_sonar, select_sonar_target, fire_torpedo
 from historical_data import HISTORICAL_COMMANDERS
 from save_system import save_game, load_game, SaveError
 
@@ -856,6 +856,12 @@ class GameView(arcade.View):
                 self.map_message = "IMPULS AKTYWNEGO SONARU — OKRĘT MOŻE ZOSTAĆ WYKRYTY"
             else:
                 self.map_message = self.data.last_system_warning
+        elif not self.interior_active and symbol == arcade.key.T:
+            target = select_sonar_target(self.data)
+            self.map_message = self.data.last_torpedo_message
+        elif not self.interior_active and symbol == arcade.key.SPACE:
+            fire_torpedo(self.data)
+            self.map_message = self.data.last_torpedo_message
 
         elif symbol == arcade.key.F and self.interior_active and self.interior_renderer:
             previous_engine_state = self.data.interior_systems["engines"]
@@ -910,6 +916,7 @@ class GameView(arcade.View):
         self.engine_warning_timer = max(0.0, self.engine_warning_timer - delta_time)
         advance_systems(self.data, delta_time)
         advance_sonar(self.data, delta_time)
+        advance_torpedoes(self.data, delta_time)
         if self.interior_active and self.interior_renderer:
             self.interior_renderer.update(delta_time, self.pressed_keys)
             return
@@ -1013,10 +1020,19 @@ class GameView(arcade.View):
                 contact_color = (230, 105, 92, 255) if is_escort else (110, 220, 165, 255)
                 arcade.draw_circle_filled(cx, cy, 6, contact_color)
                 arcade.draw_circle_outline(cx, cy, 10, contact_color, 2)
+                if contact["id"] == self.data.selected_target_id:
+                    arcade.draw_circle_outline(cx, cy, 16, (255, 220, 125, 255), 3)
                 arcade.draw_text(contact["id"], cx + 12, cy + 7, contact_color, 10)
                 contact_heading = math.radians(float(contact["course"]))
                 arcade.draw_line(cx, cy, cx + math.cos(contact_heading) * 18,
                                  cy - math.sin(contact_heading) * 18, contact_color, 2)
+        for torpedo in self.data.active_torpedoes:
+            tx, ty = project(float(torpedo["x_nm"]), float(torpedo["y_nm"]))
+            if left <= tx <= right and bottom <= ty <= top:
+                arcade.draw_circle_filled(tx, ty, 4, (255, 220, 105, 255))
+                course = math.radians(float(torpedo["course"]))
+                arcade.draw_line(tx, ty, tx + math.cos(course) * 13,
+                                 ty - math.sin(course) * 13, (255, 220, 105, 255), 2)
         distance = 0.0
         if self.data.waypoint_x_nm is not None and self.data.waypoint_y_nm is not None:
             wx, wy = project(self.data.waypoint_x_nm, self.data.waypoint_y_nm)
@@ -1041,7 +1057,7 @@ class GameView(arcade.View):
             sonar_label += " | NASZ OKRĘT MOŻE BYĆ WYKRYTY"
         arcade.draw_text(f'{self.data.boat} | KURS {((self.data.heading_degrees + 90) % 360):05.1f}° | {current_speed:.1f} w. | ZANURZENIE {self.data.depth:.0f} m', WIDTH//2, 645, UI_COLORS['muted'], 13, anchor_x='center')
         arcade.draw_text(f'AUTOPILOT: {autopilot_label} | SONAR: {sonar_label} | KONTAKTY: {detected_count} | DO CELU: {distance:.1f} Mm | {self.map_message}', WIDTH//2, 55, UI_COLORS['text'], 11, anchor_x='center')
-        arcade.draw_text('LPM: PUNKT TRASY   P: AUTOPILOT   H: SONAR PASYWNY   J: IMPULS AKTYWNY   M: POWRÓT', WIDTH//2, 28, UI_COLORS['muted'], 11, anchor_x='center')
+        arcade.draw_text('LPM: TRASA   P: AUTOPILOT   H: SONAR   J: PING   T: WYBIERZ CEL   SPACJA: STRZAŁ   M: POWRÓT', WIDTH//2, 28, UI_COLORS['muted'], 11, anchor_x='center')
 
     def draw_stylized_3d_scene(self):
         # Stylizowana scena 2.5D: perspektywa, horyzont, fale i model okrętu.
@@ -1252,7 +1268,7 @@ class GameView(arcade.View):
 
         draw_panel(45, 35, 1190, 85)
         arcade.draw_text(
-            "W/S: NAPRZÓD / WSTECZ     A/D: STER     G: SILNIKI     V: DIESEL/ELEKTRYCZNY     F5: ZAPIS     1–4: PRĘDKOŚĆ     M: MAPA     P: AUTOPILOT     Q/E: BALAST     H: SONAR     J: PING     I: WNĘTRZE",
+            "W/S: NAPRZÓD / WSTECZ     A/D: STER     G: SILNIKI     V: DIESEL/ELEKTRYCZNY     F5: ZAPIS     1–4: PRĘDKOŚĆ     M: MAPA     P: AUTOPILOT     Q/E: BALAST     H: SONAR     J: PING     T: CEL     SPACJA: TORPEDA     I: WNĘTRZE",
             WIDTH // 2, 83, UI_COLORS["text"], 15, anchor_x="center", bold=True
         )
         arcade.draw_text(
