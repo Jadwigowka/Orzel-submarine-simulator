@@ -6,6 +6,7 @@ import copy
 import arcade
 import arcade.gui
 from submarine_3d import Submarine3DRenderer
+from submarine_interior import SubmarineInteriorRenderer
 from arcade import Window
 from arcade.color import NAVY_BLUE
 from arcade.types import RGBOrA255
@@ -786,6 +787,9 @@ class GameView(arcade.View):
         self.scene_time = 0.0
         self.renderer = None
         self.renderer_error = None
+        self.interior_renderer = None
+        self.interior_active = False
+        self.interior_mode = "first"
 
     def on_show_view(self):
         arcade.set_background_color((5, 22, 35))
@@ -795,13 +799,22 @@ class GameView(arcade.View):
             except Exception as error:
                 self.renderer_error = str(error)
                 print(f"Nie udało się uruchomić renderera 3D: {error}")
+        if self.interior_renderer is None:
+            try:
+                self.interior_renderer = SubmarineInteriorRenderer(self.window)
+            except Exception as error:
+                print(f\"Nie udało się uruchomić renderera wnętrza: {error}\")
 
     def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
-        if self.renderer:
+        if self.interior_active and self.interior_renderer:
+            self.interior_renderer.on_mouse_drag(x, y, dx, dy, buttons, modifiers)
+        elif self.renderer:
             self.renderer.on_mouse_drag(x, y, dx, dy, buttons, modifiers)
 
     def on_mouse_scroll(self, x, y, scroll_x, scroll_y):
-        if self.renderer:
+        if self.interior_active and self.interior_renderer:
+            self.interior_renderer.on_mouse_scroll(x, y, scroll_x, scroll_y)
+        elif self.renderer:
             self.renderer.on_mouse_scroll(x, y, scroll_x, scroll_y)
 
     def on_key_press(self, symbol, modifiers):
@@ -814,7 +827,15 @@ class GameView(arcade.View):
             return
 
         if symbol == arcade.key.ESCAPE:
-            self.window.show_view(GameCreation(self.data))
+            if self.interior_active:
+                self.interior_active = False
+            else:
+                self.window.show_view(GameCreation(self.data))
+        elif symbol == arcade.key.I:
+            self.interior_active = not self.interior_active
+        elif symbol == arcade.key.TAB and self.interior_renderer:
+            self.interior_mode = "cutaway" if self.interior_mode == "first" else "first"
+            self.interior_renderer.set_mode(self.interior_mode)
         elif symbol == arcade.key.KEY_0:
             self.speed_level = 0
         elif symbol == arcade.key.KEY_1:
@@ -836,6 +857,9 @@ class GameView(arcade.View):
     def on_update(self, delta_time):
         self.scene_time += delta_time
         self.data.game_minutes += delta_time
+        if self.interior_active and self.interior_renderer:
+            self.interior_renderer.update(delta_time, self.pressed_keys)
+            return
         current_speed = self.max_speed * self.speed_level / 4
 
         dx = 0
@@ -964,6 +988,30 @@ class GameView(arcade.View):
 
     def on_draw(self):
         self.clear()
+        if self.interior_active and self.interior_renderer:
+            self.interior_renderer.draw()
+            arcade.draw_lrbt_rectangle_filled(0, 0, 0, 0, (0, 0, 0, 0))
+            draw_panel(25, 25, 1230, 100)
+            mode_title = "WNĘTRZE OKRĘTU — WIDOK PIERWSZOOSOBOWY" if self.interior_mode == "first" else "WNĘTRZE OKRĘTU — PRZEKRÓJ KADŁUBA"
+            arcade.draw_text(mode_title, 50, 95, UI_COLORS["text"], 19, bold=True)
+            if self.interior_mode == "first":
+                room = "PRZEDZIAŁ MIESZKALNY"
+                px = self.interior_renderer.position[0]
+                if px > 6.0:
+                    room = "PRZEDZIAŁ TORPEDOWY"
+                elif px > 2.0:
+                    room = "MASZYNOWNIA"
+                elif px > -2.4:
+                    room = "CENTRALA DOWODZENIA"
+                elif px > -6.2:
+                    room = "POMIESZCZENIA ZAŁOGI"
+                else:
+                    room = "PRZEDZIAŁ RUFOWY"
+                arcade.draw_text(f"{room}   |   WASD: ruch   |   Mysz: rozglądanie", 50, 63, UI_COLORS["muted"], 13)
+            else:
+                arcade.draw_text("Przekrój: dziób — torpedy | maszynownia | centrala | koje i zapasy | rufa", 50, 63, UI_COLORS["muted"], 13)
+            arcade.draw_text("TAB: zmień widok   |   I: wróć na zewnątrz   |   ESC: wyjście z wnętrza", 1225, 63, UI_COLORS["text"], 12, anchor_x="right")
+            return
         arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (4, 17, 29, 255))
         arcade.draw_text(
             "ORZEŁ — CENTRUM NAWIGACYJNE",
