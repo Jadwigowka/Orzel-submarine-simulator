@@ -1069,7 +1069,7 @@ class GameView(arcade.View):
                                  50, 63, UI_COLORS["muted"], 12)
                 systems = self.data.interior_systems
                 status_text = (
-                    f"NAWIGACJA: {systems['navigation']}   |   PERYSkOP: {systems['periscope']}   |   "
+                    f"NAWIGACJA: {systems['navigation']}   |   PERYSKOP: {systems['periscope']}   |   "
                     f"SILNIKI: {systems['engines']}   |   RADIO: {systems['radio']}   |   TORPEDY: {systems['torpedoes']}"
                 )
                 arcade.draw_text(status_text, 50, 42, UI_COLORS["text"], 10)
@@ -1085,7 +1085,7 @@ class GameView(arcade.View):
                                  50, 63, UI_COLORS["muted"], 13)
                 systems = self.data.interior_systems
                 arcade.draw_text(
-                    f"NAWIGACJA: {systems['navigation']}   |   PERYSkOP: {systems['periscope']}   |   "
+                    f"NAWIGACJA: {systems['navigation']}   |   PERYSKOP: {systems['periscope']}   |   "
                     f"SILNIKI: {systems['engines']}   |   RADIO: {systems['radio']}   |   TORPEDY: {systems['torpedoes']}",
                     50, 42, UI_COLORS["text"], 10
                 )
