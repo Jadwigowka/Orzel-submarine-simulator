@@ -51,6 +51,14 @@ def to_dict(data: GameData) -> dict[str, Any]:
         "waypoint_y_nm": data.waypoint_y_nm,
         "autopilot": bool(data.autopilot),
         "interior_systems": data.interior_systems,
+        "fuel_percent": float(data.fuel_percent),
+        "battery_percent": float(data.battery_percent),
+        "oxygen_percent": float(data.oxygen_percent),
+        "hull_integrity": float(data.hull_integrity),
+        "flooding_percent": float(data.flooding_percent),
+        "crew_morale": float(data.crew_morale),
+        "ballast_level": float(data.ballast_level),
+        "electric_motor": bool(data.electric_motor),
     }
 
 
@@ -133,6 +141,17 @@ def from_dict(payload: Any) -> GameData:
         raise SaveError("Nieprawidłowy stan autopilota.")
     data.autopilot = autopilot and data.waypoint_x_nm is not None
     data.interior_systems = clean_systems
+    for field in ("fuel_percent", "battery_percent", "oxygen_percent",
+                  "hull_integrity", "flooding_percent", "crew_morale", "ballast_level"):
+        default = 0 if field in {"flooding_percent", "ballast_level"} else 100
+        value = _finite_number(payload.get(field, default), field)
+        if not 0 <= value <= 100:
+            raise SaveError(f"Pole {field} musi mieścić się w zakresie 0–100.")
+        setattr(data, field, value)
+    electric_motor = payload.get("electric_motor", False)
+    if not isinstance(electric_motor, bool):
+        raise SaveError("Nieprawidłowy tryb napędu.")
+    data.electric_motor = electric_motor
     if data.interior_systems["engines"] != "PRACUJĄ":
         data.speed_level = 0
         data.autopilot = False
