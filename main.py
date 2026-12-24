@@ -906,20 +906,20 @@ class GameView(arcade.View):
                 self.renderer.reset_camera()
         elif not self.interior_active and symbol == arcade.key.G:
             engines = self.data.interior_systems["engines"]
-            self.data.interior_systems["engines"] = (
-                "ZATRZYMANE" if engines == "PRACUJĄ" else "PRACUJĄ"
-            )
-            if self.data.interior_systems["engines"] == "ZATRZYMANE":
+            if engines == "PRACUJĄ":
+                self.data.interior_systems["engines"] = "ZATRZYMANE"
                 self.speed_level = 0
             else:
-                self.speed_level = 1
-            elif self.speed_level <= 0:
+                self.data.interior_systems["engines"] = "PRACUJĄ"
                 self.speed_level = 1
 
         elif symbol == arcade.key.F and self.interior_active and self.interior_renderer:
+            previous_engine_state = self.data.interior_systems["engines"]
             self.interior_renderer.interact()
             if self.data.interior_systems["engines"] == "ZATRZYMANE":
                 self.speed_level = 0
+            elif previous_engine_state != "PRACUJĄ":
+                self.speed_level = 1
         elif (self.interior_active and self.interior_mode == "cutaway"
               and self.interior_renderer and symbol in (
                   arcade.key.KEY_1, arcade.key.KEY_2, arcade.key.KEY_3,
