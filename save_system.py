@@ -155,7 +155,7 @@ def from_dict(payload: Any) -> GameData:
         raise SaveError("Nieprawidłowy tryb napędu.")
     data.electric_motor = electric_motor
     sonar_mode = payload.get("sonar_mode", "OFF")
-    if sonar_mode not in {"OFF", "PASSIVE"}:
+    if not isinstance(sonar_mode, str) or sonar_mode not in {"OFF", "PASSIVE"}:
         raise SaveError("Nieprawidłowy tryb sonaru.")
     data.sonar_mode = sonar_mode
     contacts = payload.get("sonar_contacts", [])
@@ -172,7 +172,7 @@ def from_dict(payload: Any) -> GameData:
             raise SaveError("Nieprawidłowy identyfikator kontaktu.")
         if not isinstance(name, str) or len(name) > 80:
             raise SaveError("Nieprawidłowa nazwa kontaktu.")
-        if kind not in {"MERCHANT", "ESCORT"}:
+        if not isinstance(kind, str) or kind not in {"MERCHANT", "ESCORT"}:
             raise SaveError("Nieprawidłowy typ kontaktu.")
         clean = {"id": contact_id, "name": name, "kind": kind}
         for field in ("x_nm", "y_nm", "course", "speed", "noise", "confidence"):
