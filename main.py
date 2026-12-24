@@ -95,6 +95,7 @@ class GameData:  # Clasa do przechowywania danych gry
         self.position_y_nm = 0.0
         self.interior_systems = {
             "navigation": "GOTOWA",
+            "periscope": "SCHOWANY",
             "engines": "ZATRZYMANE",
             "radio": "WYŁĄCZONE",
             "torpedoes": "ZABEZPIECZONE",
@@ -897,7 +898,8 @@ class GameView(arcade.View):
                 self.speed_level = 0
         elif (self.interior_active and self.interior_mode == "cutaway"
               and self.interior_renderer and symbol in (
-                  arcade.key.KEY_1, arcade.key.KEY_2, arcade.key.KEY_3, arcade.key.KEY_4
+                  arcade.key.KEY_1, arcade.key.KEY_2, arcade.key.KEY_3,
+                  arcade.key.KEY_4, arcade.key.KEY_5
               )):
             self.interior_renderer.select_station(symbol - arcade.key.KEY_1)
         elif symbol == arcade.key.TAB and self.interior_renderer:
@@ -1067,8 +1069,8 @@ class GameView(arcade.View):
                                  50, 63, UI_COLORS["muted"], 12)
                 systems = self.data.interior_systems
                 status_text = (
-                    f"NAWIGACJA: {systems['navigation']}   |   SILNIKI: {systems['engines']}   |   "
-                    f"RADIO: {systems['radio']}   |   TORPEDY: {systems['torpedoes']}"
+                    f"NAWIGACJA: {systems['navigation']}   |   PERYSkOP: {systems['periscope']}   |   "
+                    f"SILNIKI: {systems['engines']}   |   RADIO: {systems['radio']}   |   TORPEDY: {systems['torpedoes']}"
                 )
                 arcade.draw_text(status_text, 50, 42, UI_COLORS["text"], 10)
                 nearby_name, _ = self.interior_renderer._nearby_station()
@@ -1083,12 +1085,12 @@ class GameView(arcade.View):
                                  50, 63, UI_COLORS["muted"], 13)
                 systems = self.data.interior_systems
                 arcade.draw_text(
-                    f"NAWIGACJA: {systems['navigation']}   |   SILNIKI: {systems['engines']}   |   "
-                    f"RADIO: {systems['radio']}   |   TORPEDY: {systems['torpedoes']}",
+                    f"NAWIGACJA: {systems['navigation']}   |   PERYSkOP: {systems['periscope']}   |   "
+                    f"SILNIKI: {systems['engines']}   |   RADIO: {systems['radio']}   |   TORPEDY: {systems['torpedoes']}",
                     50, 42, UI_COLORS["text"], 10
                 )
                 arcade.draw_text(
-                    "1: centrala   2: silniki   3: radiostacja   4: torpedy   |   F: obsługa wybranego stanowiska",
+                    "1: centrala   2: peryskop   3: silniki   4: radio   5: torpedy   |   F: obsługa",
                     WIDTH // 2, 150, UI_COLORS["text"], 13, anchor_x="center"
                 )
                 if self.interior_renderer.message_timer > 0:
