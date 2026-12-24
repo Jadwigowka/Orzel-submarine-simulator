@@ -1059,7 +1059,20 @@ class GameView(arcade.View):
     def on_draw(self):
         self.clear()
         if self.interior_active and self.interior_renderer:
-            self.interior_renderer.draw()
+            try:
+                self.interior_renderer.draw()
+            except Exception as error:
+                print(f"Błąd renderowania wnętrza 3D: {error}")
+                self.interior_active = False
+                self.interior_renderer = None
+                self.renderer_error = f"Wnętrze 3D: {error}"
+                self.draw_stylized_3d_scene()
+                arcade.draw_text(
+                    "WIDOK WNĘTRZA 3D NIEDOSTĘPNY — przywrócono widok awaryjny",
+                    WIDTH // 2, 600, (255, 205, 120, 255), 13,
+                    anchor_x="center"
+                )
+                return
             draw_panel(25, 25, 1230, 100)
             mode_title = "WNĘTRZE OKRĘTU — WIDOK PIERWSZOOSOBOWY" if self.interior_mode == "first" else "WNĘTRZE OKRĘTU — PRZEKRÓJ KADŁUBA"
             arcade.draw_text(mode_title, 50, 95, UI_COLORS["text"], 19, bold=True)
@@ -1111,7 +1124,18 @@ class GameView(arcade.View):
         )
 
         if self.renderer:
-            self.renderer.draw(self.data.depth)
+            try:
+                self.renderer.draw(self.data.depth)
+            except Exception as error:
+                print(f"Błąd renderowania zewnętrznego 3D: {error}")
+                self.renderer_error = str(error)
+                self.renderer = None
+                self.draw_stylized_3d_scene()
+                arcade.draw_text(
+                    "RENDERER 3D ZATRZYMANY — uruchomiono widok awaryjny",
+                    WIDTH // 2, 600, (255, 205, 120, 255), 13,
+                    anchor_x="center"
+                )
         else:
             self.draw_stylized_3d_scene()
             if self.renderer_error:
