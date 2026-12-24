@@ -892,15 +892,17 @@ class GameView(arcade.View):
             self.interior_renderer.set_mode(self.interior_mode)
         elif symbol == arcade.key.KEY_0:
             self.speed_level = 0
-        elif symbol in (arcade.key.KEY_1, arcade.key.KEY_2, arcade.key.KEY_3, arcade.key.KEY_4):
+        elif (not self.interior_active and symbol in (
+              arcade.key.KEY_1, arcade.key.KEY_2, arcade.key.KEY_3, arcade.key.KEY_4
+        )):
             if self.data.interior_systems["engines"] != "PRACUJĄ":
                 self.speed_level = 0
                 self.engine_warning_timer = 3.0
             else:
                 self.speed_level = symbol - arcade.key.KEY_0
-        elif symbol == arcade.key.Q:
+        elif not self.interior_active and symbol == arcade.key.Q:
             self.data.depth = max(0, self.data.depth - self.depth_step)
-        elif symbol == arcade.key.E:
+        elif not self.interior_active and symbol == arcade.key.E:
             self.data.depth += self.depth_step
 
     def on_key_release(self, symbol, modifiers):
