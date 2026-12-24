@@ -21,7 +21,7 @@ The interior is procedural and currently represents a generic early prototype. I
 | `0` | Stop |
 | `Q` / `E` | Change depth |
 
-The 3D submarine now follows the campaign's map position and turns its bow toward the movement direction. Fixed navigation buoys and a surface wake provide visible motion references. The engine state must be `PRACUJĄ` before selecting a speed level.
+The 3D submarine now follows the campaign's map position and turns its bow toward the movement direction. Fixed navigation buoys and a surface wake provide visible motion references. The engine state must be `PRACUJĄ` before selecting a speed level. Pressing `G` starts the engines and engages the first ahead setting; pressing it again stops the engines.
 
 ## Exterior camera controls
 
