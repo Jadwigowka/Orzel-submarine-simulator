@@ -19,6 +19,8 @@ The interior is procedural and currently represents a generic early prototype. I
 | `V` | Switch diesel / electric propulsion mode |
 | `H` | Toggle passive sonar |
 | `J` | Send active sonar ping (reveals your position) |
+| `T` | Select the next detected target |
+| `Space` | Fire a torpedo at the selected target |
 | `1`–`4` | Set engine telegraph / speed level |
 | `W` / `S` or up / down | Ahead / astern |
 | `A` / `D` or left / right | Turn port / starboard |
@@ -55,6 +57,19 @@ The prototype now simulates four moving surface contacts: merchant ships and esc
 - Sonar mode and contact tracks are stored in the campaign save.
 
 This is a gameplay prototype, not a historically calibrated acoustic propagation model. It does not yet include bearing-only tracking, hydrophone operator stations, sea-state effects, thermal layers or enemy AI reactions to a ping.
+
+## Torpedo attack prototype
+
+Detected sonar contacts can be selected and attacked:
+
+- Press `T` to cycle through currently detected, unsunk contacts.
+- Press `Space` to launch a torpedo at the selected target.
+- The firing check uses target range, relative bearing and the selected boat's forward/rear launcher availability.
+- Torpedoes run straight at 40 knots; they do not home onto the target. A hit is registered when the torpedo passes within 0.35 nautical miles of the moving contact.
+- Ammunition is deducted at launch. Active torpedoes and the selected target are saved with the campaign.
+- The tactical map shows the selected target with a gold ring and torpedoes as yellow markers.
+
+This is an initial combat loop. It does not yet model torpedo gyroscope settings, depth settings, magnetic/contact fuzes, dud probability, countermeasures, target damage gradations or enemy evasive maneuvers. A straight-running torpedo can miss if the target changes course.
 
 ## Tactical navigation map
 
@@ -109,7 +124,7 @@ Run the logic tests without opening the game window:
 python3 -m unittest discover -s tests -v
 ```
 
-The automated tests cover ship configuration, launcher totals, commander compatibility, engine state, basic navigation, resource consumption, damage bounds, sonar detection, moving contacts and save-file validation. They do not yet test Arcade UI events, OpenGL rendering, asset loading or full mission flow.
+The automated tests cover ship configuration, launcher totals, commander compatibility, engine state, basic navigation, resource consumption, damage bounds, sonar detection, moving contacts, torpedo firing/impact and save-file validation. They do not yet test Arcade UI events, OpenGL rendering, asset loading or full mission flow.
 
 ## Development and validation
 
