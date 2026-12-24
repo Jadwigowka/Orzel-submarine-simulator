@@ -62,7 +62,7 @@ def _box(out, x0, y0, z0, x1, y1, z1, color, omit=()):
             _quad(out, *(p[key] for key in keys), color)
 
 
-def _build_interior(cutaway=False):
+def _build_interior(cutaway=False, front_launchers=4, back_launchers=0):
     v = []
     # Główna przestrzeń kadłuba: podłoga i ściana zewnętrzna.
     _box(v, -10, -1.7, -2.0, 10, -1.48, 2.0, (0.25, 0.27, 0.25))
@@ -77,11 +77,18 @@ def _build_interior(cutaway=False):
         _box(v, x - 0.12, -1.48, -1.82, x + 0.12, 1.82, -0.55, (0.38, 0.40, 0.36))
         _box(v, x - 0.12, -1.48, 0.55, x + 0.12, 1.82, 1.78, (0.38, 0.40, 0.36))
         _box(v, x - 0.12, 0.35, -0.55, x + 0.12, 1.82, 0.55, (0.38, 0.40, 0.36))
-    # Cztery uproszczone dziobowe wyrzutnie torped i stojaki magazynowe.
-    for z in (-1.25, -0.42, 0.42, 1.25):
+    # Wyrzutnie dziobowe zależą od wybranego typu okrętu.
+    tube_positions = (-1.25, -0.42, 0.42, 1.25)
+    for z in tube_positions[:max(0, min(4, front_launchers))]:
         _box(v, 6.35, -1.05, z - 0.14, 9.65, -0.78, z + 0.14,
              (0.43, 0.46, 0.45))
         _box(v, 9.35, -1.02, z - 0.18, 9.72, -0.76, z + 0.18,
+             (0.62, 0.60, 0.52))
+    # Rufowe wyrzutnie są obecne tylko na jednostkach, które je posiadały.
+    for z in tube_positions[:max(0, min(4, back_launchers))]:
+        _box(v, -9.72, -1.05, z - 0.14, -6.35, -0.78, z + 0.14,
+             (0.43, 0.46, 0.45))
+        _box(v, -9.75, -1.02, z - 0.18, -9.38, -0.76, z + 0.18,
              (0.62, 0.60, 0.52))
     for z in (-0.85, 0.0, 0.85):
         _box(v, 7.0, -0.95, z - 0.18, 9.5, -0.72, z + 0.18,
@@ -130,8 +137,14 @@ class SubmarineInteriorRenderer:
             vertex_shader=VERTEX_SHADER, fragment_shader=FRAGMENT_SHADER
         )
         self.geometries = {}
+        front_launchers = getattr(game_data, "front_torpedo_launchers", 4) or 0
+        back_launchers = getattr(game_data, "back_torpedo_launchers", 0) or 0
         for mode, cutaway in (("first", False), ("cutaway", True)):
-            vertices = _build_interior(cutaway=cutaway)
+            vertices = _build_interior(
+                cutaway=cutaway,
+                front_launchers=front_launchers,
+                back_launchers=back_launchers,
+            )
             buffer = self.ctx.buffer(data=array("f", vertices).tobytes())
             geometry = self.ctx.geometry(
                 [gl.BufferDescription(buffer, "3f 3f", ["in_position", "in_color"])],
