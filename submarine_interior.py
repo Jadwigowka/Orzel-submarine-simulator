@@ -1,0 +1,206 @@
+"""Wczesny renderer 3D wnętrza polskiego okrętu podwodnego.
+
+Wersja prototypowa: wspólna geometria przedziałów dla widoku pierwszoosobowego
+i przekrojowego. Geometria jest proceduralna i nie wymaga dodatkowych assetów.
+"""
+from array import array
+import math
+
+import arcade
+from arcade import gl
+
+
+VERTEX_SHADER = """#version 330
+uniform Projection {
+    mat4 matrix;
+} proj;
+in vec3 in_position;
+in vec3 in_color;
+out vec3 vertex_color;
+void main() {
+    gl_Position = proj.matrix * vec4(in_position, 1.0);
+    vertex_color = in_color;
+}
+"""
+
+FRAGMENT_SHADER = """#version 330
+in vec3 vertex_color;
+out vec4 fragColor;
+void main() {
+    fragColor = vec4(vertex_color, 1.0);
+}
+"""
+
+
+def _triangle(out, a, b, c, color):
+    for point in (a, b, c):
+        out.extend((*point, *color))
+
+
+def _quad(out, a, b, c, d, color):
+    _triangle(out, a, b, c, color)
+    _triangle(out, a, c, d, color)
+
+
+def _box(out, x0, y0, z0, x1, y1, z1, color, omit=()):
+    p = {
+        "000": (x0, y0, z0), "001": (x0, y0, z1),
+        "010": (x0, y1, z0), "011": (x0, y1, z1),
+        "100": (x1, y0, z0), "101": (x1, y0, z1),
+        "110": (x1, y1, z0), "111": (x1, y1, z1),
+    }
+    faces = {
+        "front": ("000", "100", "110", "010"),
+        "back": ("101", "001", "011", "111"),
+        "left": ("001", "000", "010", "011"),
+        "right": ("100", "101", "111", "110"),
+        "top": ("010", "110", "111", "011"),
+        "bottom": ("001", "101", "100", "000"),
+    }
+    for name, keys in faces.items():
+        if name not in omit:
+            _quad(out, *(p[key] for key in keys), color)
+
+
+def _build_interior():
+    v = []
+    # Główna przestrzeń kadłuba: podłoga i ściana zewnętrzna.
+    _box(v, -10, -1.7, -2.0, 10, -1.48, 2.0, (0.25, 0.27, 0.25))
+    _box(v, -10, -1.48, 1.78, 10, 2.0, 2.0, (0.31, 0.34, 0.32))
+    # Daleka burta i sufit; w przekroju widokowym zostaną pominięte.
+    _box(v, -10, -1.48, -2.0, 10, 2.0, -1.82, (0.30, 0.33, 0.31))
+    _box(v, -10, 1.82, -2.0, 10, 2.0, 2.0, (0.34, 0.35, 0.31))
+    # Grodzie dzielące okręt na przedziały.
+    for x in (-6.2, -2.4, 2.0, 6.0):
+        _box(v, x - 0.12, -1.48, -1.82, x + 0.12, 1.82, 1.78,
+             (0.38, 0.40, 0.36), omit=("front",))
+        # Otwór drzwiowy jest zaznaczony ciemnym obramowaniem.
+        _box(v, x - 0.16, -1.48, -0.55, x + 0.16, 0.35, 0.55,
+             (0.12, 0.15, 0.15))
+    # Torpedy i stojaki w przedziale dziobowym.
+    for z in (-0.85, 0.0, 0.85):
+        _box(v, 7.0, -0.95, z - 0.18, 9.5, -0.72, z + 0.18,
+             (0.55, 0.57, 0.52))
+        _box(v, 7.25, -0.72, z - 0.08, 9.3, -0.58, z + 0.08,
+             (0.68, 0.66, 0.56))
+    # Stanowiska i aparatura w centrali.
+    _box(v, -1.8, -1.45, -1.5, -0.6, -0.65, -0.9, (0.22, 0.29, 0.30))
+    _box(v, -1.4, -0.65, -1.48, -1.0, -0.35, -1.0, (0.55, 0.48, 0.30))
+    _box(v, -0.2, -1.45, -1.55, 0.9, -0.75, -0.95, (0.26, 0.31, 0.31))
+    # Ławy i koje w części mieszkalnej.
+    for x in (-5.4, -4.1):
+        _box(v, x, -0.95, -1.55, x + 0.95, -0.72, -0.72, (0.42, 0.34, 0.25))
+        _box(v, x, -0.70, -1.48, x + 0.95, -0.55, -0.82, (0.62, 0.60, 0.52))
+    # Maszyny w maszynowni.
+    for x in (3.0, 4.2, 5.0):
+        _box(v, x, -1.45, -1.35, x + 0.65, 0.25, -0.55, (0.32, 0.36, 0.34))
+        _box(v, x + 0.12, 0.25, -1.22, x + 0.5, 0.42, -0.68, (0.58, 0.48, 0.30))
+    return v
+
+
+class SubmarineInteriorRenderer:
+    """Dwa tryby kamery korzystające z jednej sceny 3D wnętrza."""
+
+    def __init__(self, window):
+        self.window = window
+        self.ctx = window.ctx
+        self.program = self.ctx.program(
+            vertex_shader=VERTEX_SHADER, fragment_shader=FRAGMENT_SHADER
+        )
+        self.vertices = _build_interior()
+        buffer = self.ctx.buffer(data=array("f", self.vertices).tobytes())
+        self.geometry = self.ctx.geometry(
+            [gl.BufferDescription(buffer, "3f 3f", ["in_position", "in_color"])],
+            mode=self.ctx.TRIANGLES,
+        )
+        self.buffer = buffer
+        self.mode = "first"
+        self.position = [-8.5, -0.15, 0.0]
+        self.yaw = 0.0
+        self.pitch = 0.0
+        self.distance = 25.0
+
+    def set_mode(self, mode):
+        self.mode = mode
+        if mode == "first":
+            self.position = [-8.5, -0.15, 0.0]
+            self.yaw = 0.0
+            self.pitch = 0.0
+
+    def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
+        if not (buttons & arcade.MOUSE_BUTTON_LEFT):
+            return
+        if self.mode == "first":
+            self.yaw -= dx * 0.006
+            self.pitch = max(-0.9, min(0.9, self.pitch + dy * 0.005))
+        else:
+            self.yaw -= dx * 0.006
+            self.pitch = max(0.12, min(1.15, self.pitch + dy * 0.005))
+
+    def on_mouse_scroll(self, x, y, scroll_x, scroll_y):
+        if self.mode == "cutaway":
+            self.distance = max(15.0, min(38.0, self.distance - scroll_y * 1.5))
+
+    def update(self, delta_time, pressed_keys):
+        if self.mode != "first":
+            return
+        forward = (math.cos(self.yaw), math.sin(self.yaw))
+        right = (-forward[1], forward[0])
+        dx = dy = 0.0
+        if arcade.key.W in pressed_keys or arcade.key.UP in pressed_keys:
+            dx += forward[0]
+            dy += forward[1]
+        if arcade.key.S in pressed_keys or arcade.key.DOWN in pressed_keys:
+            dx -= forward[0]
+            dy -= forward[1]
+        if arcade.key.D in pressed_keys or arcade.key.RIGHT in pressed_keys:
+            dx += right[0]
+            dy += right[1]
+        if arcade.key.A in pressed_keys or arcade.key.LEFT in pressed_keys:
+            dx -= right[0]
+            dy -= right[1]
+        length = math.hypot(dx, dy)
+        if length:
+            step = 2.4 * delta_time / length
+            self.position[0] = max(-9.5, min(9.5, self.position[0] + dx * step))
+            self.position[2] = max(-1.35, min(1.35, self.position[2] + dy * step))
+
+    def draw(self):
+        width, height = self.window.get_size()
+        aspect = max(0.1, width / max(1, height))
+        if self.mode == "first":
+            cp = tuple(self.position)
+            direction = (
+                math.cos(self.yaw) * math.cos(self.pitch),
+                math.sin(self.pitch),
+                math.sin(self.yaw) * math.cos(self.pitch),
+            )
+            fov, far = 78.0, 40.0
+        else:
+            target = (0.0, 0.0, 0.0)
+            horizontal = math.cos(self.pitch + 0.55) * self.distance
+            cp = (
+                target[0] + math.sin(self.yaw + 0.35) * horizontal,
+                target[1] + math.sin(self.pitch + 0.55) * self.distance,
+                target[2] + math.cos(self.yaw + 0.35) * horizontal,
+            )
+            direction = tuple(target[i] - cp[i] for i in range(3))
+            length = math.sqrt(sum(v * v for v in direction))
+            direction = tuple(v / length for v in direction)
+            fov, far = 58.0, 70.0
+        camera = arcade.camera.CameraData(
+            position=cp, forward=direction, up=(0.0, 1.0, 0.0)
+        )
+        projection = arcade.camera.PerspectiveProjectionData(
+            aspect=aspect, fov=fov, near=0.1, far=far
+        )
+        projector = arcade.camera.PerspectiveProjector(
+            window=self.window, view=camera, projection=projection
+        )
+        self.ctx.screen.clear(depth=1.0)
+        self.ctx.enable(self.ctx.DEPTH_TEST)
+        try:
+            with projector.activate():
+                self.geometry.render(self.program)
+        finally:
+            self.ctx.disable(self.ctx.DEPTH_TEST)
