@@ -956,29 +956,36 @@ class GameView(arcade.View):
             return
         current_speed = self.max_speed * self.speed_level / 4
 
-        dx = 0
-        dy = 0
-        if arcade.key.LEFT in self.pressed_keys or arcade.key.A in self.pressed_keys:
-            dx -= 1
-        if arcade.key.RIGHT in self.pressed_keys or arcade.key.D in self.pressed_keys:
-            dx += 1
-        if arcade.key.DOWN in self.pressed_keys or arcade.key.S in self.pressed_keys:
-            dy -= 1
-        if arcade.key.UP in self.pressed_keys or arcade.key.W in self.pressed_keys:
-            dy += 1
+        turn_input = 0
+        throttle_input = 0
+        if arcade.key.A in self.pressed_keys or arcade.key.LEFT in self.pressed_keys:
+            turn_input += 1
+        if arcade.key.D in self.pressed_keys or arcade.key.RIGHT in self.pressed_keys:
+            turn_input -= 1
+        if arcade.key.W in self.pressed_keys or arcade.key.UP in self.pressed_keys:
+            throttle_input += 1
+        if arcade.key.S in self.pressed_keys or arcade.key.DOWN in self.pressed_keys:
+            throttle_input -= 1
 
-        if dx or dy:
+        if turn_input or throttle_input:
             if self.data.interior_systems["engines"] != "PRACUJĄ":
                 self.engine_warning_timer = max(self.engine_warning_timer, 1.0)
                 return
             if self.speed_level <= 0:
                 return
-            length = math.sqrt(dx * dx + dy * dy)
-            distance_nm = current_speed * delta_time / 60
-            self.data.position_x_nm += dx / length * distance_nm
-            self.data.position_y_nm += dy / length * distance_nm
-            # Dziób obraca się w kierunku rzeczywistego ruchu na mapie.
-            self.data.heading_degrees = math.degrees(math.atan2(-dy, dx)) % 360
+
+            # Ster kierunku działa mocniej przy większej prędkości.
+            speed_ratio = current_speed / max(1.0, self.max_speed)
+            turn_rate = 24.0 * max(0.25, speed_ratio)
+            self.data.heading_degrees = (
+                self.data.heading_degrees + turn_input * turn_rate * delta_time
+            ) % 360
+
+            if throttle_input:
+                distance_nm = current_speed * delta_time / 60 * throttle_input
+                heading = math.radians(self.data.heading_degrees)
+                self.data.position_x_nm += math.cos(heading) * distance_nm
+                self.data.position_y_nm -= math.sin(heading) * distance_nm
 
     def draw_navigation_map(self):
         map_x, map_y, map_width, map_height = 45, 145, 750, 440
