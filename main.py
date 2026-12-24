@@ -1067,7 +1067,7 @@ class GameView(arcade.View):
             target_solution = f"CEL {selected_target['id']} | DYSTANS {target_range:.1f} Mm | NAMIAR {target_bearing:.0f}° | KĄT WZGLĘDNY {relative_bearing:+.0f}°"
         arcade.draw_text(f'{self.data.boat} | KURS {((self.data.heading_degrees + 90) % 360):05.1f}° | {current_speed:.1f} w. | ZANURZENIE {self.data.depth:.0f} m', WIDTH//2, 645, UI_COLORS['muted'], 13, anchor_x='center')
         arcade.draw_text(target_solution + f" | TORPEDY W BIEGU: {len(self.data.active_torpedoes)}", WIDTH//2, 625, UI_COLORS['text'], 11, anchor_x='center')
-        arcade.draw_text(f'AUTOPILOT: {autopilot_label} | SONAR: {sonar_label} | KONTAKTY: {detected_count} | DO CELU: {distance:.1f} Mm | {self.map_message}', WIDTH//2, 55, UI_COLORS['text'], 11, anchor_x='center')
+        arcade.draw_text(f'AUTOPILOT: {autopilot_label} | SONAR: {sonar_label} | KONTAKTY: {detected_count} | DO CELU: {distance:.1f} Mm | {self.map_message} | {self.data.last_torpedo_message}', WIDTH//2, 55, UI_COLORS['text'], 10, anchor_x='center')
         arcade.draw_text('LPM: TRASA   P: AUTOPILOT   H: SONAR   J: PING   T: WYBIERZ CEL   SPACJA: STRZAŁ   M: POWRÓT', WIDTH//2, 28, UI_COLORS['muted'], 11, anchor_x='center')
 
     def draw_stylized_3d_scene(self):
