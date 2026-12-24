@@ -181,7 +181,8 @@ class Submarine3DRenderer:
         self.superstructure_base = _make_superstructure()
         self.hull_buffer = self._make_geometry(self.hull_base)
         self.superstructure = self._make_geometry(self.superstructure_base)
-        self.sea = self._make_geometry(_make_sea())
+        self.sea_base = _make_sea()
+        self.sea = self._make_geometry(self.sea_base)
         self.buoys = self._make_geometry(_make_navigation_buoys())
         self.wake = self._make_geometry(_make_wake())
         self.current_transform = None
@@ -242,6 +243,13 @@ class Submarine3DRenderer:
         self.hull_buffer[0].write(array("f", hull).tobytes())
         self.superstructure[0].write(array("f", superstructure).tobytes())
         self.wake[0].write(array("f", wake).tobytes())
+
+        # Płaszczyzna wody podąża za okrętem, więc nie da się wypłynąć poza mapę morza.
+        sea = self.sea_base.copy()
+        for index in range(0, len(sea), 6):
+            sea[index] += world_x
+            sea[index + 2] += world_z
+        self.sea[0].write(array("f", sea).tobytes())
         self.current_transform = transform
 
     def reset_camera(self):
