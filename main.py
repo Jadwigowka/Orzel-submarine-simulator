@@ -803,7 +803,7 @@ class GameView(arcade.View):
             try:
                 self.interior_renderer = SubmarineInteriorRenderer(self.window)
             except Exception as error:
-                print(f\"Nie udało się uruchomić renderera wnętrza: {error}\")
+                print(f"Nie udało się uruchomić renderera wnętrza: {error}")
 
     def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
         if self.interior_active and self.interior_renderer:
