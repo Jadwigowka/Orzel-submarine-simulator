@@ -348,14 +348,14 @@ def fire_torpedo(data: GameData) -> bool:
     bearing = math.degrees(math.atan2(-dy, dx)) % 360.0
     relative = (bearing - data.heading_degrees + 180.0) % 360.0 - 180.0
     if abs(relative) <= 70.0 and data.front_torpedo_launchers > 0:
-        launch_course = data.heading_degrees
         launcher = "DZIÓB"
     elif abs(relative) >= 110.0 and data.back_torpedo_launchers > 0:
-        launch_course = (data.heading_degrees + 180.0) % 360.0
         launcher = "RUFA"
     else:
         data.last_torpedo_message = "CEL POZA SEKTOREM WYRZUTNI"
         return False
+    # Kąt żyroskopu ustawia bieg torpedy na namiar celu w dozwolonym sektorze.
+    launch_course = target_bearing
     data.active_torpedoes.append({
         "x_nm": data.position_x_nm,
         "y_nm": data.position_y_nm,
