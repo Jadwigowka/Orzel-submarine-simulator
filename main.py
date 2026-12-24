@@ -1211,7 +1211,7 @@ class GameView(arcade.View):
             (375, "Torpedy", f"{self.data.torpedos_in_magazine}/{self.data.max_torpedo_in_magazine}"),
             (335, "Paliwo / bateria", f"{self.data.fuel_percent:.0f}% / {self.data.battery_percent:.0f}%"),
             (295, "Tlen / morale", f"{self.data.oxygen_percent:.0f}% / {self.data.crew_morale:.0f}%"),
-            (255, "Kadłub / zalanie", f"{self.data.hull_integrity:.0f}% / {self.data.flooding_percent:.0f}%"),
+            (255, "Kadłub / balast / zalanie", f"{self.data.hull_integrity:.0f}% / {self.data.ballast_level:.0f}% / {self.data.flooding_percent:.0f}%"),
             (215, "Załoga", f"{len(self.data.crew)}/{self.data.crew_capacity}"),
             (175, "Napęd", ("ELEKTRYCZNY" if self.data.electric_motor else "DIESEL") + " | " + self.data.interior_systems["engines"]),
         )
@@ -1221,7 +1221,7 @@ class GameView(arcade.View):
 
         draw_panel(45, 35, 1190, 85)
         arcade.draw_text(
-            "W/S: NAPRZÓD / WSTECZ     A/D: STER     G: SILNIKI     V: DIESEL/ELEKTRYCZNY     F5: ZAPIS     1–4: PRĘDKOŚĆ     M: MAPA     P: AUTOPILOT     Q/E: ZANURZENIE     I: WNĘTRZE",
+            "W/S: NAPRZÓD / WSTECZ     A/D: STER     G: SILNIKI     V: DIESEL/ELEKTRYCZNY     F5: ZAPIS     1–4: PRĘDKOŚĆ     M: MAPA     P: AUTOPILOT     Q/E: BALAST     I: WNĘTRZE",
             WIDTH // 2, 83, UI_COLORS["text"], 15, anchor_x="center", bold=True
         )
         arcade.draw_text(
