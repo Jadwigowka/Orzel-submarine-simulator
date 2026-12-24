@@ -94,6 +94,11 @@ class GameData:
         self.ballast_level = 0.0
         self.electric_motor = False
         self.last_system_warning = ""
+        self.sonar_mode = "OFF"
+        self.sonar_contacts: list[dict] = []
+        self.active_ping_timer = 0.0
+        self.self_detectable_timer = 0.0
+        self.sonar_scan_timer = 0.0
 
 
     def set_boat(self, key: str) -> None:
@@ -226,3 +231,74 @@ def advance_systems(data: GameData, delta_time: float) -> None:
     else:
         data.depth = max(0.0, data.depth - delta_time * 0.35)
     data.depth = max(0.0, min(200.0, float(data.depth)))
+
+
+SONAR_CONTACT_SCENARIO: Final[tuple[dict, ...]] = (
+    {"id": "C-01", "name": "Kontakt 01", "kind": "MERCHANT", "x_nm": 14.0, "y_nm": 8.0,
+     "course": 225.0, "speed": 7.0, "noise": 1.0, "confidence": 0.0, "detected": False},
+    {"id": "C-02", "name": "Kontakt 02", "kind": "ESCORT", "x_nm": -19.0, "y_nm": 5.0,
+     "course": 90.0, "speed": 12.0, "noise": 3.0, "confidence": 0.0, "detected": False},
+    {"id": "C-03", "name": "Kontakt 03", "kind": "MERCHANT", "x_nm": 7.0, "y_nm": -18.0,
+     "course": 315.0, "speed": 5.5, "noise": 0.8, "confidence": 0.0, "detected": False},
+    {"id": "C-04", "name": "Kontakt 04", "kind": "ESCORT", "x_nm": -34.0, "y_nm": -12.0,
+     "course": 180.0, "speed": 10.0, "noise": 2.5, "confidence": 0.0, "detected": False},
+)
+
+
+def initialize_sonar_contacts(data: GameData) -> None:
+    """Tworzy początkowy ruch jednostek dla prototypowej misji."""
+    if not data.sonar_contacts:
+        data.sonar_contacts = [dict(contact) for contact in SONAR_CONTACT_SCENARIO]
+
+
+def advance_sonar(data: GameData, delta_time: float) -> None:
+    """Przesuwa jednostki i aktualizuje wykrywanie pasywne/aktywne."""
+    if not math.isfinite(delta_time) or delta_time < 0:
+        raise ValueError("delta_time sonaru musi być skończonym, nieujemnym czasem")
+    initialize_sonar_contacts(data)
+    data.active_ping_timer = max(0.0, data.active_ping_timer - delta_time)
+    data.self_detectable_timer = max(0.0, data.self_detectable_timer - delta_time)
+    data.sonar_scan_timer += delta_time
+
+    for contact in data.sonar_contacts:
+        heading = math.radians(float(contact["course"]))
+        distance_nm = float(contact["speed"]) * delta_time / 3600.0
+        contact["x_nm"] = float(contact["x_nm"]) + math.cos(heading) * distance_nm
+        contact["y_nm"] = float(contact["y_nm"]) - math.sin(heading) * distance_nm
+
+    if data.sonar_scan_timer < 1.0:
+        return
+    scan_step = data.sonar_scan_timer
+    data.sonar_scan_timer = 0.0
+    own_noise = (data.speed_level * 1.1) + (
+        1.8 if not data.electric_motor and data.depth <= 1.0
+        and data.interior_systems.get("engines") == "PRACUJĄ" else 0.0
+    )
+    for contact in data.sonar_contacts:
+        distance = math.hypot(float(contact["x_nm"]) - data.position_x_nm,
+                              float(contact["y_nm"]) - data.position_y_nm)
+        passive_range = max(1.5, 7.0 + float(contact["noise"]) * 2.5 - own_noise * 1.4)
+        active_detected = data.active_ping_timer > 0 and distance <= 18.0
+        passive_detected = data.sonar_mode == "PASSIVE" and distance <= passive_range
+        if active_detected or passive_detected:
+            contact["confidence"] = min(100.0, float(contact["confidence"]) + scan_step * 18.0)
+        else:
+            contact["confidence"] = max(0.0, float(contact["confidence"]) - scan_step * 2.5)
+        contact["detected"] = contact["confidence"] >= 25.0
+
+
+def set_sonar_mode(data: GameData, mode: str) -> None:
+    if mode not in {"OFF", "PASSIVE"}:
+        raise ValueError("Nieznany tryb sonaru")
+    data.sonar_mode = mode
+
+
+def trigger_active_sonar(data: GameData) -> bool:
+    """Nadaje krótki impuls aktywnego sonaru; ujawnia pozycję okrętu."""
+    if data.active_ping_timer > 0:
+        data.last_system_warning = "SONAR AKTYWNY — IMPULS W TOKU"
+        return False
+    data.active_ping_timer = 8.0
+    data.self_detectable_timer = 12.0
+    data.last_system_warning = "WYSŁANO IMPULS SONAROWY — MOŻLIWE WYKRYCIE OKRĘTU"
+    return True
