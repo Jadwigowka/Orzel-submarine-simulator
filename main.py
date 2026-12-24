@@ -755,6 +755,8 @@ class GameView(arcade.View):
         self.interior_active = False
         self.interior_mode = "first"
         self.engine_warning_timer = 0.0
+        self.map_active = False
+        self.map_message = 'Kliknij mapę, aby wyznaczyć punkt trasy.'
 
     @property
     def speed_level(self):
@@ -798,7 +800,8 @@ class GameView(arcade.View):
             arcade.key.W, arcade.key.A, arcade.key.S, arcade.key.D
         )
         if symbol in movement_keys:
-            self.pressed_keys.add(symbol)
+            if not self.map_active:
+                self.pressed_keys.add(symbol)
             return
 
         if symbol == arcade.key.F5:
@@ -810,10 +813,24 @@ class GameView(arcade.View):
             return
 
         if symbol == arcade.key.ESCAPE:
-            if self.interior_active:
+            if self.map_active:
+                self.map_active = False
+            elif self.interior_active:
                 self.interior_active = False
             else:
                 self.window.show_view(GameCreation(self.data))
+        elif not self.interior_active and symbol == arcade.key.M:
+            self.map_active = not self.map_active
+        elif not self.interior_active and symbol == arcade.key.P:
+            if self.data.waypoint_x_nm is None or self.data.waypoint_y_nm is None:
+                self.map_message = 'Najpierw kliknij punkt docelowy na mapie (M).'
+            elif self.data.interior_systems['engines'] != 'PRACUJĄ':
+                self.map_message = 'Autopilot wymaga uruchomionych silników (G).'
+            else:
+                self.data.autopilot = not self.data.autopilot
+                if self.data.autopilot and self.data.speed_level == 0:
+                    self.data.speed_level = 2
+                self.map_message = 'AUTOPILOT WŁĄCZONY' if self.data.autopilot else 'AUTOPILOT WYŁĄCZONY'
         elif symbol == arcade.key.I:
             if self.interior_renderer:
                 self.interior_active = not self.interior_active
@@ -864,6 +881,17 @@ class GameView(arcade.View):
 
     def on_key_release(self, symbol, modifiers):
         self.pressed_keys.discard(symbol)
+
+    def on_mouse_press(self, x, y, button, modifiers):
+        if not self.map_active or button != arcade.MOUSE_BUTTON_LEFT:
+            return
+        left, right, bottom, top = 105, 1175, 105, 615
+        if not (left <= x <= right and bottom <= y <= top):
+            return
+        self.data.waypoint_x_nm = ((x - left) / (right - left) - 0.5) * 100.0
+        self.data.waypoint_y_nm = ((y - bottom) / (top - bottom) - 0.5) * 48.0
+        self.data.autopilot = False
+        self.map_message = f'Punkt trasy: X {self.data.waypoint_x_nm:+.1f} Mm, Y {self.data.waypoint_y_nm:+.1f} Mm. Naciśnij P, aby włączyć autopilota.'
 
     def on_update(self, delta_time):
         self.scene_time += delta_time
