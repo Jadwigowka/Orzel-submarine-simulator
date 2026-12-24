@@ -691,7 +691,7 @@ class CaptainSelection(arcade.View):
             "FOTOGRAFIA\nARCHIWALNA",
             photo_x + photo_w / 2, photo_y + 145,
             (210, 210, 195, 255), 17, anchor_x="center",
-            align="center", multiline=True
+            align="center", multiline=True, width=photo_w - 20
         )
         arcade.draw_text(
             "MIEJSCE NA PORTRET",
