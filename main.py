@@ -200,6 +200,15 @@ class GameData:  # Clasa do przechowywania danych gry
             self.max_torpedo_in_magazine = 10
             self.speed = [14.5, 10, 9, 9]
 
+        # Nie pozostawiamy historycznego dowódcy przypisanego do innej jednostki.
+        if self.captain:
+            known_commanders = [
+                name for names in HISTORICAL_COMMANDERS.values() for name in names
+            ]
+            if self.captain in known_commanders and self.captain not in HISTORICAL_COMMANDERS.get(self.boat, []):
+                self.captain = None
+
+
 class MainMenu(arcade.View):  # główne menu
     def __init__(self):  # inicjalizacja
         super().__init__()
@@ -809,6 +818,10 @@ class CaptainSelection(arcade.View):
         arcade.draw_text(
             "Wpisz nazwisko albo przejrzyj historycznych dowódców tej jednostki",
             WIDTH // 2, 595, arcade.color.NAVY_BLUE, 16, anchor_x="center"
+        )
+        arcade.draw_text(
+            "Dowódcy mogli obejmować okręt w różnych okresach — lista nie zastępuje wyboru daty kampanii.",
+            WIDTH // 2, 565, arcade.color.NAVY_BLUE, 12, anchor_x="center"
         )
         draw_button_group(self.historical_button, self.save_button, self.back_button)
         self.manager.draw()
