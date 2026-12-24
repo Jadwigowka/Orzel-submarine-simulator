@@ -1230,16 +1230,21 @@ class GameView(arcade.View):
         elapsed_hours = int(self.data.game_minutes // 60)
         elapsed_minutes = int(self.data.game_minutes % 60)
 
+        detected_count = sum(1 for contact in self.data.sonar_contacts if contact.get("detected"))
+        sonar_status = "PASYWNY" if self.data.sonar_mode == "PASSIVE" else "WYŁĄCZONY"
+        if self.data.self_detectable_timer > 0:
+            sonar_status += " | EMITUJESZ"
         status_rows = (
             (495, "Prędkość", f"{current_speed:.1f} / {self.max_speed:.1f} w."),
-            (455, "Zanurzenie", f"{self.data.depth:.0f} m"),
-            (415, "Czas misji", f"{elapsed_hours:02d}:{elapsed_minutes:02d}"),
-            (375, "Torpedy", f"{self.data.torpedos_in_magazine}/{self.data.max_torpedo_in_magazine}"),
-            (335, "Paliwo / bateria", f"{self.data.fuel_percent:.0f}% / {self.data.battery_percent:.0f}%"),
-            (295, "Tlen / morale", f"{self.data.oxygen_percent:.0f}% / {self.data.crew_morale:.0f}%"),
-            (255, "Kadłub / balast / zalanie", f"{self.data.hull_integrity:.0f}% / {self.data.ballast_level:.0f}% / {self.data.flooding_percent:.0f}%"),
-            (215, "Załoga", f"{len(self.data.crew)}/{self.data.crew_capacity}"),
-            (175, "Napęd", ("ELEKTRYCZNY" if self.data.electric_motor else "DIESEL") + " | " + self.data.interior_systems["engines"]),
+            (460, "Zanurzenie", f"{self.data.depth:.0f} m"),
+            (425, "Czas misji", f"{elapsed_hours:02d}:{elapsed_minutes:02d}"),
+            (390, "Torpedy", f"{self.data.torpedos_in_magazine}/{self.data.max_torpedo_in_magazine}"),
+            (355, "Paliwo / bateria", f"{self.data.fuel_percent:.0f}% / {self.data.battery_percent:.0f}%"),
+            (320, "Tlen / morale", f"{self.data.oxygen_percent:.0f}% / {self.data.crew_morale:.0f}%"),
+            (285, "Kadłub / balast / zalanie", f"{self.data.hull_integrity:.0f}% / {self.data.ballast_level:.0f}% / {self.data.flooding_percent:.0f}%"),
+            (250, "Załoga", f"{len(self.data.crew)}/{self.data.crew_capacity}"),
+            (215, "Napęd", ("ELEKTRYCZNY" if self.data.electric_motor else "DIESEL") + " | " + self.data.interior_systems["engines"]),
+            (180, "Sonar / kontakty", f"{sonar_status} / {detected_count}"),
         )
         for y, label, value in status_rows:
             arcade.draw_text(label, 850, y, UI_COLORS["muted"], 14)
@@ -1247,7 +1252,7 @@ class GameView(arcade.View):
 
         draw_panel(45, 35, 1190, 85)
         arcade.draw_text(
-            "W/S: NAPRZÓD / WSTECZ     A/D: STER     G: SILNIKI     V: DIESEL/ELEKTRYCZNY     F5: ZAPIS     1–4: PRĘDKOŚĆ     M: MAPA     P: AUTOPILOT     Q/E: BALAST     I: WNĘTRZE",
+            "W/S: NAPRZÓD / WSTECZ     A/D: STER     G: SILNIKI     V: DIESEL/ELEKTRYCZNY     F5: ZAPIS     1–4: PRĘDKOŚĆ     M: MAPA     P: AUTOPILOT     Q/E: BALAST     H: SONAR     J: PING     I: WNĘTRZE",
             WIDTH // 2, 83, UI_COLORS["text"], 15, anchor_x="center", bold=True
         )
         arcade.draw_text(
