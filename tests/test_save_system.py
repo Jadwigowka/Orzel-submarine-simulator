@@ -23,6 +23,14 @@ class SaveSystemTests(unittest.TestCase):
         data.waypoint_x_nm = 18.0
         data.waypoint_y_nm = -7.5
         data.autopilot = True
+        data.fuel_percent = 72.5
+        data.battery_percent = 44.0
+        data.oxygen_percent = 91.0
+        data.hull_integrity = 83.0
+        data.flooding_percent = 4.0
+        data.crew_morale = 76.0
+        data.ballast_level = 32.0
+        data.electric_motor = True
         return data
 
     def test_round_trip(self):
@@ -39,6 +47,14 @@ class SaveSystemTests(unittest.TestCase):
         self.assertEqual(restored.waypoint_x_nm, 18.0)
         self.assertEqual(restored.waypoint_y_nm, -7.5)
         self.assertTrue(restored.autopilot)
+        self.assertEqual(restored.fuel_percent, 72.5)
+        self.assertEqual(restored.battery_percent, 44.0)
+        self.assertEqual(restored.oxygen_percent, 91.0)
+        self.assertEqual(restored.hull_integrity, 83.0)
+        self.assertEqual(restored.flooding_percent, 4.0)
+        self.assertEqual(restored.crew_morale, 76.0)
+        self.assertEqual(restored.ballast_level, 32.0)
+        self.assertTrue(restored.electric_motor)
 
     def test_atomic_file_round_trip(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -77,6 +93,19 @@ class SaveSystemTests(unittest.TestCase):
         with self.assertRaises(SaveError):
             from_dict(payload)
 
+
+
+    def test_rejects_resource_outside_range(self):
+        payload = to_dict(self.make_game())
+        payload["battery_percent"] = 150
+        with self.assertRaises(SaveError):
+            from_dict(payload)
+
+    def test_rejects_invalid_propulsion_mode(self):
+        payload = to_dict(self.make_game())
+        payload["electric_motor"] = "yes"
+        with self.assertRaises(SaveError):
+            from_dict(payload)
 
 if __name__ == "__main__":
     unittest.main()
