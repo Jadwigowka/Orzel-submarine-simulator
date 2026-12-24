@@ -7,6 +7,8 @@ import arcade
 import arcade.gui
 from submarine_3d import Submarine3DRenderer
 from submarine_interior import SubmarineInteriorRenderer
+from game_core import GameData, advance_navigation, set_engine_state
+from historical_data import HISTORICAL_COMMANDERS
 from arcade import Window
 from arcade.color import NAVY_BLUE
 from arcade.types import RGBOrA255
@@ -62,153 +64,6 @@ def draw_panel(x, y, width, height):
 
 
 print(f"Arcade version: {arcade.__version__}")  # Sprawdzenie wersji Arcade (Silnika)
-
-
-class GameData:  # Clasa do przechowywania danych gry
-    def __init__(self):
-        self.money = 4000  # kasa
-        self.captain = None  # Imię kapitana
-        self.starting_port = None  # Port rozpoczęcia kampanii
-        self.difficulty = "Normal"  # Poziom trudności
-        self.crew = {}  # załoga
-        self.boat = None  # Nazwa łodzi
-        self.depth = 0  # Zanurzenie łodzi
-        self.location_x = None  # Pozycja X statku na układzie współrzędnych
-        self.location_y = None  # Pozycja Y statku na układzie współrzędnych
-        self.water_displacement = []  # Ile wody wyperea statek
-        self.crew_capacity = None  # Ile załogi jest maks na statku
-        self.prisoner_capacity = None  # Ile
-        self.passenger_capacity = None  # Ile pasażerów może zmieścić statek
-        self.officer_capacity = None  # Ile oficerów może być na statku
-        self.torpedo_launchers = None  # Ile jest wyrzutni torped
-        self.front_torpedo_launchers = None  # Ile jest dziobowych wyrzutni torped
-        self.back_torpedo_launchers = None  # Ile jest tylnych wyrzutni torped
-        self.type = None  # typ łodzi(rodzina)
-        self.torpedos_in_magazine = None  # Ile torped w magazynie
-        self.max_torpedo_in_magazine = None  # ile maksymalnie może być
-        self.speed = []  # prędkość w wszystkich stanach łodzi
-        self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")
-        self.starting_date = None  # data rozpoczęcia rozgrywki
-        self.date = None  # aktualna data w grze
-        self.game_minutes = 0.0  # Czas kampanii w minutach
-        self.position_x_nm = 0.0  # Pozycja względem portu startowego, mile morskie
-        self.position_y_nm = 0.0
-        self.heading_degrees = 0.0
-        self.interior_systems = {
-            "navigation": "GOTOWA",
-            "periscope": "SCHOWANY",
-            "engines": "ZATRZYMANE",
-            "radio": "WYŁĄCZONE",
-            "torpedoes": "ZABEZPIECZONE",
-        }
-
-    def set_boat(self, lodz):  # Ustawienie statku i jego statystyk
-        if lodz == "orzel":
-            self.boat = "ORP Orzeł"
-            self.type = "Orzeł"
-            self.water_displacement = [1100, 1473]
-            self.crew_capacity = 60
-            self.prisoner_capacity = 10
-            self.passenger_capacity = 5
-            self.officer_capacity = 6
-            self.torpedo_launchers = 12
-            self.front_torpedo_launchers = 4
-            self.back_torpedo_launchers = 4
-            self.torpedos_in_magazine = 20
-            self.max_torpedo_in_magazine = 20
-            self.speed = [20, 12, 10, 9]
-        elif lodz == "wilk":
-            self.boat = "ORP Wilk"
-            self.type = "Wilk"
-            self.water_displacement = [980, 1250]
-            self.crew_capacity = 46
-            self.prisoner_capacity = 5
-            self.passenger_capacity = 3
-            self.officer_capacity = 5
-            self.torpedo_launchers = 6
-            self.front_torpedo_launchers = 4
-            self.back_torpedo_launchers = 2
-            self.torpedos_in_magazine = 10
-            self.max_torpedo_in_magazine = 10
-            self.speed = [14.5, 10, 9, 9]
-        elif lodz == "sep":
-            self.boat = "ORP Sęp"
-            self.type = "Orzeł"
-            self.water_displacement = [1100, 1473]
-            self.crew_capacity = 60
-            self.prisoner_capacity = 10
-            self.passenger_capacity = 5
-            self.officer_capacity = 6
-            self.torpedo_launchers = 12
-            self.front_torpedo_launchers = 4
-            self.back_torpedo_launchers = 4
-            self.torpedos_in_magazine = 20
-            self.max_torpedo_in_magazine = 20
-            self.speed = [20, 12, 10, 9]
-        elif lodz == "sokol":
-            self.boat = "ORP Sokół"
-            self.type = "U"
-            self.water_displacement = [540, 735]
-            self.crew_capacity = 33
-            self.prisoner_capacity = 10
-            self.passenger_capacity = 3
-            self.officer_capacity = 5
-            self.torpedo_launchers = 4
-            self.front_torpedo_launchers = 4
-            self.back_torpedo_launchers = 0
-            self.torpedos_in_magazine = 8
-            self.max_torpedo_in_magazine = 8
-            self.speed = [11, 10, 9, 9]
-        elif lodz == "dzik":
-            self.boat = "ORP Dzik"
-            self.type = "U"
-            self.water_displacement = [540, 735]
-            self.crew_capacity = 33
-            self.prisoner_capacity = 10
-            self.passenger_capacity = 3
-            self.officer_capacity = 5
-            self.torpedo_launchers = 4
-            self.front_torpedo_launchers = 4
-            self.back_torpedo_launchers = 0
-            self.torpedos_in_magazine = 8
-            self.max_torpedo_in_magazine = 8
-            self.speed = [11, 10, 9, 9]
-        elif lodz == "jastrzab":
-            self.boat = "ORP Jastrząb"
-            self.type = "S-1"
-            self.water_displacement = [800, 1062]
-            self.crew_capacity = 38
-            self.prisoner_capacity = 10
-            self.passenger_capacity = 3
-            self.officer_capacity = 6
-            self.torpedo_launchers = 4
-            self.front_torpedo_launchers = 4
-            self.back_torpedo_launchers = 0
-            self.torpedos_in_magazine = 8
-            self.max_torpedo_in_magazine = 8
-            self.speed = [14.5, 12, 11, 11]
-        elif lodz == "rys":
-            self.boat = "ORP Ryś"
-            self.type = "Wilk"
-            self.water_displacement = [980, 1250]
-            self.crew_capacity = 46
-            self.prisoner_capacity = 5
-            self.passenger_capacity = 3
-            self.officer_capacity = 5
-            self.torpedo_launchers = 6
-            self.front_torpedo_launchers = 4
-            self.back_torpedo_launchers = 2
-            self.torpedos_in_magazine = 10
-            self.max_torpedo_in_magazine = 10
-            self.speed = [14.5, 10, 9, 9]
-
-        # Nie pozostawiamy historycznego dowódcy przypisanego do innej jednostki.
-        if self.captain:
-            known_commanders = [
-                name for names in HISTORICAL_COMMANDERS.values() for name in names
-            ]
-            if self.captain in known_commanders and self.captain not in HISTORICAL_COMMANDERS.get(self.boat, []):
-                self.captain = None
 
 
 class MainMenu(arcade.View):  # główne menu
@@ -733,23 +588,6 @@ class Starting_port_selection(arcade.View):
         self.manager.draw()
 
 
-HISTORICAL_COMMANDERS = {
-    "ORP Orzeł": ["Henryk Kłoczkowski", "Jan Grudziński"],
-    "ORP Sęp": ["Władysław Salamon"],
-    "ORP Wilk": [
-        "Aleksander Mohuczy", "Brunon Jabłoński", "Władysław Salamon",
-        "Bogusław Krawczyk", "Borys Karnicki"
-    ],
-    "ORP Sokół": [
-        "Borys Karnicki", "Jerzy Koziołkowski",
-        "Bolesław Romanowski", "Tadeusz Bernas"
-    ],
-    "ORP Dzik": ["Bolesław Romanowski", "Andrzej Kłopotowski"],
-    "ORP Jastrząb": ["Bolesław Romanowski"],
-    "ORP Ryś": [],
-}
-
-
 class CaptainSelection(arcade.View):
     """Wybór historycznego dowódcy lub wpisanie własnego kapitana."""
 
@@ -905,21 +743,18 @@ class GameView(arcade.View):
             elif self.renderer:
                 self.renderer.reset_camera()
         elif not self.interior_active and symbol == arcade.key.G:
-            engines = self.data.interior_systems["engines"]
-            if engines == "PRACUJĄ":
-                self.data.interior_systems["engines"] = "ZATRZYMANE"
-                self.speed_level = 0
-            else:
-                self.data.interior_systems["engines"] = "PRACUJĄ"
-                self.speed_level = 1
+            set_engine_state(self.data, self.data.interior_systems["engines"] != "PRACUJĄ")
+            self.speed_level = self.data.speed_level
 
         elif symbol == arcade.key.F and self.interior_active and self.interior_renderer:
             previous_engine_state = self.data.interior_systems["engines"]
             self.interior_renderer.interact()
+            self.speed_level = self.data.speed_level
             if self.data.interior_systems["engines"] == "ZATRZYMANE":
                 self.speed_level = 0
             elif previous_engine_state != "PRACUJĄ":
                 self.speed_level = 1
+            self.data.speed_level = self.speed_level
         elif (self.interior_active and self.interior_mode == "cutaway"
               and self.interior_renderer and symbol in (
                   arcade.key.KEY_1, arcade.key.KEY_2, arcade.key.KEY_3,
@@ -954,8 +789,6 @@ class GameView(arcade.View):
         if self.interior_active and self.interior_renderer:
             self.interior_renderer.update(delta_time, self.pressed_keys)
             return
-        current_speed = self.max_speed * self.speed_level / 4
-
         turn_input = 0
         throttle_input = 0
         if arcade.key.A in self.pressed_keys or arcade.key.LEFT in self.pressed_keys:
@@ -967,25 +800,12 @@ class GameView(arcade.View):
         if arcade.key.S in self.pressed_keys or arcade.key.DOWN in self.pressed_keys:
             throttle_input -= 1
 
-        if turn_input or throttle_input:
-            if self.data.interior_systems["engines"] != "PRACUJĄ":
-                self.engine_warning_timer = max(self.engine_warning_timer, 1.0)
-                return
-            if self.speed_level <= 0:
-                return
-
-            # Ster kierunku działa mocniej przy większej prędkości.
-            speed_ratio = current_speed / max(1.0, self.max_speed)
-            turn_rate = 24.0 * max(0.25, speed_ratio)
-            self.data.heading_degrees = (
-                self.data.heading_degrees + turn_input * turn_rate * delta_time
-            ) % 360
-
-            if throttle_input:
-                distance_nm = current_speed * delta_time / 60 * throttle_input
-                heading = math.radians(self.data.heading_degrees)
-                self.data.position_x_nm += math.cos(heading) * distance_nm
-                self.data.position_y_nm -= math.sin(heading) * distance_nm
+        if (turn_input or throttle_input) and self.data.interior_systems["engines"] != "PRACUJĄ":
+            self.engine_warning_timer = max(self.engine_warning_timer, 1.0)
+            return
+        self.data.speed_level = self.speed_level
+        advance_navigation(self.data, delta_time, throttle_input, turn_input)
+        self.speed_level = self.data.speed_level
 
     def draw_navigation_map(self):
         map_x, map_y, map_width, map_height = 45, 145, 750, 440
