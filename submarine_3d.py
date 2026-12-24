@@ -114,6 +114,42 @@ def _make_superstructure():
     return vertices
 
 
+
+
+def _make_navigation_buoys():
+    """Stałe punkty odniesienia na powierzchni, dzięki którym widać ruch okrętu."""
+    vertices = []
+    positions = (
+        (15.0, 5.0), (-15.0, 8.0), (8.0, -18.0),
+        (-22.0, -16.0), (27.0, 21.0), (-30.0, 25.0),
+        (2.0, 32.0), (34.0, -28.0),
+    )
+    for x, z in positions:
+        _box(vertices, (x - 0.32, -0.72, z - 0.32),
+             (x + 0.32, -0.35, z + 0.32), (0.12, 0.20, 0.23))
+        _box(vertices, (x - 0.12, -0.35, z - 0.12),
+             (x + 0.12, 0.28, z + 0.12), (0.88, 0.82, 0.68))
+        _box(vertices, (x - 0.17, 0.28, z - 0.17),
+             (x + 0.17, 0.48, z + 0.17), (0.72, 0.12, 0.10))
+        _box(vertices, (x - 0.10, 0.48, z - 0.10),
+             (x + 0.10, 0.68, z + 0.10), (0.92, 0.88, 0.72))
+    return vertices
+
+
+def _make_wake():
+    vertices = []
+    # Kilwatera znajduje się za rufą (+X to dziób).
+    _quad(vertices,
+          (-4.2, -0.685, -0.18), (-4.2, -0.685, 0.18),
+          (-8.2, -0.685, 0.72), (-8.2, -0.685, -0.72),
+          (0.48, 0.76, 0.82))
+    _quad(vertices,
+          (-4.5, -0.68, -0.12), (-4.5, -0.68, 0.12),
+          (-7.0, -0.68, 0.35), (-7.0, -0.68, -0.35),
+          (0.72, 0.86, 0.88))
+    return vertices
+
+
 def _make_sea():
     vertices = []
     extent = 120.0
@@ -146,6 +182,9 @@ class Submarine3DRenderer:
         self.hull_buffer = self._make_geometry(self.hull_base)
         self.superstructure = self._make_geometry(self.superstructure_base)
         self.sea = self._make_geometry(_make_sea())
+        self.buoys = self._make_geometry(_make_navigation_buoys())
+        self.wake = self._make_geometry(_make_wake())
+        self.current_transform = None
 
         self.yaw = math.radians(38)
         self.pitch = math.radians(24)
@@ -169,22 +208,41 @@ class Submarine3DRenderer:
         )
         return buffer, geometry
 
-    def update_depth(self, depth_m):
+    @staticmethod
+    def _transform_vertices(vertices, offset_y, world_x, world_z, heading):
+        transformed = vertices.copy()
+        cosine = math.cos(heading)
+        sine = math.sin(heading)
+        for index in range(0, len(vertices), 6):
+            local_x = vertices[index]
+            local_z = vertices[index + 2]
+            transformed[index] = world_x + local_x * cosine + local_z * sine
+            transformed[index + 1] = vertices[index + 1] + offset_y
+            transformed[index + 2] = world_z - local_x * sine + local_z * cosine
+        return transformed
+
+    def update_depth(self, depth_m, world_x=0.0, world_z=0.0, heading=0.0):
         offset = -min(max(float(depth_m), 0.0) * 0.10, 12.0)
-        if self.current_depth_offset is not None and abs(offset - self.current_depth_offset) < 0.001:
+        transform = (
+            round(offset, 3), round(world_x, 3),
+            round(world_z, 3), round(heading, 3)
+        )
+        if transform == self.current_transform:
             return
 
-        shifted = self.hull_base.copy()
-        for index in range(0, len(shifted), 6):
-            shifted[index + 1] += offset
-        self.hull_buffer[0].write(array("f", shifted).tobytes())
-
-        shifted_superstructure = self.superstructure_base.copy()
-        for index in range(0, len(shifted_superstructure), 6):
-            shifted_superstructure[index + 1] += offset
-        self.superstructure[0].write(array("f", shifted_superstructure).tobytes())
-
-        self.current_depth_offset = offset
+        hull = self._transform_vertices(
+            self.hull_base, offset, world_x, world_z, heading
+        )
+        superstructure = self._transform_vertices(
+            self.superstructure_base, offset, world_x, world_z, heading
+        )
+        wake = self._transform_vertices(
+            _make_wake(), offset, world_x, world_z, heading
+        )
+        self.hull_buffer[0].write(array("f", hull).tobytes())
+        self.superstructure[0].write(array("f", superstructure).tobytes())
+        self.wake[0].write(array("f", wake).tobytes())
+        self.current_transform = transform
 
     def reset_camera(self):
         self.yaw = math.radians(38)
@@ -200,10 +258,11 @@ class Submarine3DRenderer:
     def on_mouse_scroll(self, x, y, scroll_x, scroll_y):
         self.distance = max(6.5, min(34.0, self.distance - scroll_y * 1.2))
 
-    def draw(self, depth_m=0.0):
-        self.update_depth(depth_m)
+    def draw(self, depth_m=0.0, position=(0.0, 0.0), heading=0.0):
+        world_x, world_z = position
+        self.update_depth(depth_m, world_x, world_z, heading)
 
-        target = (0.0, -0.05, 0.0)
+        target = (world_x, -0.05 - min(max(float(depth_m), 0.0) * 0.10, 12.0), world_z)
         horizontal = math.cos(self.pitch) * self.distance
         camera_position = (
             target[0] + math.sin(self.yaw) * horizontal,
@@ -244,6 +303,9 @@ class Submarine3DRenderer:
         try:
             with projector.activate():
                 self.sea[1].render(self.program)
+                self.buoys[1].render(self.program)
+                if depth_m < 2:
+                    self.wake[1].render(self.program)
                 self.hull_buffer[1].render(self.program)
                 self.superstructure[1].render(self.program)
         finally:
