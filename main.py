@@ -968,6 +968,48 @@ class GameView(arcade.View):
             left + 12, bottom + 7, UI_COLORS["muted"], 12
         )
 
+    def draw_tactical_map(self):
+        arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (7, 22, 30, 255))
+        arcade.draw_text('MAPA NAWIGACYJNA', WIDTH // 2, 675, UI_COLORS['text'], 25, anchor_x='center', bold=True)
+        left, right, bottom, top = 105, 1175, 105, 615
+        arcade.draw_lrbt_rectangle_filled(left, right, bottom, top, (12, 48, 57, 255))
+        for i in range(11):
+            x = left + i * (right-left) / 10
+            arcade.draw_line(x, bottom, x, top, (57, 91, 91, 180), 1)
+        for i in range(6):
+            y = bottom + i * (top-bottom) / 5
+            arcade.draw_line(left, y, right, y, (57, 91, 91, 180), 1)
+        arcade.draw_lrbt_rectangle_outline(left, right, bottom, top, (170, 190, 177, 255), 2)
+        def project(px, py):
+            return left + (px + 50.0) / 100.0 * (right-left), bottom + (py + 24.0) / 48.0 * (top-bottom)
+        sx, sy = project(self.data.position_x_nm, self.data.position_y_nm)
+        heading = math.radians(self.data.heading_degrees)
+        hx, hy = sx + math.cos(heading) * 28, sy - math.sin(heading) * 28
+        arcade.draw_line(sx, sy, hx, hy, (245, 220, 145, 255), 3)
+        arcade.draw_circle_filled(sx, sy, 8, (238, 235, 210, 255))
+        arcade.draw_circle_outline(sx, sy, 13, (12, 18, 22, 255), 2)
+        distance = 0.0
+        if self.data.waypoint_x_nm is not None and self.data.waypoint_y_nm is not None:
+            wx, wy = project(self.data.waypoint_x_nm, self.data.waypoint_y_nm)
+            arcade.draw_line(sx, sy, wx, wy, (220, 185, 105, 220), 2)
+            arcade.draw_circle_outline(wx, wy, 10, (245, 205, 115, 255), 3)
+            arcade.draw_line(wx-14, wy, wx+14, wy, (245, 205, 115, 255), 2)
+            arcade.draw_line(wx, wy-14, wx, wy+14, (245, 205, 115, 255), 2)
+            distance = math.hypot(self.data.waypoint_x_nm-self.data.position_x_nm, self.data.waypoint_y_nm-self.data.position_y_nm)
+        for i in range(11):
+            x = left + i * (right-left) / 10
+            arcade.draw_text(str(i*10-50), x, 83, UI_COLORS['muted'], 9, anchor_x='center')
+        for i in range(6):
+            y = bottom + i * (top-bottom) / 5
+            arcade.draw_text(str(i*10-24), 75, y-4, UI_COLORS['muted'], 9, anchor_x='center')
+        arcade.draw_text('X [Mm]', right, 83, UI_COLORS['muted'], 10, anchor_x='right')
+        arcade.draw_text('Y [Mm]', 75, top+8, UI_COLORS['muted'], 10, anchor_x='center')
+        current_speed = self.max_speed * self.speed_level / 4
+        autopilot_label = 'WŁĄCZONY' if self.data.autopilot else 'WYŁĄCZONY'
+        arcade.draw_text(f'{self.data.boat} | KURS {((self.data.heading_degrees + 90) % 360):05.1f}° | {current_speed:.1f} w. | ZANURZENIE {self.data.depth:.0f} m', WIDTH//2, 645, UI_COLORS['muted'], 13, anchor_x='center')
+        arcade.draw_text(f'AUTOPILOT: {autopilot_label} | DO CELU: {distance:.1f} Mm | {self.map_message}', WIDTH//2, 55, UI_COLORS['text'], 12, anchor_x='center')
+        arcade.draw_text('LPM: WYZNACZ PUNKT TRASY   P: AUTOPILOT   M: POWRÓT   G: SILNIKI   1–4: PRĘDKOŚĆ', WIDTH//2, 28, UI_COLORS['muted'], 11, anchor_x='center')
+
     def draw_stylized_3d_scene(self):
         # Stylizowana scena 2.5D: perspektywa, horyzont, fale i model okrętu.
         x1, x2 = 45, 795
@@ -1041,6 +1083,9 @@ class GameView(arcade.View):
 
     def on_draw(self):
         self.clear()
+        if self.map_active and not self.interior_active:
+            self.draw_tactical_map()
+            return
         if self.interior_active and self.interior_renderer:
             try:
                 self.interior_renderer.draw()
@@ -1167,7 +1212,7 @@ class GameView(arcade.View):
 
         draw_panel(45, 35, 1190, 85)
         arcade.draw_text(
-            "W/S: NAPRZÓD / WSTECZ     A/D: STER     G: SILNIKI     F5: ZAPIS     1–4: PRĘDKOŚĆ     KAMERA: MYSZ     R: RESET     Q/E: ZANURZENIE     I: WNĘTRZE",
+            "W/S: NAPRZÓD / WSTECZ     A/D: STER     G: SILNIKI     F5: ZAPIS     1–4: PRĘDKOŚĆ     KAMERA: MYSZ     R: RESET     M: MAPA     P: AUTOPILOT     Q/E: ZANURZENIE     I: WNĘTRZE",
             WIDTH // 2, 83, UI_COLORS["text"], 15, anchor_x="center", bold=True
         )
         arcade.draw_text(
