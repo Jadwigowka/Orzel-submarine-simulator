@@ -1160,8 +1160,8 @@ class GameView(arcade.View):
                 self.renderer.draw(
                     self.data.depth,
                     position=(
-                        self.data.position_x_nm * 5.0,
-                        self.data.position_y_nm * 5.0
+                        self.data.position_x_nm * 10.0,
+                        self.data.position_y_nm * 10.0
                     ),
                     heading=math.radians(self.data.heading_degrees)
                 )
