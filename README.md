@@ -11,6 +11,16 @@ The game contains an experimental 3D exterior renderer and an early 3D interior 
 
 The interior is procedural and currently represents a generic early prototype. It is not yet a historically exact reconstruction of every Polish submarine. Compartment dimensions, equipment placement and ship-specific layouts still need research and validation.
 
+## Exterior camera controls
+
+| Key / input | Action |
+|---|---|
+| Left mouse drag | Orbit the exterior camera |
+| Mouse wheel | Zoom in / out |
+| `R` | Reset the active camera |
+
+If a 3D draw call fails, the game logs the error and returns to the 2.5D compatibility view instead of leaving the frame blank.
+
 ## Interior controls
 
 | Key / input | Action |
@@ -21,6 +31,7 @@ The interior is procedural and currently represents a generic early prototype. I
 | Left mouse drag | Look around / rotate cutaway |
 | Mouse wheel | Zoom in cutaway |
 | `F` | Interact with a nearby station |
+| `R` | Reset the active interior camera |
 | Cutaway `1`–`5` | Select navigation, periscope, engines, radio or torpedo station |
 
 The engine room must be started before external throttle keys `1`–`4` can increase speed. Use `F` near the engine station in first-person mode, or select station 3 in cutaway mode and press `F`. The periscope can be raised or lowered at its station, or by selecting station 2 in cutaway mode.
