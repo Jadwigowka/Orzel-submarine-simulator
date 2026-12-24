@@ -892,6 +892,11 @@ class GameView(arcade.View):
                 self.window.show_view(GameCreation(self.data))
         elif symbol == arcade.key.I:
             self.interior_active = not self.interior_active
+        elif symbol == arcade.key.R:
+            if self.interior_active and self.interior_renderer:
+                self.interior_renderer.reset_camera()
+            elif self.renderer:
+                self.renderer.reset_camera()
         elif symbol == arcade.key.F and self.interior_active and self.interior_renderer:
             self.interior_renderer.interact()
             if self.data.interior_systems["engines"] == "ZATRZYMANE":
@@ -1109,7 +1114,7 @@ class GameView(arcade.View):
                 if self.interior_renderer.message_timer > 0:
                     arcade.draw_text(self.interior_renderer.message, WIDTH // 2, 175,
                                      (255, 220, 145, 255), 14, anchor_x="center", bold=True)
-            arcade.draw_text("TAB: zmień widok   |   I: przełącz wnętrze   |   ESC: powrót",
+            arcade.draw_text("TAB: zmień widok   |   R: reset kamery   |   I: przełącz wnętrze   |   ESC: powrót",
                              1225, 63, UI_COLORS["text"], 12, anchor_x="right")
             return
         arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (4, 17, 29, 255))
@@ -1169,7 +1174,7 @@ class GameView(arcade.View):
 
         draw_panel(45, 35, 1190, 85)
         arcade.draw_text(
-            "RUCH: WASD / STRZAŁKI     KAMERA: MYSZ     ZOOM: KÓŁKO     PRĘDKOŚĆ: 0–4     Q / E: ZANURZENIE     I: WNĘTRZE",
+            "RUCH: WASD / STRZAŁKI     KAMERA: MYSZ     ZOOM: KÓŁKO     R: RESET KAMERY     PRĘDKOŚĆ: 0–4     Q / E: ZANURZENIE     I: WNĘTRZE",
             WIDTH // 2, 83, UI_COLORS["text"], 15, anchor_x="center", bold=True
         )
         arcade.draw_text(
