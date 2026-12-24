@@ -92,7 +92,7 @@ def _make_hull():
             p2 = point(x1, ry1, rz1, a1)
             p3 = point(x0, ry0, rz0, a1)
             shade = 0.88 if math.cos((a0 + a1) * 0.5) > 0 else 0.68
-            color = (0.105 * shade, 0.19 * shade, 0.235 * shade)
+            color = (0.13 * shade, 0.25 * shade, 0.30 * shade)
             _quad(vertices, p0, p1, p2, p3, color)
     return vertices
 
@@ -118,7 +118,7 @@ def _make_sea():
     vertices = []
     extent = 120.0
     y = -0.72
-    color = (0.035, 0.20, 0.28)
+    color = (0.045, 0.27, 0.36)
     _quad(
         vertices,
         (-extent, y, -extent),
@@ -149,7 +149,7 @@ class Submarine3DRenderer:
 
         self.yaw = math.radians(38)
         self.pitch = math.radians(24)
-        self.distance = 15.5
+        self.distance = 12.5
         self.dragging = False
         self.last_mouse = (0, 0)
         self.current_depth_offset = None
@@ -193,12 +193,12 @@ class Submarine3DRenderer:
         self.pitch = max(math.radians(8), min(math.radians(78), self.pitch + dy * 0.006))
 
     def on_mouse_scroll(self, x, y, scroll_x, scroll_y):
-        self.distance = max(8.0, min(34.0, self.distance - scroll_y * 1.2))
+        self.distance = max(6.5, min(34.0, self.distance - scroll_y * 1.2))
 
     def draw(self, depth_m=0.0):
         self.update_depth(depth_m)
 
-        target = (0.0, 0.0, 0.0)
+        target = (0.0, -0.05, 0.0)
         horizontal = math.cos(self.pitch) * self.distance
         camera_position = (
             target[0] + math.sin(self.yaw) * horizontal,
@@ -228,7 +228,10 @@ class Submarine3DRenderer:
             projection=projection,
         )
 
-        self.ctx.screen.clear(depth=1.0)
+        self.ctx.screen.use()
+        self.ctx.viewport = (0, 0, *self.ctx.screen.size)
+        # Jawne czyszczenie koloru usuwa pozostałości poprzedniej klatki.
+        self.ctx.screen.clear((0.12, 0.28, 0.38, 1.0), depth=1.0)
         self.ctx.enable(self.ctx.DEPTH_TEST)
         try:
             with projector.activate():
