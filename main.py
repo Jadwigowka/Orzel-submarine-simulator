@@ -1048,6 +1048,10 @@ class GameView(arcade.View):
                     f"RADIO: {systems['radio']}   |   TORPEDY: {systems['torpedoes']}"
                 )
                 arcade.draw_text(status_text, 50, 42, UI_COLORS["text"], 10)
+                nearby_name, _ = self.interior_renderer._nearby_station()
+                if nearby_name:
+                    arcade.draw_text(f"F — obsługa: {nearby_name}", WIDTH // 2, 150,
+                                     (255, 220, 145, 255), 14, anchor_x="center", bold=True)
                 if self.interior_renderer.message_timer > 0:
                     arcade.draw_text(self.interior_renderer.message, WIDTH // 2, 150,
                                      (255, 220, 145, 255), 14, anchor_x="center", bold=True)
@@ -1112,11 +1116,11 @@ class GameView(arcade.View):
 
         draw_panel(45, 35, 1190, 85)
         arcade.draw_text(
-            "RUCH: WASD / STRZAŁKI     KAMERA: PRZECIĄGNIJ MYSZĄ     ZOOM: KÓŁKO     PRĘDKOŚĆ: 0–4     Q / E: ZANURZENIE",
+            "RUCH: WASD / STRZAŁKI     KAMERA: MYSZ     ZOOM: KÓŁKO     PRĘDKOŚĆ: 0–4     Q / E: ZANURZENIE     I: WNĘTRZE",
             WIDTH // 2, 83, UI_COLORS["text"], 15, anchor_x="center", bold=True
         )
         arcade.draw_text(
-            "1–4 = moc silników   |   0 = stop   |   Q = wynurzanie   |   E = zanurzanie   |   ESC = powrót",
+            "1–4 = moc silników   |   0 = stop   |   Q = wynurzanie   |   E = zanurzanie   |   I = wnętrze   |   ESC = powrót",
             WIDTH // 2, 55, UI_COLORS["muted"], 12, anchor_x="center"
         )
 
