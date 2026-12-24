@@ -927,6 +927,9 @@ class GameView(arcade.View):
                 throttle_input -= 1
 
         if (turn_input or throttle_input) and self.data.interior_systems["engines"] != "PRACUJĄ":
+            if self.data.autopilot:
+                self.data.autopilot = False
+                self.map_message = "AUTOPILOT WYŁĄCZONY: silniki zatrzymane."
             self.engine_warning_timer = max(self.engine_warning_timer, 1.0)
             return
         self.data.speed_level = self.speed_level
