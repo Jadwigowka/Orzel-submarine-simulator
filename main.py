@@ -890,7 +890,7 @@ class GameView(arcade.View):
         elif symbol == arcade.key.TAB and self.interior_renderer:
             self.interior_mode = "cutaway" if self.interior_mode == "first" else "first"
             self.interior_renderer.set_mode(self.interior_mode)
-        elif symbol == arcade.key.KEY_0:
+        elif not self.interior_active and symbol == arcade.key.KEY_0:
             self.speed_level = 0
         elif (not self.interior_active and symbol in (
               arcade.key.KEY_1, arcade.key.KEY_2, arcade.key.KEY_3, arcade.key.KEY_4
@@ -1063,7 +1063,7 @@ class GameView(arcade.View):
                     arcade.draw_text(f"F — obsługa: {nearby_name}", WIDTH // 2, 150,
                                      (255, 220, 145, 255), 14, anchor_x="center", bold=True)
                 if self.interior_renderer.message_timer > 0:
-                    arcade.draw_text(self.interior_renderer.message, WIDTH // 2, 150,
+                    arcade.draw_text(self.interior_renderer.message, WIDTH // 2, 175,
                                      (255, 220, 145, 255), 14, anchor_x="center", bold=True)
             else:
                 arcade.draw_text("Przekrój: dziób — torpedy | maszynownia | centrala | koje i zapasy | rufa",
