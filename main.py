@@ -911,6 +911,10 @@ class GameView(arcade.View):
             )
             if self.data.interior_systems["engines"] == "ZATRZYMANE":
                 self.speed_level = 0
+            else:
+                self.speed_level = 1
+            elif self.speed_level <= 0:
+                self.speed_level = 1
 
         elif symbol == arcade.key.F and self.interior_active and self.interior_renderer:
             self.interior_renderer.interact()
@@ -1215,7 +1219,7 @@ class GameView(arcade.View):
             WIDTH // 2, 83, UI_COLORS["text"], 15, anchor_x="center", bold=True
         )
         arcade.draw_text(
-            f"Silniki: {self.data.interior_systems['engines']}   |   Kurs: {self.data.heading_degrees:05.1f}°   |   Pozycja: {self.data.position_x_nm:+.2f}, {self.data.position_y_nm:+.2f} Mm   |   0 = stop   |   ESC = powrót",
+            f"Silniki: {self.data.interior_systems['engines']}   |   Prędkość: {current_speed:.1f} w.   |   Kurs: {self.data.heading_degrees:05.1f}°   |   Pozycja: {self.data.position_x_nm:+.2f}, {self.data.position_y_nm:+.2f} Mm   |   0 = stop",
             WIDTH // 2, 55, UI_COLORS["muted"], 12, anchor_x="center"
         )
 
