@@ -148,7 +148,7 @@ class SubmarineInteriorRenderer:
         self.selected_station_index = 0
         self.stations = (
             ("CENTRALA NAWIGACYJNA", -1.2, -1.15, "navigation"),
-            ("PERYSkOP", -0.4, 0.58, "periscope"),
+            ("PERYSKOP", -0.4, 0.58, "periscope"),
             ("MASZYNOWNIA", 4.0, -0.95, "engines"),
             ("RADIOSTACJA", -2.9, 1.05, "radio"),
             ("PRZEDZIAŁ TORPEDOWY", 8.1, 0.0, "torpedoes"),
