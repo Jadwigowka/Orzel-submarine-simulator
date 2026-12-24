@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from game_core import GameData, set_engine_state
+from game_core import GameData, set_engine_state, initialize_sonar_contacts
 from save_system import SaveError, from_dict, load_game, save_game, to_dict
 
 
@@ -31,6 +31,10 @@ class SaveSystemTests(unittest.TestCase):
         data.crew_morale = 76.0
         data.ballast_level = 32.0
         data.electric_motor = True
+        initialize_sonar_contacts(data)
+        data.sonar_mode = "PASSIVE"
+        data.sonar_contacts[0]["confidence"] = 65.0
+        data.sonar_contacts[0]["detected"] = True
         return data
 
     def test_round_trip(self):
@@ -55,6 +59,10 @@ class SaveSystemTests(unittest.TestCase):
         self.assertEqual(restored.crew_morale, 76.0)
         self.assertEqual(restored.ballast_level, 32.0)
         self.assertTrue(restored.electric_motor)
+        self.assertEqual(restored.sonar_mode, "PASSIVE")
+        self.assertEqual(len(restored.sonar_contacts), 4)
+        self.assertEqual(restored.sonar_contacts[0]["confidence"], 65.0)
+        self.assertTrue(restored.sonar_contacts[0]["detected"])
 
     def test_atomic_file_round_trip(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -104,6 +112,19 @@ class SaveSystemTests(unittest.TestCase):
     def test_rejects_invalid_propulsion_mode(self):
         payload = to_dict(self.make_game())
         payload["electric_motor"] = "yes"
+        with self.assertRaises(SaveError):
+            from_dict(payload)
+
+
+    def test_rejects_invalid_sonar_mode(self):
+        payload = to_dict(self.make_game())
+        payload["sonar_mode"] = "ACTIVE"
+        with self.assertRaises(SaveError):
+            from_dict(payload)
+
+    def test_rejects_invalid_sonar_contact(self):
+        payload = to_dict(self.make_game())
+        payload["sonar_contacts"][0]["speed"] = 500
         with self.assertRaises(SaveError):
             from_dict(payload)
 
