@@ -990,7 +990,6 @@ class GameView(arcade.View):
         self.clear()
         if self.interior_active and self.interior_renderer:
             self.interior_renderer.draw()
-            arcade.draw_lrbt_rectangle_filled(0, 0, 0, 0, (0, 0, 0, 0))
             draw_panel(25, 25, 1230, 100)
             mode_title = "WNĘTRZE OKRĘTU — WIDOK PIERWSZOOSOBOWY" if self.interior_mode == "first" else "WNĘTRZE OKRĘTU — PRZEKRÓJ KADŁUBA"
             arcade.draw_text(mode_title, 50, 95, UI_COLORS["text"], 19, bold=True)
