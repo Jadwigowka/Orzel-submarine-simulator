@@ -1,6 +1,6 @@
 import unittest
 
-from game_core import GameData, SHIPS, advance_navigation, set_engine_state, advance_systems, apply_damage, set_propulsion_mode
+from game_core import GameData, SHIPS, advance_navigation, set_engine_state, advance_systems, apply_damage, set_propulsion_mode, advance_sonar, set_sonar_mode, trigger_active_sonar, initialize_sonar_contacts
 
 
 class ShipDataTests(unittest.TestCase):
@@ -137,6 +137,39 @@ class SubmarineSystemsTests(unittest.TestCase):
     def test_invalid_system_time_is_rejected(self):
         with self.assertRaises(ValueError):
             advance_systems(self.data, -1)
+
+
+
+class SonarTests(unittest.TestCase):
+    def setUp(self):
+        self.data = GameData()
+        self.data.set_boat("orzel")
+        initialize_sonar_contacts(self.data)
+
+    def test_sonar_scenario_creates_moving_contacts(self):
+        self.assertEqual(len(self.data.sonar_contacts), 4)
+        before = self.data.sonar_contacts[0]["x_nm"]
+        advance_sonar(self.data, 60)
+        self.assertNotEqual(self.data.sonar_contacts[0]["x_nm"], before)
+
+    def test_passive_sonar_detects_nearby_contacts(self):
+        set_sonar_mode(self.data, "PASSIVE")
+        advance_sonar(self.data, 2)
+        self.assertTrue(any(contact["detected"] for contact in self.data.sonar_contacts))
+
+    def test_active_ping_detects_contacts_and_exposes_submarine(self):
+        self.assertTrue(trigger_active_sonar(self.data))
+        self.assertGreater(self.data.self_detectable_timer, 0)
+        advance_sonar(self.data, 2)
+        self.assertTrue(any(contact["detected"] for contact in self.data.sonar_contacts))
+
+    def test_active_ping_cannot_be_spammed(self):
+        self.assertTrue(trigger_active_sonar(self.data))
+        self.assertFalse(trigger_active_sonar(self.data))
+
+    def test_sonar_mode_rejects_unknown_value(self):
+        with self.assertRaises(ValueError):
+            set_sonar_mode(self.data, "ACTIVE")
 
 
 if __name__ == "__main__":
