@@ -185,15 +185,18 @@ class SubmarineInteriorRenderer:
         self.pitch = 0.0
         self.distance = 25.0
 
-    def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
-        if not (buttons & arcade.MOUSE_BUTTON_LEFT):
-            return
+    def _rotate_camera(self, dx, dy):
+        self.yaw -= dx * 0.006
         if self.mode == "first":
-            self.yaw -= dx * 0.006
             self.pitch = max(-0.9, min(0.9, self.pitch + dy * 0.005))
         else:
-            self.yaw -= dx * 0.006
             self.pitch = max(0.12, min(1.15, self.pitch + dy * 0.005))
+
+    def on_mouse_motion(self, x, y, dx, dy):
+        self._rotate_camera(dx, dy)
+
+    def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
+        self._rotate_camera(dx, dy)
 
     def on_mouse_scroll(self, x, y, scroll_x, scroll_y):
         if self.mode == "cutaway":
