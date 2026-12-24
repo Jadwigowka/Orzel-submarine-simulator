@@ -916,14 +916,15 @@ class GameView(arcade.View):
                 error = (desired_heading - self.data.heading_degrees + 180.0) % 360.0 - 180.0
                 turn_input = 1 if error > 2.0 else -1 if error < -2.0 else 0
                 throttle_input = 1
-        if arcade.key.A in self.pressed_keys or arcade.key.LEFT in self.pressed_keys:
-            turn_input += 1
-        if arcade.key.D in self.pressed_keys or arcade.key.RIGHT in self.pressed_keys:
-            turn_input -= 1
-        if arcade.key.W in self.pressed_keys or arcade.key.UP in self.pressed_keys:
-            throttle_input += 1
-        if arcade.key.S in self.pressed_keys or arcade.key.DOWN in self.pressed_keys:
-            throttle_input -= 1
+        if not self.data.autopilot:
+            if arcade.key.A in self.pressed_keys or arcade.key.LEFT in self.pressed_keys:
+                turn_input += 1
+            if arcade.key.D in self.pressed_keys or arcade.key.RIGHT in self.pressed_keys:
+                turn_input -= 1
+            if arcade.key.W in self.pressed_keys or arcade.key.UP in self.pressed_keys:
+                throttle_input += 1
+            if arcade.key.S in self.pressed_keys or arcade.key.DOWN in self.pressed_keys:
+                throttle_input -= 1
 
         if (turn_input or throttle_input) and self.data.interior_systems["engines"] != "PRACUJĄ":
             self.engine_warning_timer = max(self.engine_warning_timer, 1.0)
