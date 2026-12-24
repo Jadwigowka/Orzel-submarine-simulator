@@ -11,6 +11,18 @@ The game contains an experimental 3D exterior renderer and an early 3D interior 
 
 The interior is procedural and currently represents a generic early prototype. It is not yet a historically exact reconstruction of every Polish submarine. Compartment dimensions, equipment placement and ship-specific layouts still need research and validation.
 
+## Exterior navigation and movement
+
+| Key / input | Action |
+|---|---|
+| `G` | Start / stop engines |
+| `1`–`4` | Set engine telegraph / speed level |
+| `WASD` / arrows | Move across the navigation area |
+| `0` | Stop |
+| `Q` / `E` | Change depth |
+
+The 3D submarine now follows the campaign's map position and turns its bow toward the movement direction. Fixed navigation buoys and a surface wake provide visible motion references. The engine state must be `PRACUJĄ` before selecting a speed level.
+
 ## Exterior camera controls
 
 | Key / input | Action |
