@@ -219,4 +219,10 @@ def advance_systems(data: GameData, delta_time: float) -> None:
         data.flooding_percent = _clamp_percent(data.flooding_percent - delta_time * pump_rate)
         data.depth = max(0.0, data.depth + delta_time * data.flooding_percent * 0.0005)
     data.ballast_level = _clamp_percent(data.ballast_level)
+    # Większe zalanie zbiorników balastowych zwiększa zanurzenie.
+    # Przy opróżnionych zbiornikach okręt stopniowo wraca ku powierzchni.
+    if data.ballast_level > 0:
+        data.depth += delta_time * (0.08 + data.ballast_level * 0.012)
+    else:
+        data.depth = max(0.0, data.depth - delta_time * 0.35)
     data.depth = max(0.0, min(200.0, float(data.depth)))
