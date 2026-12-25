@@ -82,6 +82,7 @@ class CampaignManagementTests(unittest.TestCase):
     def test_food_consumption_and_medical_treatment(self):
         data = self.make_game()
         food_before = data.campaign_state["supplies"]["food"]
+        data.position_x_nm = 1.0
         advance_crew(data, 3600)
         self.assertEqual(data.campaign_state["supplies"]["food"], food_before - 2)
         member = crew_members(data)[0]
