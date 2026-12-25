@@ -1,5 +1,6 @@
 """Dane geograficzne świata i nawigacja po mapie globalnej."""
 import math
+from datetime import date, timedelta
 
 PORTS = {
     "Gdynia": (54.5189, 18.5305, "Polska"),
@@ -56,12 +57,123 @@ NAVAL_BASES = {
     "Tallinn": (59.4370, 24.7536, "Estonia", "SOVIET", "Baza Floty Bałtyckiej"),
     "Kronsztad": (59.9917, 29.7667, "ZSRR", "SOVIET", "Baza Floty Bałtyckiej"),
     "Konstanca": (44.1598, 28.6348, "Rumunia", "AXIS", "Baza na Morzu Czarnym"),
+    "Hamburg": (53.5511, 9.9937, "Niemcy", "AXIS", "Port i baza Kriegsmarine"),
+    "Emden": (53.3675, 7.2078, "Niemcy", "AXIS", "Baza morska i zaplecze"),
+    "Cuxhaven": (53.8617, 8.6942, "Niemcy", "AXIS", "Baza u ujścia Łaby"),
+    "Flensburg": (54.7937, 9.4469, "Niemcy", "AXIS", "Port Kriegsmarine"),
+    "Pillau": (54.6540, 19.9060, "Niemcy", "AXIS", "Baza na Bałtyku"),
+    "Świnoujście": (53.9100, 14.2470, "Niemcy", "AXIS", "Port i baza na Bałtyku"),
+    "Gdańsk": (54.3520, 18.6466, "Wolne Miasto Gdańsk", "AXIS", "Port przejęty przez Niemcy"),
+    "Kristiansand": (58.1467, 7.9956, "Norwegia", "NEUTRAL", "Port strategiczny"),
 }
 
 # Każda baza wojskowa jest również osiągalnym portem docelowym kampanii.
 for _base_name, (_latitude, _longitude, _country, _faction, _role) in NAVAL_BASES.items():
     PORTS.setdefault(_base_name, (_latitude, _longitude, _country))
 del _base_name, _latitude, _longitude, _country, _faction, _role
+
+# Zmiany kontroli nad portami w ujęciu miesięcznym. Daty oznaczają początek miesiąca,
+# w którym nowy status jest widoczny na mapie strategicznej.
+BASE_CONTROL_EVENTS = {
+    "Gdynia": (("1939-09-01", "ALLIED"), ("1939-10-01", "AXIS"), ("1945-04-01", "SOVIET")),
+    "Gdańsk": (("1939-09-01", "AXIS"), ("1945-04-01", "SOVIET")),
+    "Hamburg": (("1939-09-01", "AXIS"), ("1945-05-01", "ALLIED")),
+    "Emden": (("1939-09-01", "AXIS"), ("1945-05-01", "ALLIED")),
+    "Cuxhaven": (("1939-09-01", "AXIS"), ("1945-05-01", "ALLIED")),
+    "Flensburg": (("1939-09-01", "AXIS"), ("1945-05-01", "ALLIED")),
+    "Pillau": (("1939-09-01", "AXIS"), ("1945-04-01", "SOVIET")),
+    "Świnoujście": (("1939-09-01", "AXIS"), ("1945-05-01", "SOVIET")),
+    "Rotterdam": (("1939-09-01", "NEUTRAL"), ("1940-05-01", "AXIS"), ("1945-05-01", "ALLIED")),
+    "Antwerpia": (("1939-09-01", "NEUTRAL"), ("1940-05-01", "AXIS"), ("1944-09-01", "ALLIED")),
+    "Bergen": (("1939-09-01", "NEUTRAL"), ("1940-05-01", "AXIS"), ("1945-05-01", "ALLIED")),
+    "Trondheim": (("1939-09-01", "NEUTRAL"), ("1940-05-01", "AXIS"), ("1945-05-01", "ALLIED")),
+    "Narvik": (("1939-09-01", "NEUTRAL"), ("1940-06-01", "AXIS"), ("1945-05-01", "ALLIED")),
+    "Kristiansand": (("1939-09-01", "NEUTRAL"), ("1940-05-01", "AXIS"), ("1945-05-01", "ALLIED")),
+    "Brest": (("1939-09-01", "NEUTRAL"), ("1940-07-01", "AXIS"), ("1944-09-01", "ALLIED")),
+    "Lorient": (("1939-09-01", "NEUTRAL"), ("1940-07-01", "AXIS"), ("1945-05-01", "ALLIED")),
+    "Saint-Nazaire": (("1939-09-01", "NEUTRAL"), ("1940-07-01", "AXIS"), ("1945-05-01", "ALLIED")),
+    "Bordeaux": (("1939-09-01", "NEUTRAL"), ("1940-07-01", "AXIS"), ("1944-09-01", "ALLIED")),
+    "Tallinn": (("1939-09-01", "NEUTRAL"), ("1940-07-01", "SOVIET"), ("1941-09-01", "AXIS"), ("1944-10-01", "SOVIET")),
+    "Ryga": (("1939-09-01", "NEUTRAL"), ("1940-07-01", "SOVIET"), ("1941-07-01", "AXIS"), ("1944-10-01", "SOVIET")),
+    "Konstanca": (("1939-09-01", "NEUTRAL"), ("1940-11-01", "AXIS"), ("1944-09-01", "SOVIET")),
+    "Kiel": (("1939-09-01", "AXIS"), ("1945-05-01", "ALLIED")),
+    "Wilhelmshaven": (("1939-09-01", "AXIS"), ("1945-05-01", "ALLIED")),
+}
+
+
+def _coerce_campaign_date(value):
+    if isinstance(value, date):
+        return value
+    try:
+        return date.fromisoformat(str(value))
+    except (TypeError, ValueError):
+        return date(1939, 9, 1)
+
+
+def ensure_campaign_calendar(data):
+    """Zapewnia trwały kalendarz kampanii, także dla starszych zapisów."""
+    state = getattr(data, "campaign_state", None)
+    if not isinstance(state, dict):
+        data.campaign_state = {}
+        state = data.campaign_state
+    calendar = state.setdefault("calendar", {})
+    if not isinstance(calendar, dict):
+        calendar = {}
+        state["calendar"] = calendar
+    start = _coerce_campaign_date(getattr(data, "starting_date", None) or calendar.get("start_date"))
+    current = _coerce_campaign_date(calendar.get("date") or getattr(data, "date", None) or start)
+    calendar.setdefault("start_date", start.isoformat())
+    calendar["date"] = current.isoformat()
+    try:
+        calendar["elapsed_seconds"] = max(0.0, float(calendar.get("elapsed_seconds", 0.0)))
+    except (TypeError, ValueError):
+        calendar["elapsed_seconds"] = 0.0
+    calendar.setdefault("last_month", current.strftime("%Y-%m"))
+    data.starting_date = calendar["start_date"]
+    data.date = calendar["date"]
+    return current
+
+
+def advance_campaign_calendar(data, delta_seconds):
+    """Przesuwa datę kampanii i zwraca komunikat, gdy zmieni się miesiąc."""
+    if not math.isfinite(delta_seconds) or delta_seconds < 0:
+        raise ValueError("Czas kalendarza musi być skończony i nieujemny.")
+    current = ensure_campaign_calendar(data)
+    calendar = data.campaign_state["calendar"]
+    calendar["elapsed_seconds"] += float(delta_seconds)
+    elapsed_days = int(calendar["elapsed_seconds"] // 86400)
+    start = _coerce_campaign_date(calendar["start_date"])
+    updated = start + timedelta(days=elapsed_days)
+    previous_month = calendar.get("last_month", current.strftime("%Y-%m"))
+    current_month = updated.strftime("%Y-%m")
+    calendar["date"] = updated.isoformat()
+    data.date = calendar["date"]
+    if current_month != previous_month:
+        calendar["last_month"] = current_month
+        return f"Aktualizacja mapy strategicznej: {updated.strftime('%m/%Y')}."
+    return None
+
+
+def naval_bases_for_date(date_value):
+    """Zwraca kopię baz z kontrolą historyczną obowiązującą w danym miesiącu."""
+    current = _coerce_campaign_date(date_value)
+    result = {}
+    for name, metadata in NAVAL_BASES.items():
+        latitude, longitude, country, default_faction, role = metadata
+        faction = default_faction
+        for effective_date, new_faction in BASE_CONTROL_EVENTS.get(name, ()):
+            if current >= date.fromisoformat(effective_date):
+                faction = new_faction
+            else:
+                break
+        result[name] = (latitude, longitude, country, faction, role)
+    return result
+
+
+def naval_bases_for_campaign(data):
+    current = ensure_campaign_calendar(data)
+    return naval_bases_for_date(current)
+
 
 # Uproszczone obrysy kontynentów w stopniach długości i szerokości.
 LAND_POLYGONS = (
