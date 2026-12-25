@@ -273,6 +273,26 @@ def assign_role(data, member_id: str | None) -> tuple[bool, str]:
     return True, f"Nowy przydział: {member.get('name', 'marynarz')} — {role}."
 
 
+WATCH_NAMES = ("Wachta I", "Wachta II", "Wachta III", "Wachta IV", "Wachta V", "Wachta VI")
+
+
+def assign_watch(data, member_id: str | None) -> tuple[bool, str]:
+    """Przypisuje wybranego marynarza do kolejnej z sześciu wacht."""
+    ensure_campaign_data(data)
+    member = data.crew.get(member_id)
+    if not isinstance(member, dict):
+        return False, "Najpierw wybierz członka załogi."
+    current = member.get("assigned_watch", member.get("watch", ""))
+    try:
+        index = WATCH_NAMES.index(current)
+    except ValueError:
+        index = -1
+    selected = WATCH_NAMES[(index + 1) % len(WATCH_NAMES)]
+    member["assigned_watch"] = selected
+    member["watch"] = selected
+    return True, f"{member.get('name', 'Marynarz')}: przydzielono {selected}."
+
+
 def dismiss_member(data, member_id: str | None) -> tuple[bool, str]:
     member = data.crew.get(member_id)
     if not isinstance(member, dict):
@@ -585,6 +605,7 @@ class PortManagementView(arcade.View):
                 (460, 82, 175, 42, "AWANSUJ", lambda: self._notify(*promote_member(self.data, self.selected_member_id))),
                 (645, 82, 175, 42, "ZWOLNIJ", self._dismiss_selected),
                 (830, 82, 220, 42, "ZMIEN STANOWISKO", lambda: self._notify(*assign_role(self.data, self.selected_member_id))),
+                (1060, 82, 190, 42, "ZMIEN WACHTĘ", lambda: self._notify(*assign_watch(self.data, self.selected_member_id))),
             ]
         if self.tab == "supplies":
             return [
