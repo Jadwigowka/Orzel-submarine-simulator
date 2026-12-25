@@ -9,17 +9,22 @@ import arcade
 from arcade import gl
 
 
+# Model ma 8.85 jednostki, a ORP Orzeł 84 m; ta sama skala obowiązuje dla ruchu.
+UNITS_PER_NM = 1852.0 / (84.0 / 8.85)
+BUOY_TILE = 80.0
+
 VERTEX_SHADER = """#version 330
-uniform Projection {
-    mat4 matrix;
-} proj;
+uniform WindowBlock {
+    mat4 projection;
+    mat4 view;
+} window;
 
 in vec3 in_position;
 in vec3 in_color;
 out vec3 vertex_color;
 
 void main() {
-    gl_Position = proj.matrix * vec4(in_position, 1.0);
+    gl_Position = window.projection * window.view * vec4(in_position, 1.0);
     vertex_color = in_color;
 }
 """
@@ -116,15 +121,19 @@ def _make_superstructure():
 
 
 
-def _make_navigation_buoys():
-    """Stałe punkty odniesienia na powierzchni, dzięki którym widać ruch okrętu."""
+def _make_navigation_buoys(tile_x=0, tile_z=0):
+    """Stałe punkty odniesienia; wzór powtarza się na polach wokół okrętu."""
     vertices = []
     positions = (
         (15.0, 5.0), (-15.0, 8.0), (8.0, -18.0),
         (-22.0, -16.0), (27.0, 21.0), (-30.0, 25.0),
         (2.0, 32.0), (34.0, -28.0),
     )
-    for x, z in positions:
+    placed = [
+        (x + (tile_x + i) * BUOY_TILE, z + (tile_z + j) * BUOY_TILE)
+        for i in (-1, 0, 1) for j in (-1, 0, 1) for x, z in positions
+    ]
+    for x, z in placed:
         _box(vertices, (x - 0.32, -0.72, z - 0.32),
              (x + 0.32, -0.35, z + 0.32), (0.12, 0.20, 0.23))
         _box(vertices, (x - 0.12, -0.35, z - 0.12),
@@ -184,6 +193,7 @@ class Submarine3DRenderer:
         self.sea_base = _make_sea()
         self.sea = self._make_geometry(self.sea_base)
         self.buoys = self._make_geometry(_make_navigation_buoys())
+        self.buoy_tile = (0, 0)
         self.wake = self._make_geometry(_make_wake())
         self.current_transform = None
 
@@ -250,6 +260,12 @@ class Submarine3DRenderer:
             sea[index] += world_x
             sea[index + 2] += world_z
         self.sea[0].write(array("f", sea).tobytes())
+
+        # Boje stoją w miejscu; dokładamy kolejne pola, gdy okręt płynie dalej.
+        tile = (round(world_x / BUOY_TILE), round(world_z / BUOY_TILE))
+        if tile != self.buoy_tile:
+            self.buoys[0].write(array("f", _make_navigation_buoys(*tile)).tobytes())
+            self.buoy_tile = tile
         self.current_transform = transform
 
     def reset_camera(self):

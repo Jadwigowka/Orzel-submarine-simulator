@@ -136,6 +136,10 @@ def compass_degrees(heading_degrees: float) -> float:
     return (heading_degrees + 90.0) % 360.0
 
 
+# Przy pełnej prędkości daje promień cyrkulacji rzędu długości okrętu.
+MAX_TURN_RATE_DEGREES: Final = 6.0
+
+
 def advance_navigation(
     data: GameData,
     delta_time: float,
@@ -159,7 +163,7 @@ def advance_navigation(
 
     speed_ratio = current_speed / max(1.0, max_speed)
     data.heading_degrees = (
-        data.heading_degrees + turn_input * 24.0 * max(0.25, speed_ratio) * delta_time
+        data.heading_degrees + turn_input * MAX_TURN_RATE_DEGREES * max(0.25, speed_ratio) * delta_time
     ) % 360.0
 
     if throttle_input:

@@ -11,14 +11,15 @@ from arcade import gl
 
 
 VERTEX_SHADER = """#version 330
-uniform Projection {
-    mat4 matrix;
-} proj;
+uniform WindowBlock {
+    mat4 projection;
+    mat4 view;
+} window;
 in vec3 in_position;
 in vec3 in_color;
 out vec3 vertex_color;
 void main() {
-    gl_Position = proj.matrix * vec4(in_position, 1.0);
+    gl_Position = window.projection * window.view * vec4(in_position, 1.0);
     vertex_color = in_color;
 }
 """

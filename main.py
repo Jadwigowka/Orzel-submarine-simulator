@@ -3,7 +3,7 @@ import math
 import copy
 import arcade
 import arcade.gui
-from submarine_3d import Submarine3DRenderer
+from submarine_3d import Submarine3DRenderer, UNITS_PER_NM
 from submarine_interior import SubmarineInteriorRenderer
 from game_core import GameData, compass_degrees, advance_navigation, advance_systems, advance_sonar, advance_torpedoes, set_engine_state, set_propulsion_mode, set_sonar_mode, trigger_active_sonar, select_sonar_target, fire_torpedo
 from historical_data import HISTORICAL_COMMANDERS, commander_matches_boat
@@ -803,7 +803,12 @@ class GameView(arcade.View):
         self._set_mouse_capture(not self.map_active)
 
     def on_hide_view(self):
+        self.pressed_keys.clear()
         self._set_mouse_capture(False)
+
+    def on_deactivate(self):
+        # Po utracie fokusu okno nie dostanie zdarzeń puszczenia klawiszy.
+        self.pressed_keys.clear()
 
     def on_mouse_motion(self, x, y, dx, dy):
         if self.map_active:
@@ -837,6 +842,10 @@ class GameView(arcade.View):
         if symbol in movement_keys:
             if not self.map_active:
                 self.pressed_keys.add(symbol)
+                if (symbol in (arcade.key.W, arcade.key.UP) and not self.interior_active
+                        and self.speed_level == 0
+                        and self.data.interior_systems["engines"] == "PRACUJĄ"):
+                    self.speed_level = 1
             return
 
         if symbol == arcade.key.F5:
@@ -853,11 +862,13 @@ class GameView(arcade.View):
                 self._set_mouse_capture(True)
             elif self.interior_active:
                 self.interior_active = False
+                self.pressed_keys.clear()
             else:
                 self._set_mouse_capture(False)
                 self.window.show_view(GameCreation(self.data))
         elif not self.interior_active and symbol == arcade.key.M:
             self.map_active = not self.map_active
+            self.pressed_keys.clear()
             self._set_mouse_capture(not self.map_active)
         elif not self.interior_active and symbol == arcade.key.P:
             if self.data.waypoint_x_nm is None or self.data.waypoint_y_nm is None:
@@ -872,6 +883,7 @@ class GameView(arcade.View):
         elif symbol == arcade.key.I:
             if self.interior_renderer:
                 self.interior_active = not self.interior_active
+                self.pressed_keys.clear()
                 if self.map_active:
                     self.map_active = False
                     self._set_mouse_capture(True)
@@ -970,13 +982,14 @@ class GameView(arcade.View):
                 self.data.autopilot = False
                 self.data.waypoint_x_nm = None
                 self.data.waypoint_y_nm = None
+                self.speed_level = 0
                 self.map_message = 'PUNKT TRASY OSIĄGNIĘTY.'
             else:
                 desired_heading = math.degrees(math.atan2(-dy, dx)) % 360.0
                 error = (desired_heading - self.data.heading_degrees + 180.0) % 360.0 - 180.0
                 turn_input = 1 if error > 2.0 else -1 if error < -2.0 else 0
                 throttle_input = 1
-        # We wnętrzu klawisze ruchu sterują postacią, a okręt prowadzi autopilot.
+        # We wnętrzu klawisze ruchu sterują postacią, a okręt płynie dalej.
         if not self.data.autopilot and not self.interior_active:
             # Kąt świata rośnie zgodnie z ruchem wskazówek zegara (na sterburtę).
             if arcade.key.A in self.pressed_keys or arcade.key.LEFT in self.pressed_keys:
@@ -992,6 +1005,11 @@ class GameView(arcade.View):
         # Jednoczesne wciśnięcie obu wariantów nie może przekazać wartości 2.
         turn_input = (turn_input > 0) - (turn_input < 0)
         throttle_input = (throttle_input > 0) - (throttle_input < 0)
+
+        # Telegraf napędza okręt naprzód bez trzymania W; S daje bieg wstecz.
+        if (not throttle_input and self.speed_level > 0
+                and self.data.interior_systems["engines"] == "PRACUJĄ"):
+            throttle_input = 1
 
         if (turn_input or throttle_input) and self.data.interior_systems["engines"] != "PRACUJĄ":
             if self.data.autopilot:
@@ -1265,8 +1283,8 @@ class GameView(arcade.View):
                 self.renderer.draw(
                     self.data.depth,
                     position=(
-                        self.data.position_x_nm * 10.0,
-                        -self.data.position_y_nm * 10.0
+                        self.data.position_x_nm * UNITS_PER_NM,
+                        -self.data.position_y_nm * UNITS_PER_NM
                     ),
                     heading=-math.radians(self.data.heading_degrees)
                 )
