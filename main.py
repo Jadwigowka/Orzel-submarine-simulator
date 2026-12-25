@@ -241,9 +241,9 @@ class MainMenu(arcade.View):  # główne menu
         self.manager.execute_layout()
 
     def on_hide_view(self):
-        self.pressed_keys.clear()
-        self._held_button = None
-        self._set_mouse_capture(False)
+        # MainMenu nie obsługuje sterowania klawiaturą ani przechwytywania myszy.
+        # Przy przejściu do innego widoku wyłączamy wyłącznie jego UIManager.
+        self.manager.disable()
 
     def on_draw(self):  # Rysowanie elementów menu
         self.clear()
