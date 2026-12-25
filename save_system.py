@@ -41,6 +41,12 @@ def to_dict(data: GameData) -> dict[str, Any]:
         "ship": ship_key,
         "captain": data.captain,
         "starting_port": data.starting_port,
+        "current_port": data.current_port,
+        "world_latitude": data.world_latitude,
+        "world_longitude": data.world_longitude,
+        "world_waypoint_port": data.world_waypoint_port,
+        "gun_ammo": int(data.gun_ammo),
+        "gun_cooldown": float(data.gun_cooldown),
         "difficulty": data.difficulty,
         "money": int(data.money),
         "crew": data.crew,
@@ -137,6 +143,29 @@ def from_dict(payload: Any) -> GameData:
     data.campaign_state = campaign_state
     data.depth = max(0.0, _finite_number(payload.get("depth", 0), "depth"))
     data.torpedos_in_magazine = torpedoes
+    from world_map import PORTS
+    current_port = payload.get("current_port", port or "Gdynia")
+    if not isinstance(current_port, str) or current_port not in PORTS:
+        raise SaveError("Nieznany bieżący port.")
+    data.current_port = current_port
+    latitude = payload.get("world_latitude")
+    longitude = payload.get("world_longitude")
+    if latitude is None or longitude is None:
+        data.world_latitude, data.world_longitude = PORTS[current_port][:2]
+    else:
+        data.world_latitude = _finite_number(latitude, "world_latitude")
+        data.world_longitude = _finite_number(longitude, "world_longitude")
+        if not -90 <= data.world_latitude <= 90 or not -180 <= data.world_longitude <= 180:
+            raise SaveError("Współrzędne geograficzne poza zakresem.")
+    waypoint_port = payload.get("world_waypoint_port")
+    if waypoint_port is not None and (not isinstance(waypoint_port, str) or waypoint_port not in PORTS):
+        raise SaveError("Nieznany port docelowy.")
+    data.world_waypoint_port = waypoint_port
+    gun_ammo = payload.get("gun_ammo", 30)
+    if isinstance(gun_ammo, bool) or not isinstance(gun_ammo, int) or not 0 <= gun_ammo <= 500:
+        raise SaveError("Nieprawidłowy zapas amunicji działa.")
+    data.gun_ammo = gun_ammo
+    data.gun_cooldown = max(0.0, _finite_number(payload.get("gun_cooldown", 0), "gun_cooldown"))
     data.position_x_nm = _finite_number(payload.get("position_x_nm", 0), "position_x_nm")
     data.position_y_nm = _finite_number(payload.get("position_y_nm", 0), "position_y_nm")
     data.heading_degrees = _finite_number(payload.get("heading_degrees", 0), "heading_degrees") % 360.0
