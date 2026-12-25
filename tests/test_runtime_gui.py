@@ -182,6 +182,7 @@ class FirstPersonTests(GuiTestCase):
         self.interior.yaw = 1.5707963
         self.assertEqual(self.interior.nearby_station().key, "deck_hatch")
         self.press(K.F)
+        self.run_frames(0.05)
         self.assertEqual(self.interior.mode, "first")
         self.assertEqual(self.interior.level, 1)
         self.draw()
