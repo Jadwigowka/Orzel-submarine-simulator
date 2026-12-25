@@ -1202,7 +1202,7 @@ class GameView(arcade.View):
                     self.help_tab = 2
             return
         if self.interior_active and self.interior_renderer and self.interior_mode == "first" and not self.periscope_active:
-            if self.interior_renderer.helm_control and 780 <= y <= 255:
+            if self.interior_renderer.helm_control and 155 <= y <= 245:
                 if 790 <= x <= 900 and 205 <= y <= 245:
                     self.data.heading_degrees = (self.data.heading_degrees - 5.0) % 360.0
                 elif 905 <= x <= 1015 and 205 <= y <= 245:
@@ -1333,6 +1333,8 @@ class GameView(arcade.View):
                 log_event(self.data, "Eksplozja bomby głębinowej w pobliżu okrętu.", "ZAGROŻENIE")
             elif kind == "GUN_HIT":
                 log_event(self.data, "Działo pokładowe trafiło cel nawodny.", "WALKA")
+            elif kind == "MINE_HIT":
+                log_event(self.data, "Mina morska uszkodziła jednostkę przeciwnika.", "MINOWANIE")
         self.combat_event_cursor = len(self.data.combat_events)
         self._navigate(delta_time)
         if port_distance(self.data) > PORT_RADIUS_NM:
