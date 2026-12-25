@@ -20,6 +20,7 @@ from campaign_management import (
     crew_readiness,
     ensure_campaign_data,
     assign_role,
+    assign_watch,
     hire_member,
     promote_member,
     record_mission,
@@ -68,6 +69,17 @@ class CampaignManagementTests(unittest.TestCase):
         ok, _ = assign_role(data, sailor["id"])
         self.assertTrue(ok)
         self.assertNotEqual(sailor["role"], previous_role)
+
+    def test_watch_assignment_cycles_through_six_watches(self):
+        data = self.make_game()
+        member = crew_members(data)[0]
+        expected = ("Wachta I", "Wachta II", "Wachta III", "Wachta IV", "Wachta V", "Wachta VI", "Wachta I")
+        observed = []
+        for _ in range(7):
+            ok, _ = assign_watch(data, member["id"])
+            self.assertTrue(ok)
+            observed.append(member["assigned_watch"])
+        self.assertEqual(tuple(observed), expected)
 
     def test_promotion_requires_an_open_officer_post(self):
         data = self.make_game()
