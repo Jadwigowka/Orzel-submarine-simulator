@@ -1466,6 +1466,24 @@ class GameView(arcade.View):
                 anchor_x="center"
             )
 
+        world = self.data.campaign_state.get("world", {})
+        if world.get("day_phase") == "night":
+            arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (5, 14, 38, 48))
+        weather = world.get("weather", "clear")
+        if weather == "fog":
+            arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (190, 205, 205, 28))
+        elif weather in ("rain", "storm"):
+            rain_alpha = 90 if weather == "rain" else 145
+            for index in range(34 if weather == "rain" else 58):
+                x = (index * 83 + int(self.scene_time * 115)) % WIDTH
+                y = (index * 47 - int(self.scene_time * 260)) % HEIGHT
+                arcade.draw_line(x, y, x - 8, y - 18, (175, 205, 220, rain_alpha), 1)
+        if world.get("air_alert", 0) > 0:
+            arcade.draw_lrbt_rectangle_outline(8, WIDTH - 8, 8, HEIGHT - 8,
+                                               (220, 65, 50, 210), 4)
+            arcade.draw_text("ALARM LOTNICZY — NATYCHMIASTOWE ZANURZENIE",
+                             WIDTH // 2, HEIGHT - 48, (255, 115, 95, 255),
+                             15, anchor_x="center", bold=True)
         self.draw_contact_markers()
         self.draw_hud()
 
