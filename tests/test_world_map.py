@@ -49,6 +49,34 @@ class WorldMapTests(unittest.TestCase):
                 self.assertIn(name, PORTS)
                 self.assertEqual(port_position(name), (latitude, longitude))
 
+    def test_additional_german_bases_are_available(self):
+        from world_map import NAVAL_BASES
+        for name in ("Hamburg", "Emden", "Cuxhaven", "Flensburg", "Pillau", "Gdańsk"):
+            with self.subTest(base=name):
+                self.assertIn(name, NAVAL_BASES)
+                self.assertIn(name, PORTS)
+                self.assertEqual(NAVAL_BASES[name][3], "AXIS")
+
+    def test_campaign_map_changes_control_by_month(self):
+        from world_map import naval_bases_for_date
+        september_1939 = naval_bases_for_date("1939-09-01")
+        july_1940 = naval_bases_for_date("1940-07-01")
+        self.assertEqual(september_1939["Brest"][3], "NEUTRAL")
+        self.assertEqual(july_1940["Brest"][3], "AXIS")
+        self.assertEqual(september_1939["Gdynia"][3], "ALLIED")
+        self.assertEqual(july_1940["Gdynia"][3], "AXIS")
+
+    def test_campaign_calendar_updates_monthly_and_persists(self):
+        from world_map import advance_campaign_calendar, ensure_campaign_calendar
+        data = GameData()
+        data.campaign_state = {}
+        self.assertEqual(ensure_campaign_calendar(data).isoformat(), "1939-09-01")
+        self.assertIsNone(advance_campaign_calendar(data, 29 * 86400))
+        message = advance_campaign_calendar(data, 2 * 86400)
+        self.assertIn("10/1939", message)
+        self.assertEqual(data.date, "1939-10-02")
+        self.assertEqual(ensure_campaign_calendar(data).isoformat(), "1939-10-02")
+
 
 if __name__ == "__main__":
     unittest.main()
