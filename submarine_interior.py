@@ -366,6 +366,8 @@ def _launcher(mesh, inner, outer, y, z):
 def _build_deck():
     """Model pokładu dostępny pieszo: poszycie, kiosk, relingi i działo."""
     v, mesh = [], Mesh()
+    # Morze pod pokładem i niebo renderowane jako tło widoku zewnętrznego.
+    _box(v, -100.0, -0.72, -100.0, 100.0, -0.68, 100.0, (0.035, 0.16, 0.20))
     mesh.box(-14.8, 14.8, -0.55, 0.22, -1.78, 1.78, (0.18, 0.23, 0.25), 0.22)
     _box(v, -14.2, 0.22, -1.55, 14.2, 0.30, 1.55, (0.28, 0.32, 0.31))
     for x in range(-13, 14, 2):
@@ -793,7 +795,8 @@ class SubmarineInteriorRenderer:
         self.program["ambient"] = 0.92 if self.mode == "deck" else (0.70 if self.mode == "first" else 0.80)
         self.ctx.screen.use()
         self.ctx.viewport = (0, 0, *self.ctx.screen.size)
-        self.ctx.screen.clear(color_normalized=(0.018, 0.055, 0.075, 1.0), depth=1.0)
+        clear_color = (0.30, 0.47, 0.54, 1.0) if self.mode == "deck" else (0.018, 0.055, 0.075, 1.0)
+        self.ctx.screen.clear(color_normalized=clear_color, depth=1.0)
         self.ctx.enable(self.ctx.DEPTH_TEST)
         try:
             with projector.activate():
