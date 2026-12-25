@@ -73,6 +73,25 @@ class SaveSystemTests(unittest.TestCase):
         self.assertEqual(len(restored.active_torpedoes), 1)
         self.assertEqual(restored.active_torpedoes[0]["target_id"], "C-01")
 
+    def test_round_trip_global_map_destination_and_gun(self):
+        original = self.make_game()
+        original.current_port = "Gdynia"
+        original.world_latitude = 54.52
+        original.world_longitude = 18.53
+        original.world_waypoint_port = "Rosyth"
+        original.waypoint_x_nm = None
+        original.waypoint_y_nm = None
+        original.gun_ammo = 17
+        original.gun_cooldown = 2.5
+        restored = from_dict(to_dict(original))
+        self.assertEqual(restored.current_port, "Gdynia")
+        self.assertAlmostEqual(restored.world_latitude, 54.52)
+        self.assertAlmostEqual(restored.world_longitude, 18.53)
+        self.assertEqual(restored.world_waypoint_port, "Rosyth")
+        self.assertTrue(restored.autopilot)
+        self.assertEqual(restored.gun_ammo, 17)
+        self.assertEqual(restored.gun_cooldown, 2.5)
+
     def test_atomic_file_round_trip(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "nested" / "save.json"
