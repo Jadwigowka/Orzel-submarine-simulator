@@ -7,13 +7,14 @@ from arcade import shape_list
 from pyglet.graphics import Batch
 from submarine_3d import Submarine3DRenderer
 from submarine_interior import SubmarineInteriorRenderer
-from game_core import GameData, autopilot_goal, compass_degrees, current_max_speed, intercept_solution, advance_navigation, advance_systems, advance_sonar, advance_torpedoes, set_engine_state, set_propulsion_mode, set_sonar_mode, trigger_active_sonar, select_sonar_target, fire_torpedo
+from game_core import GameData, autopilot_goal, compass_degrees, current_max_speed, intercept_solution, advance_navigation, advance_systems, advance_sonar, advance_torpedoes, fire_deck_gun, set_engine_state, set_propulsion_mode, set_sonar_mode, trigger_active_sonar, select_sonar_target, fire_torpedo
 from combat_ai import (PORT_RADIUS_NM, PORT_SAFE_ZONE_NM, advance_enemies, is_hunted,
                        mission_status, objective_text, port_distance, service_in_port)
 from historical_data import HISTORICAL_COMMANDERS, commander_matches_boat
 from save_system import save_game, load_game, SaveError, MAX_CAPTAIN_LENGTH
 from campaign_management import PortManagementView, ensure_campaign_data, record_mission, advance_crew
 from world_simulation import advance_world, world_report, log_event
+from world_map import PORTS, LAND_POLYGONS, ensure_world_position, port_position, distance_and_bearing
 
 # Importy
 
@@ -859,6 +860,9 @@ class GameView(arcade.View):
     def __init__(self, data: GameData):
         super().__init__()
         self.data = data
+        if not getattr(data, "current_port", None):
+            data.current_port = data.starting_port or "Gdynia"
+        ensure_world_position(data)
         legacy_campaign = not bool(getattr(data, "campaign_state", {}))
         ensure_campaign_data(self.data)
         if legacy_campaign:
@@ -1033,15 +1037,15 @@ class GameView(arcade.View):
             self.pressed_keys.clear()
             self._set_mouse_capture(not self.map_active)
         elif not self.interior_active and symbol == arcade.key.P:
-            if self.data.waypoint_x_nm is None or self.data.waypoint_y_nm is None:
-                self.map_message = 'Najpierw kliknij punkt docelowy na mapie (M).'
-            elif self.data.interior_systems['engines'] != 'PRACUJĄ':
-                self.map_message = 'Autopilot wymaga uruchomionych silników (G).'
+            if not self.data.world_waypoint_port:
+                self.map_message = "Najpierw wybierz port docelowy na mapie świata (M)."
+            elif self.data.interior_systems["engines"] != "PRACUJĄ":
+                self.map_message = "Autopilot wymaga uruchomionych silników (G)."
             else:
                 self.data.autopilot = not self.data.autopilot
                 if self.data.autopilot and self.data.speed_level == 0:
                     self.data.speed_level = 2
-                self.map_message = 'AUTOPILOT WŁĄCZONY' if self.data.autopilot else 'AUTOPILOT WYŁĄCZONY'
+                self.map_message = "AUTOPILOT DO PORTU WŁĄCZONY" if self.data.autopilot else "AUTOPILOT WYŁĄCZONY"
         elif symbol == arcade.key.I:
             if self.interior_renderer:
                 self.interior_active = not self.interior_active
@@ -1053,6 +1057,23 @@ class GameView(arcade.View):
                     self._set_mouse_capture(True)
             else:
                 self.interior_error = self.interior_error or "Renderer wnętrza nie został uruchomiony."
+        elif symbol == arcade.key.K and self.interior_renderer:
+            self.interior_active = True
+            self.interior_mode = "first"
+            self.interior_renderer.set_mode("first")
+            self.interior_renderer.helm_control = False
+            self.interior_renderer.position = [-1.2, 0.12, -0.75]
+            self.pressed_keys.clear()
+            self.map_active = False
+            self._set_mouse_capture(True)
+            self.interior_renderer.message = "WEJŚCIE DO KIOSKU — centrala nawigacyjna."
+            self.interior_renderer.message_timer = 5.0
+        elif symbol == arcade.key.O and self.interior_active:
+            self.interior_active = False
+            self.interior_renderer.helm_control = False
+            self.pressed_keys.clear()
+            self._set_mouse_capture(True)
+            self._notify("Opuszczono wnętrze okrętu. Jesteś w widoku zewnętrznym.")
 
         elif symbol == arcade.key.R:
             if self.interior_active and self.interior_renderer:
@@ -1078,6 +1099,9 @@ class GameView(arcade.View):
             self.map_message = self.data.last_torpedo_message
         elif not self.interior_active and symbol == arcade.key.SPACE:
             fire_torpedo(self.data)
+            self.map_message = self.data.last_torpedo_message
+        elif not self.interior_active and symbol == arcade.key.C:
+            fire_deck_gun(self.data)
             self.map_message = self.data.last_torpedo_message
 
         elif symbol == arcade.key.F and self.interior_active and self.interior_renderer:
@@ -1132,13 +1156,28 @@ class GameView(arcade.View):
             return
         if not self.map_active:
             return
-        left, right, bottom, top = 105, 1175, 105, 615
+        left, right, bottom, top = 55, 1225, 105, 615
         if not (left <= x <= right and bottom <= y <= top):
             return
-        self.data.waypoint_x_nm = ((x - left) / (right - left) - 0.5) * 100.0
-        self.data.waypoint_y_nm = ((y - bottom) / (top - bottom) - 0.5) * 48.0
-        self.data.autopilot = False
-        self.map_message = f'Punkt trasy: X {self.data.waypoint_x_nm:+.1f} Mm, Y {self.data.waypoint_y_nm:+.1f} Mm. Naciśnij P, aby włączyć autopilota.'
+        latitude = (y - bottom) / (top - bottom) * 145.0 - 60.0
+        longitude = (x - left) / (right - left) * 360.0 - 180.0
+        nearest = min(
+            PORTS,
+            key=lambda name: math.hypot(
+                (PORTS[name][0] - latitude) * 3.5,
+                (PORTS[name][1] - longitude) * math.cos(math.radians(latitude)),
+            ),
+        )
+        port_lat, port_lon, _ = PORTS[nearest]
+        distance, _ = distance_and_bearing(latitude, longitude, port_lat, port_lon)
+        if distance <= 45.0:
+            self.data.world_waypoint_port = nearest
+            self.data.waypoint_x_nm = None
+            self.data.waypoint_y_nm = None
+            self.data.autopilot = False
+            self.map_message = f"Wybrano port {nearest}. Naciśnij P, aby rozpocząć rejs."
+        else:
+            self.map_message = "Wybierz port, klikając bliżej jego znacznika."
 
     def _notify(self, text):
         self.notice, self.notice_timer = text, 6.0
@@ -1181,6 +1220,7 @@ class GameView(arcade.View):
     def _simulate(self, delta_time):
         self.data.game_minutes += delta_time / 60.0
         advance_world(self.data, delta_time)
+        self.data.gun_cooldown = max(0.0, self.data.gun_cooldown - delta_time)
         advance_crew(self.data, delta_time)
         advance_systems(self.data, delta_time)
         advance_sonar(self.data, delta_time)
@@ -1195,6 +1235,8 @@ class GameView(arcade.View):
                 log_event(self.data, "Okręt został ostrzelany przez eskortę.", "USZKODZENIA")
             elif kind == "DEPTH_CHARGE":
                 log_event(self.data, "Eksplozja bomby głębinowej w pobliżu okrętu.", "ZAGROŻENIE")
+            elif kind == "GUN_HIT":
+                log_event(self.data, "Działo pokładowe trafiło cel nawodny.", "WALKA")
         self.combat_event_cursor = len(self.data.combat_events)
         self._navigate(delta_time)
         if port_distance(self.data) > PORT_RADIUS_NM:
@@ -1203,7 +1245,31 @@ class GameView(arcade.View):
     def _navigate(self, delta_time):
         turn_input = 0
         throttle_input = 0
-        if self.data.autopilot and self.data.waypoint_x_nm is not None:
+        if self.data.autopilot and self.data.world_waypoint_port in PORTS:
+            target_lat, target_lon, _ = PORTS[self.data.world_waypoint_port]
+            distance, bearing = distance_and_bearing(
+                self.data.world_latitude, self.data.world_longitude, target_lat, target_lon
+            )
+            if distance <= 0.18:
+                arrived = self.data.world_waypoint_port
+                self.data.world_latitude, self.data.world_longitude = target_lat, target_lon
+                self.data.current_port = arrived
+                self.data.position_x_nm = 0.0
+                self.data.position_y_nm = 0.0
+                self.data.speed_level = 0
+                self.data.interior_systems["engines"] = "ZATRZYMANE"
+                self.data.autopilot = False
+                self.data.world_waypoint_port = None
+                self.map_message = f"ZACUMOWANO W PORCIE: {arrived}."
+                self._notify(self.map_message)
+                return
+            desired_heading = (bearing - 90.0) % 360.0
+            error = (desired_heading - self.data.heading_degrees + 180.0) % 360.0 - 180.0
+            turn_input = 1 if error > 2.0 else -1 if error < -2.0 else 0
+            throttle_input = 1
+            if self.data.speed_level == 0:
+                self.data.speed_level = 2
+        elif self.data.autopilot and self.data.waypoint_x_nm is not None:
             distance = math.hypot(self.data.waypoint_x_nm - self.data.position_x_nm,
                                   self.data.waypoint_y_nm - self.data.position_y_nm)
             if distance < 0.25:
@@ -1211,7 +1277,7 @@ class GameView(arcade.View):
                 self.data.waypoint_x_nm = None
                 self.data.waypoint_y_nm = None
                 self.speed_level = 0
-                self.map_message = 'PUNKT TRASY OSIĄGNIĘTY.'
+                self.map_message = "PUNKT TRASY OSIĄGNIĘTY."
             else:
                 goal_x, goal_y = autopilot_goal(self.data)
                 dx = goal_x - self.data.position_x_nm
@@ -1220,13 +1286,12 @@ class GameView(arcade.View):
                 error = (desired_heading - self.data.heading_degrees + 180.0) % 360.0 - 180.0
                 turn_input = 1 if error > 2.0 else -1 if error < -2.0 else 0
                 throttle_input = 1
-        # We wnętrzu klawisze ruchu sterują postacią, a okręt płynie dalej.
+
         helm_control = (
             self.interior_active and self.interior_renderer
             and self.interior_renderer.helm_control
         )
         if not self.data.autopilot and (not self.interior_active or helm_control):
-            # Kąt świata rośnie zgodnie z ruchem wskazówek zegara (na sterburtę).
             if arcade.key.A in self.pressed_keys or arcade.key.LEFT in self.pressed_keys:
                 turn_input -= 1
             if arcade.key.D in self.pressed_keys or arcade.key.RIGHT in self.pressed_keys:
@@ -1236,16 +1301,11 @@ class GameView(arcade.View):
             if arcade.key.S in self.pressed_keys or arcade.key.DOWN in self.pressed_keys:
                 throttle_input -= 1
 
-        # WASD i strzałki są alternatywnymi klawiszami tych samych osi.
-        # Jednoczesne wciśnięcie obu wariantów nie może przekazać wartości 2.
         turn_input = (turn_input > 0) - (turn_input < 0)
         throttle_input = (throttle_input > 0) - (throttle_input < 0)
-
-        # Telegraf napędza okręt naprzód bez trzymania W; S daje bieg wstecz.
         if (not throttle_input and self.speed_level > 0
                 and self.data.interior_systems["engines"] == "PRACUJĄ"):
             throttle_input = 1
-
         if (turn_input or throttle_input) and self.data.interior_systems["engines"] != "PRACUJĄ":
             if self.data.autopilot:
                 self.data.autopilot = False
@@ -1257,96 +1317,81 @@ class GameView(arcade.View):
         self.speed_level = self.data.speed_level
 
     def draw_tactical_map(self):
-        arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (7, 22, 30, 255))
-        arcade.draw_text('MAPA NAWIGACYJNA', WIDTH // 2, 675, UI_COLORS['text'], 25, anchor_x='center', bold=True)
-        left, right, bottom, top = 105, 1175, 105, 615
-        arcade.draw_lrbt_rectangle_filled(left, right, bottom, top, (12, 48, 57, 255))
-        for i in range(11):
-            x = left + i * (right-left) / 10
-            arcade.draw_line(x, bottom, x, top, (57, 91, 91, 180), 1)
-        for value in range(-20, 21, 10):
-            y = bottom + (value + 24.0) / 48.0 * (top-bottom)
-            arcade.draw_line(left, y, right, y, (57, 91, 91, 180), 1)
-        arcade.draw_lrbt_rectangle_outline(left, right, bottom, top, (170, 190, 177, 255), 2)
-        def project(px, py):
-            return left + (px + 50.0) / 100.0 * (right-left), bottom + (py + 24.0) / 48.0 * (top-bottom)
-        # Port macierzysty i strefa osłaniana przez baterie nadbrzeżne.
-        px, py = project(0.0, 0.0)
-        scale = (right - left) / 100.0
-        arcade.draw_circle_filled(px, py, PORT_SAFE_ZONE_NM * scale, (90, 150, 190, 70))
-        arcade.draw_circle_outline(px, py, PORT_SAFE_ZONE_NM * scale, (130, 190, 225, 255), 1)
-        arcade.draw_text(self.data.starting_port or "PORT", px, py - 30, (150, 205, 235, 255), 10, anchor_x='center')
-        for wreck in self.data.sonar_contacts:
-            if wreck.get("sunk"):
-                cx, cy = project(wreck["x_nm"], wreck["y_nm"])
-                arcade.draw_line(cx - 6, cy - 6, cx + 6, cy + 6, (150, 160, 160, 255), 2)
-                arcade.draw_line(cx - 6, cy + 6, cx + 6, cy - 6, (150, 160, 160, 255), 2)
-        sx, sy = project(self.data.position_x_nm, self.data.position_y_nm)
-        heading = math.radians(self.data.heading_degrees)
-        hx, hy = sx + math.cos(heading) * 28, sy - math.sin(heading) * 28
-        arcade.draw_line(sx, sy, hx, hy, (245, 220, 145, 255), 3)
-        arcade.draw_circle_filled(sx, sy, 8, (238, 235, 210, 255))
-        arcade.draw_circle_outline(sx, sy, 13, (12, 18, 22, 255), 2)
-        detected_contacts = [contact for contact in self.data.sonar_contacts if contact.get("detected")]
-        for contact in detected_contacts:
-            cx, cy = project(float(contact["x_nm"]), float(contact["y_nm"]))
-            if left <= cx <= right and bottom <= cy <= top:
-                is_escort = contact["kind"] == "ESCORT"
-                contact_color = (230, 105, 92, 255) if is_escort else (110, 220, 165, 255)
-                arcade.draw_circle_filled(cx, cy, 6, contact_color)
-                arcade.draw_circle_outline(cx, cy, 10, contact_color, 2)
-                if contact["id"] == self.data.selected_target_id:
-                    arcade.draw_circle_outline(cx, cy, 16, (255, 220, 125, 255), 3)
-                arcade.draw_text(contact["id"], cx + 12, cy + 7, contact_color, 10)
-                contact_heading = math.radians(float(contact["course"]))
-                arcade.draw_line(cx, cy, cx + math.cos(contact_heading) * 18,
-                                 cy - math.sin(contact_heading) * 18, contact_color, 2)
-        for torpedo in self.data.active_torpedoes:
-            tx, ty = project(float(torpedo["x_nm"]), float(torpedo["y_nm"]))
-            if left <= tx <= right and bottom <= ty <= top:
-                arcade.draw_circle_filled(tx, ty, 4, (255, 220, 105, 255))
-                course = math.radians(float(torpedo["course"]))
-                arcade.draw_line(tx, ty, tx + math.cos(course) * 13,
-                                 ty - math.sin(course) * 13, (255, 220, 105, 255), 2)
-        distance = 0.0
-        if self.data.waypoint_x_nm is not None and self.data.waypoint_y_nm is not None:
-            wx, wy = project(self.data.waypoint_x_nm, self.data.waypoint_y_nm)
-            arcade.draw_line(sx, sy, wx, wy, (220, 185, 105, 220), 2)
-            arcade.draw_circle_outline(wx, wy, 10, (245, 205, 115, 255), 3)
-            arcade.draw_line(wx-14, wy, wx+14, wy, (245, 205, 115, 255), 2)
-            arcade.draw_line(wx, wy-14, wx, wy+14, (245, 205, 115, 255), 2)
-            distance = math.hypot(self.data.waypoint_x_nm-self.data.position_x_nm, self.data.waypoint_y_nm-self.data.position_y_nm)
-        for i in range(11):
-            x = left + i * (right-left) / 10
-            arcade.draw_text(str(i*10-50), x, 83, UI_COLORS['muted'], 9, anchor_x='center')
-        for value in range(-20, 21, 10):
-            y = bottom + (value + 24.0) / 48.0 * (top-bottom)
-            arcade.draw_text(str(value), 75, y-4, UI_COLORS['muted'], 9, anchor_x='center')
-        arcade.draw_text('X [Mm]', right + 10, bottom, UI_COLORS['muted'], 10)
-        arcade.draw_text('Y [Mm]', 75, top+8, UI_COLORS['muted'], 10, anchor_x='center')
-        current_speed = self.max_speed * self.speed_level / 4
-        autopilot_label = 'WŁĄCZONY' if self.data.autopilot else 'WYŁĄCZONY'
-        sonar_label = "PASYWNY" if self.data.sonar_mode == "PASSIVE" else "WYŁĄCZONY"
-        detected_count = len(detected_contacts)
-        if self.data.self_detectable_timer > 0:
-            sonar_label += " | NASZ OKRĘT MOŻE BYĆ WYKRYTY"
-        selected_target = next((contact for contact in detected_contacts
-                                if contact["id"] == self.data.selected_target_id), None)
-        target_solution = "CEL: BRAK"
-        if selected_target is not None:
-            dx = float(selected_target["x_nm"]) - self.data.position_x_nm
-            dy = float(selected_target["y_nm"]) - self.data.position_y_nm
-            target_range = math.hypot(dx, dy)
-            target_bearing = math.degrees(math.atan2(-dy, dx)) % 360.0
-            relative_bearing = (target_bearing - self.data.heading_degrees + 180.0) % 360.0 - 180.0
-            solution = intercept_solution(self.data, selected_target)
-            run_time = f"{solution[1] / 60:.1f} min" if solution else "—"
-            target_solution = f"CEL {selected_target['id']} | BIEG TORPEDY {run_time} | DYSTANS {target_range:.1f} Mm | NAMIAR {compass_degrees(target_bearing):03.0f}° | KĄT WZGLĘDNY {relative_bearing:+.0f}°"
-        arcade.draw_text(f'{self.data.boat} | KURS {compass_degrees(self.data.heading_degrees):05.1f}° | {current_speed:.1f} w. | ZANURZENIE {self.data.depth:.0f} m', WIDTH//2, 645, UI_COLORS['muted'], 13, anchor_x='center')
-        arcade.draw_text(target_solution + f" | TORPEDY W BIEGU: {len(self.data.active_torpedoes)}", WIDTH//2, 625, UI_COLORS['text'], 11, anchor_x='center')
-        arcade.draw_text(f'AUTOPILOT: {autopilot_label} | SONAR: {sonar_label} | KONTAKTY: {detected_count} | DO CELU: {distance:.1f} Mm', WIDTH//2, 62, UI_COLORS['text'], 10, anchor_x='center')
-        arcade.draw_text(f'{objective_text(self.data)}   |   {self.map_message}', WIDTH//2, 45, (255, 220, 145, 255), 10, anchor_x='center')
-        arcade.draw_text('LPM: TRASA   P: AUTOPILOT   H: SONAR   J: PING   T: WYBIERZ CEL   SPACJA: STRZAŁ   X: CZAS x' + str(self.time_scale) + '   M: POWRÓT', WIDTH//2, 28, UI_COLORS['muted'], 11, anchor_x='center')
+        left, right, bottom, top = 55, 1225, 105, 615
+        arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (5, 17, 26, 255))
+        arcade.draw_text("MAPA ŚWIATA  /  PORTY EUROPEJSKIE", WIDTH // 2, 675,
+                         UI_COLORS["text"], 23, anchor_x="center", bold=True)
+        arcade.draw_lrbt_rectangle_filled(left, right, bottom, top, (12, 47, 64, 255))
+        arcade.draw_lrbt_rectangle_outline(left, right, bottom, top, (160, 190, 177, 255), 2)
+
+        def project(latitude, longitude):
+            x = left + (longitude + 180.0) / 360.0 * (right - left)
+            y = bottom + (latitude + 60.0) / 145.0 * (top - bottom)
+            return x, y
+
+        for longitude in range(-180, 181, 30):
+            x, _ = project(0, longitude)
+            arcade.draw_line(x, bottom, x, top, (65, 98, 108, 120), 1)
+            arcade.draw_text(str(longitude), x, 84, UI_COLORS["muted"], 8, anchor_x="center")
+        for latitude in range(-60, 86, 30):
+            _, y = project(latitude, 0)
+            arcade.draw_line(left, y, right, y, (65, 98, 108, 120), 1)
+            arcade.draw_text(str(latitude), 35, y - 4, UI_COLORS["muted"], 8, anchor_x="center")
+
+        for polygon in LAND_POLYGONS:
+            points = [project(lat, lon) for lon, lat in polygon]
+            arcade.draw_polygon_filled(points, (105, 119, 105, 255))
+            arcade.draw_polygon_outline(points, (151, 158, 133, 255), 1)
+
+        # Zaznacz trasę do wybranego portu i bieżące położenie geograficzne.
+        if self.data.world_waypoint_port in PORTS:
+            target_lat, target_lon, _ = PORTS[self.data.world_waypoint_port]
+            tx, ty = project(target_lat, target_lon)
+            sx, sy = project(self.data.world_latitude, self.data.world_longitude)
+            arcade.draw_line(sx, sy, tx, ty, (244, 202, 117, 230), 2)
+            arcade.draw_circle_outline(tx, ty, 10, (255, 215, 120, 255), 3)
+
+        for name, (latitude, longitude, country) in PORTS.items():
+            px, py = project(latitude, longitude)
+            selected = name == self.data.world_waypoint_port
+            current = name == self.data.current_port
+            color = (255, 218, 125, 255) if selected else (
+                (130, 225, 190, 255) if current else (220, 230, 220, 255)
+            )
+            arcade.draw_circle_filled(px, py, 5 if selected or current else 3, color)
+            if selected or current or country in {"Polska", "Niemcy", "Anglia", "Szkocja", "Francja", "Norwegia", "Włochy", "Grecja"}:
+                arcade.draw_text(name, px + 6, py + 5, color, 8)
+
+        sx, sy = project(self.data.world_latitude, self.data.world_longitude)
+        heading = math.radians(compass_degrees(self.data.heading_degrees))
+        arcade.draw_line(sx, sy, sx + math.sin(heading) * 22, sy + math.cos(heading) * 22,
+                         (255, 235, 155, 255), 3)
+        arcade.draw_circle_filled(sx, sy, 7, (255, 245, 190, 255))
+        arcade.draw_circle_outline(sx, sy, 12, (20, 25, 30, 255), 2)
+
+        target_name = self.data.world_waypoint_port or "BRAK"
+        if self.data.world_waypoint_port:
+            lat, lon, _ = PORTS[self.data.world_waypoint_port]
+            distance, bearing = distance_and_bearing(
+                self.data.world_latitude, self.data.world_longitude, lat, lon
+            )
+            target_info = f"CEL: {target_name}  |  DYSTANS: {distance:.1f} Mm  |  NAMIAR: {bearing:03.0f}°"
+        else:
+            target_info = "Wybierz port na mapie, aby wyznaczyć trasę."
+        arcade.draw_text(
+            f"OKRĘT: {self.data.boat}  |  POZYCJA: {self.data.current_port or 'MORZE'}  |  "
+            f"{self.data.world_latitude:.2f}°N  {self.data.world_longitude:.2f}°E",
+            WIDTH // 2, 645, UI_COLORS["muted"], 11, anchor_x="center"
+        )
+        arcade.draw_text(target_info, WIDTH // 2, 61, (255, 220, 145, 255), 12, anchor_x="center")
+        arcade.draw_text(
+            f"AUTOPILOT: {'WŁĄCZONY' if self.data.autopilot else 'WYŁĄCZONY'}  |  "
+            f"PRĘDKOŚĆ: {self.max_speed * self.speed_level / 4:.1f} w.  |  "
+            f"ZANURZENIE: {self.data.depth:.0f} m",
+            WIDTH // 2, 42, UI_COLORS["text"], 11, anchor_x="center"
+        )
+        arcade.draw_text("LPM: WYBIERZ PORT  |  P: AUTOPILOT  |  ESC/M: POWRÓT DO REJSU",
+                         WIDTH // 2, 22, UI_COLORS["muted"], 10, anchor_x="center")
 
     def draw_stylized_3d_scene(self):
         # Stylizowana scena 2.5D: perspektywa, horyzont, fale i model okrętu.
@@ -1592,7 +1637,8 @@ class GameView(arcade.View):
                 "Mysz — obrót kamery; R — reset kamery; ESC — pauza",
             ),
             (
-                "I — wejście do wnętrza; WASD — chodzenie po przedziałach",
+                "I — wejście do wnętrza; K — szybkie wejście do kiosku",
+                "O — wyjście z wnętrza na pokład / widok zewnętrzny; WASD — ruch",
                 "Mysz — rozglądanie; F — obsługa urządzenia w zasięgu",
                 "Podejdź do centrali nawigacyjnej i naciśnij F, aby przejąć stery",
                 "Przy sterach: A/D — kurs, W/S — prędkość, Q/E — zanurzenie",
@@ -1601,7 +1647,8 @@ class GameView(arcade.View):
             ),
             (
                 "H — sonar pasywny; J — aktywny ping; T — wybór celu",
-                "SPACJA — wystrzelenie torpedy; L — dziennik pokładowy",
+                "SPACJA — torpeda; C — działo pokładowe (tylko na powierzchni)",
+                "K — wejście do kiosku; O — wyjście z wnętrza na zewnątrz",
                 "B — baza morska w porcie; F5 — zapis kampanii",
                 "X — zmiana tempa symulacji; F1 — otwarcie tej instrukcji",
                 "W widoku pierwszoosobowym załoga porusza się po głównym korytarzu",
