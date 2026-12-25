@@ -13,7 +13,7 @@ Leave port, sink both merchant ships and return to within 0.5 nautical miles of 
 
 ## Current prototype
 
-The game contains an experimental 3D exterior renderer and an early 3D interior prototype. The interior has two camera modes built from the same compartment layout:
+The game contains an experimental 3D exterior renderer and an early 3D interior prototype. The interior has first-person movement and a separate walkable surface-deck mode built from procedural geometry:
 
 - First-person mode: walk through the submarine and inspect stations.
 - Cutaway mode: inspect the open hull and operate selected stations.
@@ -34,11 +34,11 @@ The interior is procedural and currently represents a generic early prototype. I
 | `W` / `S` or up / down | Ahead (engages speed 1 from stop) / astern while held |
 | `A` / `D` or left / right | Turn port / starboard |
 | `0` | Stop |
-| `Q` / `E` | Decrease / increase target depth by 10 m |
+| `Q` / `E` | Decrease / increase target depth by 1 m |
 | `M` | Open / close tactical map |
 | Map left-click | Place waypoint |
 | `P` | Engage / disengage autopilot |
-| `X` | Time acceleration x1 / x5 / x20 |
+| `X` | Cycle time acceleration x1 / x5 / x20 / x60 / x120 / x240 / x360 |
 | `B` | Open naval-base management when safely docked |
 | `F5` / `Esc` | Save / pause menu |
 
@@ -99,21 +99,23 @@ The current chart is a local coordinate plotting surface, not a historically geo
 
 If a 3D draw call fails, the game logs the error and returns to the 2.5D compatibility view instead of leaving the frame blank.
 
-## Interior controls
+## Interior and deck controls
 
 | Key / input | Action |
 |---|---|
-| `I` | Enter or leave the interior |
-| `TAB` | Switch first-person / cutaway |
-| `WASD` / arrows | Walk in first-person mode |
-| Mouse | Look around / rotate cutaway |
-| Mouse wheel | Zoom in cutaway |
-| `F` | Interact with a nearby station |
+| `I` | Enter or leave the submarine interior |
+| `WASD` / arrows | Walk through compartments and on the surfaced deck |
+| `Shift` | Run |
+| Mouse | Look around in first-person mode |
+| `F` | Use a nearby hatch or station |
+| `O` | Walk automatically to the hatch / deck access |
+| `TAB` | Open or close the ship inventory |
+| `P` | Enter the optical periscope view when raised |
 | `R` | Reset the active interior camera |
-| Cutaway `1`–`5` | Select navigation, periscope, engines, radio or torpedo station |
+| Deck gun | Walk to the forward deck gun, press `F` to take the station, `T` to select a detected target and `Space` to fire |
+| Deck hatch | On the surface, use `F` beside the deck hatch to return to the kiosk |
 
-The engine room must be started before external throttle keys `1`–`4` can increase speed. Use `F` near the engine station in first-person mode, or select station 3 in cutaway mode and press `F`. The periscope can be raised or lowered at its station, or by selecting station 2 in cutaway mode. In first-person interior mode, press `P` to enter the optical periscope view after raising it. The mouse rotates the view, the scroll wheel changes magnification, and `P` or `Esc` returns to the interior. The optical view is available only at depths up to 12 m.
-
+The deck hatch is unavailable while submerged. Once surfaced, the hatch animation moves the player onto a separate walkable deck scene; it does not switch to the exterior orbit camera. The deck gun can fire only at a detected surface target within its operating range.
 ## Historical commanders
 
 The commander selector offers a preliminary list of documented commanders for selected boats. Commanders served during different periods, so the list is not a substitute for selecting a historically appropriate campaign date. ORP Ryś currently has no verified commander list in the selector; a custom name can be entered.
