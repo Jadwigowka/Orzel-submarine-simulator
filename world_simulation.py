@@ -36,6 +36,7 @@ def _world(data):
     world.setdefault("noise_level", 0.0)
     world.setdefault("visibility_nm", 18.0)
     world.setdefault("sea_state", 1)
+    world.setdefault("day_phase", "day")
     world.setdefault("active_watch", "Wachta I")
     world.setdefault("watch_remaining", 240.0)
     world.setdefault("air_patrol_remaining", 90.0)
@@ -91,17 +92,20 @@ def advance_world(data, delta_seconds):
             log_event(data, f"Zmiana pogody: {WEATHER[world['weather']]['name']}.", "POGODA")
 
     conditions = WEATHER.get(world["weather"], WEATHER["clear"])
-    world["visibility_nm"] = conditions["visibility"]
+    hour = int((float(data.game_minutes) // 60) % 24)
+    world["day_phase"] = "day" if 6 <= hour < 20 else "night"
+    night_factor = 1.0 if world["day_phase"] == "day" else 0.65
+    world["visibility_nm"] = conditions["visibility"] * night_factor
     world["sea_state"] = conditions["sea"]
 
     # Wachta i kondycja marynarzy. Obsada czynna regeneruje się wolniej.
     watch = active_watch(data)
-    for member in getattr(data, "crew", {}).values():
+    for member_index, member in enumerate(getattr(data, "crew", {}).values()):
         if not isinstance(member, dict):
             continue
         role = str(member.get("role", "")).lower()
         specialty = str(member.get("specialty", "")).lower()
-        assigned = member.get("watch", watch) == watch
+        assigned = member.get("watch", WATCHES[member_index % len(WATCHES)][0]) == watch
         fatigue = float(member.get("fatigue", 0))
         morale = float(member.get("morale", 75))
         fatigue += hours * (1.7 if assigned else -1.0)
@@ -139,7 +143,8 @@ def advance_world(data, delta_seconds):
     world["air_patrol_remaining"] = float(world["air_patrol_remaining"]) - delta_seconds / 60.0
     if world["air_patrol_remaining"] <= 0:
         world["air_patrol_remaining"] = rng.uniform(70.0, 130.0)
-        if data.depth <= 2.0 and data.position_x_nm**2 + data.position_y_nm**2 > 0.25:
+        detection_chance = min(0.95, 0.35 + data.speed_level * 0.12 + world["visibility_nm"] / 80.0)
+        if data.depth <= 2.0 and data.position_x_nm**2 + data.position_y_nm**2 > 0.25 and rng.random() < detection_chance:
             world["air_patrols_detected"] = int(world["air_patrols_detected"]) + 1
             world["air_alert"] = 18.0
             log_event(data, "Samolot patrolowy zauważył okręt — alarm! Zanurzyć się.", "ZAGROŻENIE")
