@@ -1120,13 +1120,10 @@ class GameView(arcade.View):
         elif symbol == arcade.key.TAB and self.interior_active and self.interior_renderer:
             self.interior_renderer.inventory_open = not self.interior_renderer.inventory_open
             self.pressed_keys.clear()
-        elif symbol == arcade.key.O and self.interior_active:
-            self.periscope_active = False
-            self.interior_active = False
-            self.interior_renderer.helm_control = False
+        elif symbol == arcade.key.O and self.interior_active and self.interior_renderer:
+            # O kieruje do fizycznego włazu; wyjście następuje dopiero po interakcji.
+            self.interior_renderer.click_station(7)
             self.pressed_keys.clear()
-            self._set_mouse_capture(True)
-            self._notify("Opuszczono wnętrze okrętu. Jesteś w widoku zewnętrznym.")
 
         elif symbol == arcade.key.R:
             if self.interior_active and self.interior_renderer:
