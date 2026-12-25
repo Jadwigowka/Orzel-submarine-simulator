@@ -187,6 +187,18 @@ class FirstPersonTests(GuiTestCase):
         self.assertEqual(self.interior.level, 1)
         self.draw()
 
+    def test_deck_gun_is_reachable_and_has_operational_panel(self):
+        self.interior.mode = "deck"
+        self.interior.level = 2
+        self.interior.position = [0.60, 1.95, -1.45]
+        self.interior.go_to("deck_gun")
+        self.run_frames(8.0)
+        self.assertEqual(self.interior.path, [])
+        self.assertEqual(self.interior.nearby_station().key, "deck_gun")
+        self.press(K.F)
+        self.assertEqual(self.interior.active_station, "deck_gun")
+        self.draw()
+
     def test_cursor_returns_after_every_overlay(self):
         for key in (K.F1, K.F2, K.M):
             self.press(key)
