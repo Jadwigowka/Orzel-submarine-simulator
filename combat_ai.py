@@ -145,6 +145,8 @@ def mission_status(data: GameData) -> str:
 
 def objective_text(data: GameData) -> str:
     state = getattr(data, "campaign_state", {})
+    if not state.get("mission_selected", True):
+        return "CEL: wybierz rozkaz w bazie morskiej (B)"
     mission_id = state.get("mission_id", "convoy")
     distance = port_distance(data)
     if mission_id == "patrol":
