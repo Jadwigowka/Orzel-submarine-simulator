@@ -14,7 +14,7 @@ from historical_data import HISTORICAL_COMMANDERS, commander_matches_boat
 from save_system import save_game, load_game, SaveError, MAX_CAPTAIN_LENGTH
 from campaign_management import PortManagementView, ensure_campaign_data, record_mission, advance_crew
 from world_simulation import advance_world, world_report, log_event
-from world_map import PORTS, LAND_POLYGONS, ensure_world_position, port_position, distance_and_bearing
+from world_map import PORTS, NAVAL_BASES, LAND_POLYGONS, ensure_world_position, port_position, distance_and_bearing
 
 # Importy
 
@@ -829,6 +829,7 @@ class GameView(arcade.View):
         self.journal_open = False
         self.help_open = False
         self.help_tab = 0
+        self.cheats_open = False
         self.combat_event_cursor = len(data.combat_events)
         self.labels = TextLayer()
         self.notice = "MISJA: zatop oba statki handlowe i wróć do portu. G — uruchom silniki."
@@ -909,6 +910,56 @@ class GameView(arcade.View):
             self.renderer.on_mouse_scroll(x, y, scroll_x, scroll_y)
 
     def on_key_press(self, symbol, modifiers):
+        if self.cheats_open:
+            if symbol in (arcade.key.F2, arcade.key.ESCAPE):
+                self.cheats_open = False
+                return
+            if symbol == arcade.key.KEY_1:
+                self.data.money += 10000
+                self._notify("CHEAT: dodano 10 000 kredytów.")
+            elif symbol == arcade.key.KEY_2:
+                self.data.fuel_percent = self.data.battery_percent = self.data.oxygen_percent = 100.0
+                self.data.torpedos_in_magazine = self.data.max_torpedo_in_magazine
+                self.data.gun_ammo = max(self.data.gun_ammo, 30)
+                self._notify("CHEAT: uzupełniono paliwo, baterie, tlen i uzbrojenie.")
+            elif symbol == arcade.key.KEY_3:
+                self.data.hull_integrity, self.data.flooding_percent = 100.0, 0.0
+                self._notify("CHEAT: kadłub naprawiony, zalanie usunięte.")
+            elif symbol == arcade.key.KEY_4:
+                self.data.crew_morale = 100.0
+                for sailor in self.data.crew.values():
+                    if isinstance(sailor, dict):
+                        sailor["health"], sailor["morale"], sailor["fatigue"] = 100.0, 100.0, 0.0
+                self._notify("CHEAT: załoga wypoczęta.")
+            elif symbol == arcade.key.KEY_5:
+                self.data.torpedos_in_magazine = self.data.max_torpedo_in_magazine
+                self.data.gun_ammo = max(self.data.gun_ammo, 30)
+                self._notify("CHEAT: uzupełniono amunicję.")
+            elif symbol == arcade.key.KEY_6:
+                lat, lon, *_ = NAVAL_BASES["Scapa Flow"]
+                self.data.world_latitude, self.data.world_longitude = lat, lon
+                self.data.current_port = "Scapa Flow"
+                self.data.position_x_nm = self.data.position_y_nm = 0.0
+                self.data.depth = self.data.ballast_level = 0.0
+                self.data.speed_level = 0
+                self.data.autopilot = False
+                self.data.interior_systems["engines"] = "ZATRZYMANE"
+                self.data.campaign_state["navigation_route"] = []
+                self.data.campaign_state["navigation_route_index"] = 0
+                self._notify("CHEAT: przeniesiono okręt do Scapa Flow.")
+            elif symbol == arcade.key.KEY_7:
+                self.data.depth = self.data.ballast_level = 0.0
+                self.data.speed_level = 0
+                self.data.autopilot = False
+                self._notify("CHEAT: awaryjne wynurzenie i zatrzymanie okrętu.")
+            return
+        if symbol == arcade.key.F2:
+            self.cheats_open = True
+            self.map_active = False
+            self.help_open = False
+            self.pressed_keys.clear()
+            self._set_mouse_capture(False)
+            return
         if self.help_open:
             if symbol in (arcade.key.F1, arcade.key.ESCAPE):
                 self.help_open = False
@@ -1121,19 +1172,23 @@ class GameView(arcade.View):
             return
         latitude = (y - bottom) / (top - bottom) * 145.0 - 60.0
         longitude = (x - left) / (right - left) * 360.0 - 180.0
-        nearest = min(
-            PORTS,
-            key=lambda name: distance_and_bearing(
-                latitude, longitude, PORTS[name][0], PORTS[name][1]
-            )[0],
-        )
+        nearest_base = min(NAVAL_BASES, key=lambda name: distance_and_bearing(
+            latitude, longitude, NAVAL_BASES[name][0], NAVAL_BASES[name][1])[0])
+        base_lat, base_lon, *_ = NAVAL_BASES[nearest_base]
+        base_distance, _ = distance_and_bearing(latitude, longitude, base_lat, base_lon)
+        nearest = min(PORTS, key=lambda name: distance_and_bearing(
+            latitude, longitude, PORTS[name][0], PORTS[name][1])[0])
         port_lat, port_lon, _ = PORTS[nearest]
-        distance, _ = distance_and_bearing(latitude, longitude, port_lat, port_lon)
+        port_distance_nm, _ = distance_and_bearing(latitude, longitude, port_lat, port_lon)
         route = self.data.campaign_state.setdefault("navigation_route", [])
         if len(route) >= 16:
             self.map_message = "Limit trasy: 16 punktów. Usuń ostatni punkt klawiszem BACKSPACE."
             return
-        if distance <= 35.0:
+        if base_distance <= 35.0:
+            point = {"latitude": base_lat, "longitude": base_lon, "name": nearest_base}
+            self.data.world_waypoint_port = nearest_base if nearest_base in PORTS else None
+            label = f"BAZA: {nearest_base}"
+        elif port_distance_nm <= 35.0:
             point = {"latitude": port_lat, "longitude": port_lon, "name": nearest}
             self.data.world_waypoint_port = nearest
             label = nearest
@@ -1361,6 +1416,16 @@ class GameView(arcade.View):
             arcade.draw_circle_filled(px, py, 5 if selected or current else 3, color)
             if selected or current or country in {"Polska", "Niemcy", "Anglia", "Szkocja", "Francja", "Norwegia", "Włochy", "Grecja"}:
                 arcade.draw_text(name, px + 6, py + 5, color, 8)
+        base_colors = {"ALLIED": (105, 205, 255, 255), "AXIS": (235, 125, 105, 255),
+                       "SOVIET": (220, 150, 220, 255), "NEUTRAL": (190, 190, 175, 255)}
+        for name, (latitude, longitude, country, faction, role) in NAVAL_BASES.items():
+            px, py = project(latitude, longitude)
+            color = base_colors.get(faction, base_colors["NEUTRAL"])
+            arcade.draw_polygon_filled([(px, py + 6), (px + 6, py), (px, py - 6), (px - 6, py)], color)
+            if name in {"Scapa Flow", "Loch Ewe", "Rosyth", "Gibraltar", "Malta",
+                        "Aleksandria", "Brest", "Lorient", "Saint-Nazaire", "Bordeaux",
+                        "Kiel", "Wilhelmshaven", "Gdynia", "Kronsztad"}:
+                arcade.draw_text(name, px + 8, py - 9, color, 8)
 
         sx, sy = project(self.data.world_latitude, self.data.world_longitude)
         heading = math.radians(compass_degrees(self.data.heading_degrees))
@@ -1409,7 +1474,7 @@ class GameView(arcade.View):
             f"ZANURZENIE: {self.data.depth:.0f} m",
             WIDTH // 2, 42, UI_COLORS["text"], 11, anchor_x="center"
         )
-        arcade.draw_text("LPM: WYBIERZ PORT  |  P: AUTOPILOT  |  ESC/M: POWRÓT DO REJSU",
+        arcade.draw_text("LPM: PUNKT TRASY / BAZA  |  P: AUTOPILOT  |  F2: CHEATY  |  ESC/M: POWRÓT",
                          WIDTH // 2, 22, UI_COLORS["muted"], 10, anchor_x="center")
 
     def draw_stylized_3d_scene(self):
@@ -1483,8 +1548,39 @@ class GameView(arcade.View):
         arcade.draw_text(mode, 78, 174, UI_COLORS["muted"], 12)
         arcade.draw_text("KAMERA  |  WIDOK BOCZNY", 775, 565, UI_COLORS["text"], 10, anchor_x="right")
 
+    def draw_cheats_overlay(self):
+        draw_rounded_box(300, 170, 680, 390, (5, 17, 29, 245), 18)
+        arcade.draw_text("MENU CHEATÓW  |  TRYB TESTOWY", WIDTH // 2, 515,
+                         (255, 215, 125, 255), 22, anchor_x="center", bold=True)
+        options = (
+            "1  +10 000 kredytów",
+            "2  Uzupełnij paliwo, baterie, tlen i uzbrojenie",
+            "3  Napraw kadłub i usuń zalanie",
+            "4  Przywróć zdrowie, morale i zmęczenie załogi",
+            "5  Uzupełnij amunicję torpedową i działa",
+            "6  Teleportuj okręt do Scapa Flow",
+            "7  Awaryjnie wynurz i zatrzymaj okręt",
+        )
+        for index, label in enumerate(options):
+            arcade.draw_text(label, 365, 465 - index * 39, UI_COLORS["text"], 14)
+        arcade.draw_text("F2 lub ESC — zamknij menu", WIDTH // 2, 205,
+                         UI_COLORS["muted"], 12, anchor_x="center")
+
     def on_draw(self):
         self.clear()
+        if self.cheats_open:
+            if self.map_active and not self.interior_active:
+                self.draw_tactical_map()
+            elif self.interior_active and self.interior_renderer:
+                self.interior_renderer.draw()
+            elif self.renderer:
+                self.renderer.draw(self.data.depth, position=(self.data.position_x_nm, self.data.position_y_nm),
+                                   heading=self.data.heading_degrees, contacts=self.data.sonar_contacts,
+                                   torpedoes=self.data.active_torpedoes, moving=self.data.speed_level > 0)
+            else:
+                self.draw_stylized_3d_scene()
+            self.draw_cheats_overlay()
+            return
         if self.map_active and not self.interior_active:
             self.draw_tactical_map()
             if self.help_open:
