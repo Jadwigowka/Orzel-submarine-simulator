@@ -508,10 +508,12 @@ class SubmarineInteriorRenderer:
         self._clamp_pitch()
 
     def on_mouse_motion(self, x, y, dx, dy):
-        self._rotate_camera(dx, dy)
+        if self.hatch_exit_remaining <= 0.0:
+            self._rotate_camera(dx, dy)
 
     def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
-        self._rotate_camera(dx, dy)
+        if self.hatch_exit_remaining <= 0.0:
+            self._rotate_camera(dx, dy)
 
     def on_mouse_scroll(self, x, y, scroll_x, scroll_y):
         if self.mode == "cutaway":
@@ -546,6 +548,8 @@ class SubmarineInteriorRenderer:
 
     def interact(self):
         """Obsługuje urządzenie w zasięgu; działania na okręcie idą przez ship_commands."""
+        if self.hatch_exit_remaining > 0.0:
+            return
         if self.active_station:
             self.leave_station()
             return
