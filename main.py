@@ -1117,6 +1117,9 @@ class GameView(arcade.View):
             self._set_mouse_capture(True)
             self.interior_renderer.message = "WEJŚCIE DO KIOSKU — centrala nawigacyjna."
             self.interior_renderer.message_timer = 5.0
+        elif symbol == arcade.key.TAB and self.interior_active and self.interior_renderer:
+            self.interior_renderer.inventory_open = not self.interior_renderer.inventory_open
+            self.pressed_keys.clear()
         elif symbol == arcade.key.O and self.interior_active:
             self.periscope_active = False
             self.interior_active = False
@@ -1163,6 +1166,13 @@ class GameView(arcade.View):
             elif previous_engine_state != "PRACUJĄ":
                 self.speed_level = 1
             self.data.speed_level = self.speed_level
+            if self.interior_renderer.exit_requested:
+                self.interior_renderer.exit_requested = False
+                self.interior_active = False
+                self.interior_renderer.helm_control = False
+                self.pressed_keys.clear()
+                self._set_mouse_capture(True)
+                self._notify("Wyszedłeś drabinką przez właz kiosku. Okręt jest na powierzchni i stoi.")
         elif (self.interior_active and self.interior_mode == "cutaway"
               and self.interior_renderer and symbol in (
                   arcade.key.KEY_1, arcade.key.KEY_2, arcade.key.KEY_3,
@@ -1221,12 +1231,9 @@ class GameView(arcade.View):
                     self.interior_renderer.helm_control = False
                 return
             if 18 <= y <= 78:
-                station_index = int((x - 20) // 205)
-                if 0 <= station_index < len(self.interior_renderer.stations):
+                station_index = int((x - 20) // 155)
+                if 0 <= station_index < len(self.interior_renderer.stations) and x < 20 + len(self.interior_renderer.stations) * 155:
                     self.interior_renderer.click_station(station_index)
-                elif station_index == 5:
-                    ok, message = deploy_minefield(self.data)
-                    self._notify(message)
                 return
             # Kliknięcie w przestrzeń korytarza wybiera najbliższe stanowisko
             # po stronie, w którą wskazuje kursor; ruch wykonuje się automatycznie.
@@ -1745,7 +1752,7 @@ class GameView(arcade.View):
             arcade.draw_text(mode_title, 50, 97, UI_COLORS["text"], 14, bold=True)
             if self.interior_mode == "first":
                 room = self.interior_renderer._room_name()
-                arcade.draw_text(f"{room}   |   Kliknij stanowisko lub korytarz, aby się przemieścić   |   Mysz: rozglądanie",
+                arcade.draw_text(f"{room}   |   Kliknij stanowisko lub korytarz, aby się przemieścić   |   TAB: ekwipunek   |   Mysz: rozglądanie",
                                  50, 63, UI_COLORS["muted"], 11)
                 systems = self.data.interior_systems
                 status_text = (
@@ -1754,13 +1761,17 @@ class GameView(arcade.View):
                 )
                 arcade.draw_text(status_text, 50, 42, UI_COLORS["text"], 10)
                 for station_index, (station_name, sx, sz, station_key) in enumerate(self.interior_renderer.stations):
-                    x0 = 20 + station_index * 205
-                    label = station_name[:19]
+                    x0 = 20 + station_index * 155
+                    label = station_name[:17]
                     if station_key == "mines":
                         label = f"MINY: {self.data.campaign_state.get('mine_inventory', 0)}"
-                    arcade.draw_lrbt_rectangle_filled(x0, x0 + 195, 18, 78, (16, 57, 72, 235))
-                    arcade.draw_lrbt_rectangle_outline(x0, x0 + 195, 18, 78, (95, 155, 165, 255), 1)
-                    arcade.draw_text(label, x0 + 97, 43, UI_COLORS["text"], 10,
+                    elif station_key == "weapons":
+                        label = "MAGAZYN BRONI"
+                    elif station_key == "hatch":
+                        label = "DRABINKA / WŁAZ"
+                    arcade.draw_lrbt_rectangle_filled(x0, x0 + 148, 18, 78, (16, 57, 72, 235))
+                    arcade.draw_lrbt_rectangle_outline(x0, x0 + 148, 18, 78, (95, 155, 165, 255), 1)
+                    arcade.draw_text(label, x0 + 74, 43, UI_COLORS["text"], 9,
                                      anchor_x="center", bold=True)
                 if self.interior_renderer.move_target is not None:
                     arcade.draw_text("PRZEMIESZCZANIE DO STANOWISKA…", WIDTH // 2, 150,
@@ -1772,6 +1783,21 @@ class GameView(arcade.View):
                 if self.interior_renderer.message_timer > 0:
                     arcade.draw_text(self.interior_renderer.message, WIDTH // 2, 175,
                                      (255, 220, 145, 255), 14, anchor_x="center", bold=True)
+                if self.interior_renderer.inventory_open:
+                    from ship_inventory import inventory_items
+                    arcade.draw_lrbt_rectangle_filled(365, 915, 185, 555, (5, 20, 31, 245))
+                    arcade.draw_lrbt_rectangle_outline(365, 915, 185, 555, (125, 180, 185, 255), 2)
+                    arcade.draw_text("MAGAZYN OKRĘTOWY", 395, 515, UI_COLORS["text"], 18, bold=True)
+                    arcade.draw_text("WYPOSAŻENIE I BROŃ", 395, 484, UI_COLORS["muted"], 11)
+                    for item_index, (item_name, quantity) in enumerate(inventory_items(self.data)):
+                        y = 445 - item_index * 32
+                        arcade.draw_text(item_name.upper(), 400, y, UI_COLORS["text"], 12)
+                        arcade.draw_text(str(quantity), 865, y, (255, 220, 145, 255), 13,
+                                         anchor_x="right", bold=True)
+                    arcade.draw_text(f"TORPEDY W MAGAZYNIE: {self.data.torpedos_in_magazine}   |   AMUNICJA DZIAŁA: {self.data.gun_ammo}",
+                                     395, 210, UI_COLORS["text"], 11)
+                    arcade.draw_text("TAB — zamknij ekwipunek", 640, 165, UI_COLORS["muted"], 11,
+                                     anchor_x="center")
             else:
                 arcade.draw_text("Przekrój: dziób — torpedy | maszynownia | centrala | koje i zapasy | rufa",
                                  50, 63, UI_COLORS["muted"], 13)
