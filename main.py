@@ -12,7 +12,7 @@ from combat_ai import (PORT_RADIUS_NM, PORT_SAFE_ZONE_NM, advance_enemies, is_hu
                        mission_status, objective_text, port_distance, service_in_port)
 from historical_data import HISTORICAL_COMMANDERS, commander_matches_boat
 from save_system import save_game, load_game, SaveError, MAX_CAPTAIN_LENGTH
-from campaign_management import PortManagementView, ensure_campaign_data, record_mission
+from campaign_management import PortManagementView, ensure_campaign_data, record_mission, advance_crew
 
 # Importy
 
@@ -1113,6 +1113,7 @@ class GameView(arcade.View):
 
     def _simulate(self, delta_time):
         self.data.game_minutes += delta_time / 60.0
+        advance_crew(self.data, delta_time)
         advance_systems(self.data, delta_time)
         advance_sonar(self.data, delta_time)
         advance_enemies(self.data, delta_time)
