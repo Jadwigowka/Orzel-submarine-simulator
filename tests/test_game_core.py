@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from game_core import GameData, SHIPS, advance_navigation, set_engine_state, advance_systems, apply_damage, set_propulsion_mode, advance_sonar, set_sonar_mode, trigger_active_sonar, initialize_sonar_contacts, select_sonar_target, fire_torpedo, advance_torpedoes
+from game_core import GameData, SHIPS, advance_navigation, set_engine_state, advance_systems, apply_damage, set_propulsion_mode, advance_sonar, set_sonar_mode, trigger_active_sonar, initialize_sonar_contacts, select_sonar_target, fire_torpedo, advance_torpedoes, current_max_speed
 
 
 class ShipDataTests(unittest.TestCase):
@@ -32,6 +32,36 @@ class ShipDataTests(unittest.TestCase):
         data.captain = "Jan Grudziński"
         data.set_boat("orzel")
         self.assertEqual(data.captain, "Jan Grudziński")
+
+
+class CrewConditionTests(unittest.TestCase):
+    def test_fatigue_reduces_specialist_effectiveness(self):
+        data = GameData()
+        data.set_boat("orzel")
+        data.crew = {
+            "mechanic-1": {
+                "role": "Mechanik", "specialty": "mechanika",
+                "skill": 90, "health": 100, "fatigue": 0,
+            }
+        }
+        rested_speed = current_max_speed(data)
+        data.crew["mechanic-1"]["fatigue"] = 100
+        tired_speed = current_max_speed(data)
+        self.assertLess(tired_speed, rested_speed)
+
+    def test_injury_reduces_specialist_effectiveness(self):
+        data = GameData()
+        data.set_boat("orzel")
+        data.crew = {
+            "mechanic-1": {
+                "role": "Mechanik", "specialty": "mechanika",
+                "skill": 90, "health": 100, "fatigue": 0,
+            }
+        }
+        healthy_speed = current_max_speed(data)
+        data.crew["mechanic-1"]["health"] = 20
+        injured_speed = current_max_speed(data)
+        self.assertLess(injured_speed, healthy_speed)
 
 
 class NavigationTests(unittest.TestCase):
