@@ -7,6 +7,17 @@ MIN_FOV_DEGREES = 6.0
 MAX_FOV_DEGREES = 28.0
 
 
+def periscope_direction(heading_degrees: float, yaw_degrees: float, pitch_degrees: float):
+    """Zwraca znormalizowany kierunek optyki w układzie sceny 3D."""
+    heading = math.radians(float(heading_degrees))
+    yaw = math.radians(float(yaw_degrees))
+    pitch = math.radians(max(-20.0, min(35.0, float(pitch_degrees))))
+    angle = -heading + yaw
+    horizontal = math.cos(pitch)
+    return (math.cos(angle) * horizontal, math.sin(pitch),
+            math.sin(angle) * horizontal)
+
+
 def can_use_periscope(data) -> bool:
     """Peryskop wymaga podniesionej kolumny i małego zanurzenia."""
     systems = getattr(data, "interior_systems", {}) or {}
