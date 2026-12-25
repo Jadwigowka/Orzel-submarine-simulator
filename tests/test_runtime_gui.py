@@ -158,7 +158,7 @@ class FirstPersonTests(GuiTestCase):
         self.assertEqual(dict(self.main.inventory_items(self.data))["apteczki"], 3)
         self.assertTrue(self.view.mouse_captured)
 
-    def test_hatch_is_locked_under_way_and_open_when_stopped(self):
+    def test_hatch_opens_to_walkable_deck_and_returns_inside(self):
         self.visit("ladder_up")
         self.press(K.F)
         self.assertEqual(self.interior.level, 1)
@@ -167,9 +167,23 @@ class FirstPersonTests(GuiTestCase):
         self.data.depth = 20.0
         self.press(K.F)
         self.assertTrue(self.view.interior_active)
+        self.assertEqual(self.interior.mode, "first")
         self.data.depth = 0.0
-        self.event("on_mouse_press", 640, 360, 1, 0)
-        self.assertFalse(self.view.interior_active)
+        self.data.speed_level = 1
+        self.press(K.F)
+        self.run_frames(2.0)
+        self.assertTrue(self.view.interior_active)
+        self.assertEqual(self.interior.mode, "deck")
+        self.assertEqual(self.interior.level, 2)
+        before = tuple(self.interior.position)
+        self.hold(K.W, 0.5)
+        self.assertNotEqual(tuple(self.interior.position), before)
+        self.interior.position = [0.60, 1.95, -1.45]
+        self.interior.yaw = 1.5707963
+        self.assertEqual(self.interior.nearby_station().key, "deck_hatch")
+        self.press(K.F)
+        self.assertEqual(self.interior.mode, "first")
+        self.assertEqual(self.interior.level, 1)
         self.draw()
 
     def test_cursor_returns_after_every_overlay(self):
