@@ -1,7 +1,7 @@
 import unittest
 
 from game_core import GameData, set_engine_state
-from world_simulation import active_watch, advance_world, log_event, world_report
+from world_simulation import active_watch, advance_world, log_event, weather_weights, world_report
 
 
 class WorldSimulationTests(unittest.TestCase):
@@ -56,6 +56,15 @@ class WorldSimulationTests(unittest.TestCase):
         report = world_report(self.data)
         self.assertIn("weather", report)
         self.assertIn("air_patrols_detected", report)
+
+    def test_fog_is_more_likely_at_dawn_than_during_day(self):
+        dawn_weights = weather_weights(6)
+        daytime_weights = weather_weights(14)
+        self.assertGreater(dawn_weights[3], daytime_weights[3])
+        self.assertEqual(len(dawn_weights), 5)
+
+    def test_fog_remains_possible_outside_dawn(self):
+        self.assertGreater(weather_weights(14)[3], 0)
 
 
 if __name__ == "__main__":
