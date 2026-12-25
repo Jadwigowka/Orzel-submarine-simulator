@@ -154,9 +154,10 @@ class MainMenu(arcade.View):  # główne menu
             y=205
         )
 
-        self.new_game_button = make_button(text="NOWA GRA", width=280, height=58)  # Przycisk nowej gry
-        self.load_game_button = make_button(text="WCZYTAJ GRĘ", width=280, height=58)  # Przycisk wczytywania gry
-        self.exit_button = make_button(text="WYJŚCIE", width=280, height=58)  # Przycisk wyjścia
+        self.new_game_button = make_button(text="NOWA GRA", width=280, height=58)
+        self.load_game_button = make_button(text="WCZYTAJ GRĘ", width=280, height=58)
+        self.test_game_button = make_button(text="TEST GRY", width=280, height=58)
+        self.exit_button = make_button(text="WYJŚCIE", width=280, height=58)
         self.message = ""
 
         @self.new_game_button.event("on_click")
@@ -173,12 +174,27 @@ class MainMenu(arcade.View):  # główne menu
                 return
             self.window.show_view(GameView(game_data))
 
+        @self.test_game_button.event("on_click")
+        def on_test_game(event):
+            # Szybki, odrębny scenariusz do sprawdzenia sterowania i podstawowej rozgrywki.
+            game_data = GameData()
+            game_data.set_boat("orzel")
+            game_data.starting_port = "Gdynia"
+            game_data.captain = "Dowódca testowy"
+            game_data.difficulty = "Easy"
+            ensure_campaign_data(game_data)
+            game_data.campaign_state["mission_selected"] = True
+            from game_core import initialize_sonar_contacts
+            initialize_sonar_contacts(game_data)
+            self.window.show_view(GameView(game_data))
+
         @self.exit_button.event("on_click")
-        def on_exit_game(event):  # Zamknięcie aplikacji
+        def on_exit_game(event):
             self.window.close()
 
         self.button_layout.add(self.new_game_button)
         self.button_layout.add(self.load_game_button)
+        self.button_layout.add(self.test_game_button)
         self.button_layout.add(self.exit_button)
         self.button_layout.do_layout()
         self.manager.add(self.button_layout)
@@ -199,7 +215,10 @@ class MainMenu(arcade.View):  # główne menu
             arcade.rect.LBWH(0, 0, WIDTH, HEIGHT)
         )
 
-        draw_button_group(self.new_game_button, self.load_game_button, self.exit_button)
+        draw_button_group(
+            self.new_game_button, self.load_game_button,
+            self.test_game_button, self.exit_button
+        )
         self.manager.draw()
         draw_panel(240, 630, 800, 66)
         arcade.draw_text(
@@ -709,7 +728,6 @@ class CaptainSelection(arcade.View):
             font_size=18, text_color=arcade.color.BLACK
         )
         self.historical_button = make_button(text="NASTĘPNY OFICER", width=330, height=46)
-        self.test_button = make_button(text="TEST KARTY", width=330, height=46)
         self.save_button = make_button(text="WYBIERZ DOWÓDCĘ", width=330, height=46)
         self.back_button = make_button(text="WRÓĆ", width=330, height=46)
 
@@ -721,17 +739,6 @@ class CaptainSelection(arcade.View):
             self.commander_index = (self.commander_index + 1) % len(self.historical_commanders)
             self.name_input.text = self.historical_commanders[self.commander_index]
             self.message = "Załadowano akta oficera. Zapisz wybór, aby przypisać go do kampanii."
-
-        @self.test_button.event("on_click")
-        def on_test(event):
-            # Test prezentacji nie zmienia danych kampanii ani wybranego dowódcy.
-            if not self.historical_commanders:
-                self.message = "TEST: kartoteka działa. Brak historycznych danych dla tej jednostki."
-                return
-            sample = self.historical_commanders[0]
-            self.name_input.text = sample
-            self.commander_index = 0
-            self.message = "TEST: przykładowa karta oficera. Kampania nie została zmieniona."
 
         @self.save_button.event("on_click")
         def on_save(event):
@@ -757,7 +764,6 @@ class CaptainSelection(arcade.View):
         )
         self.layout.add(self.name_input)
         self.layout.add(self.historical_button)
-        self.layout.add(self.test_button)
         self.layout.add(self.save_button)
         self.layout.add(self.back_button)
         self.layout.do_layout()
@@ -835,8 +841,7 @@ class CaptainSelection(arcade.View):
         field = self.name_input.rect
         arcade.draw_lrbt_rectangle_filled(field.left, field.right, field.bottom, field.top, (235, 238, 235, 255))
         draw_button_group(
-            self.historical_button, self.test_button,
-            self.save_button, self.back_button
+            self.historical_button, self.save_button, self.back_button
         )
         self.manager.draw()
         arcade.draw_text(
