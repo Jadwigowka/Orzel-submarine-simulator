@@ -124,7 +124,7 @@ STATIONS = (
     Station("DRABINKA DO KIOSKU", -0.40, 1.05, "ladder_up", (-0.40, 0.50)),
     Station("DRABINKA DO CENTRALI", -0.40, 0.85, "ladder_down", (-0.40, 0.30), 1),
     Station("WŁAZ WYJŚCIOWY", 0.60, -0.85, "hatch", (0.60, -0.30), 1),
-    Station("WŁAZ DO OKRĘTU", 0.60, -0.85, "deck_hatch", (0.60, -1.48), 2),
+    Station("WŁAZ DO OKRĘTU", 0.60, -1.38, "deck_hatch", (0.60, -1.48), 2),
     Station("DZIAŁO POKŁADOWE", 8.70, 0.0, "deck_gun", (8.05, -0.92), 2),
 )
 STATION_BY_KEY = {station.key: station for station in STATIONS}
