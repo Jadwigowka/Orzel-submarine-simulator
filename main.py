@@ -13,6 +13,7 @@ from combat_ai import (PORT_RADIUS_NM, PORT_SAFE_ZONE_NM, advance_enemies, is_hu
 from historical_data import HISTORICAL_COMMANDERS, commander_matches_boat
 from save_system import save_game, load_game, SaveError, MAX_CAPTAIN_LENGTH
 from campaign_management import PortManagementView, ensure_campaign_data, record_mission, advance_crew
+from world_simulation import advance_world, world_report
 
 # Importy
 
@@ -879,6 +880,7 @@ class GameView(arcade.View):
         self.mouse_captured = False
         self.map_message = 'Kliknij mapę, aby wyznaczyć punkt trasy.'
         self.time_scale = 1
+        self.journal_open = False
         self.labels = TextLayer()
         self.notice = "MISJA: zatop oba statki handlowe i wróć do portu. G — uruchom silniki."
         self.notice_timer = 12.0
@@ -991,6 +993,8 @@ class GameView(arcade.View):
                 self.window.show_view(PauseView(self))
         elif symbol == arcade.key.X:
             self.time_scale = {1: 5, 5: 20}.get(self.time_scale, 1)
+        elif not self.interior_active and symbol == arcade.key.L:
+            self.journal_open = not self.journal_open
         elif not self.interior_active and symbol == arcade.key.B:
             docked = (port_distance(self.data) <= PORT_RADIUS_NM
                       and self.data.depth <= 1.0 and self.data.speed_level == 0)
@@ -1138,6 +1142,7 @@ class GameView(arcade.View):
 
     def _simulate(self, delta_time):
         self.data.game_minutes += delta_time / 60.0
+        advance_world(self.data, delta_time)
         advance_crew(self.data, delta_time)
         advance_systems(self.data, delta_time)
         advance_sonar(self.data, delta_time)
@@ -1520,9 +1525,11 @@ class GameView(arcade.View):
             ("Paliwo", f"{data.fuel_percent:.0f}%", data.fuel_percent),
             ("Bateria", f"{data.battery_percent:.0f}%", data.battery_percent),
             ("Tlen", f"{data.oxygen_percent:.0f}%", data.oxygen_percent),
+            ("Pogoda", str(data.campaign_state.get("world", {}).get("weather", "clear")).upper(), None),
+            ("Temp. silników", f"{data.campaign_state.get('world', {}).get('engine_temperature', 25.0):.0f}°C", None),
         )
         for index, (label, value, health) in enumerate(rows):
-            y = 640 - index * 32
+            y = 640 - index * 27
             self.labels.add(label, 970, y, UI_COLORS["muted"], 12)
             self.labels.add(value, 1240, y, UI_COLORS["text"], 12, anchor_x="right")
             if health is not None:
@@ -1539,6 +1546,28 @@ class GameView(arcade.View):
         ):
             self.labels.add(line, 640, y, UI_COLORS["text"], 12, anchor_x="center")
         self.labels.draw()
+        if self.journal_open:
+            world = data.campaign_state.get("world", {})
+            journal = world.get("journal", [])
+            draw_panel(250, 145, 780, 430)
+            arcade.draw_text("DZIENNIK POKŁADOWY  |  L: ZAMKNIJ", 280, 540,
+                             UI_COLORS["text"], 18, bold=True)
+            if not journal:
+                arcade.draw_text("Brak wpisów w dzienniku.", 280, 490, UI_COLORS["muted"], 13)
+            for index, entry in enumerate(reversed(journal[-12:])):
+                y = 500 - index * 27
+                minute = float(entry.get("minute", 0))
+                stamp = f"{int(minute // 60):02d}:{int(minute % 60):02d}"
+                category = str(entry.get("category", "INFO"))
+                message = str(entry.get("message", ""))
+                arcade.draw_text(f"{stamp}  [{category}]  {message[:86]}",
+                                 280, y, UI_COLORS["muted"], 11)
+            report = world_report(data)
+            arcade.draw_text(
+                f"Patrole lotnicze: wykryte {report['air_patrols_detected']} | "
+                f"ominięte {report['air_patrols_evaded']} | Zdarzenia: {report['events']}",
+                280, 175, UI_COLORS["text"], 11
+            )
 
 
 class MenuPanelView(arcade.View):
