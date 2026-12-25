@@ -2134,7 +2134,7 @@ class GameView(arcade.View):
             WIDTH // 2, 135, UI_COLORS["muted"], 12, anchor_x="center")
 
     def _draw_depth_gauge(self):
-        """Pionowa skala głębokości 0–100 m z podziałką co 1 m."""
+        """Pionowa skala głębokości 0–200 m z podziałką co 1 m."""
         data = self.data
         left, right, bottom, top = 805, 905, 258, 638
         scale_top = top - 18
@@ -2143,9 +2143,9 @@ class GameView(arcade.View):
         draw_rounded_box(left, bottom, right - left, top - bottom, (5, 23, 35, 238), 10)
         self.labels.add("GŁĘBOKOŚĆ", (left + right) / 2, top - 20, UI_COLORS["text"],
                         11, anchor_x="center", bold=True, key="depth-title")
-        max_depth = 100.0
+        max_depth = 200.0
         # Każdy metr ma własną kreskę; etykiety co 10 m ograniczają bałagan.
-        for meter in range(0, 101):
+        for meter in range(0, 201):
             y = scale_top - (meter / max_depth) * scale_height
             major = meter % 10 == 0
             medium = meter % 5 == 0
