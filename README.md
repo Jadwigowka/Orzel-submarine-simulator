@@ -153,3 +153,24 @@ python3 main.py
 Press `F5` during a mission to save; `WCZYTAJ GRĘ` (load game) in the main menu loads the autosave from `saves/autosave.json`. Saves are versioned and validated before being loaded.
 
 The 3D renderers require a compatible OpenGL driver. Runtime testing on the target computer is still necessary.
+
+
+## Campaign management and naval base
+
+When the submarine is stopped, surfaced and within 0.5 nm of its home port, press `B` to open the naval-base management screen. The base has five sections:
+
+- **Crew:** an initial roster of sailors and officers, recruitment, officer vacancies, promotions and dismissals. Crew members have rank, post, salary, skill, morale, fatigue and health.
+- **Supplies:** food, spare parts, medical kits and torpedo replenishment.
+- **Workshop:** repairs for the hull, fuel, batteries and individual ship systems. System condition and specialist mechanics affect available speed.
+- **Orders:** choose a convoy attack, patrol or reconnaissance contract, read its briefing and explicitly confirm departure.
+- **Reports:** completed missions, rewards, crew count and hull condition.
+
+The crew simulation consumes food over mission time, increases fatigue at sea and restores it in port. Poor provisioning and exhaustion reduce morale; medical kits treat the most injured crew member. The crew's specialists contribute to navigation, sonar and engine performance. A sortie also settles a proportional crew-payroll charge.
+
+Patrol contracts require three hours of simulated patrol time and a return to port. Reconnaissance contracts require at least two detected contacts and a return to port. The original convoy contract retains its merchant-ship objective. Successful missions add their contract reward and a report to the campaign journal.
+
+The campaign state, crew roster, supplies, maintenance, selected contract and mission history are included in the existing JSON save. Older version-1 saves remain readable; missing campaign fields are initialized when the campaign is opened.
+
+## Ship selection improvements
+
+The ship selector now presents crew and officer capacity, surface and submerged speed, forward and aft launchers, magazine capacity and a short operational profile for each available boat. The figures come from the existing ship specifications in `game_core.py`; they are not intended to replace historical source verification.
