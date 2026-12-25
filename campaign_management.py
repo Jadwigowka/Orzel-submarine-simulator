@@ -173,6 +173,7 @@ def ensure_campaign_data(data) -> None:
     if state.get("mission_id") not in MISSIONS:
         state["mission_id"] = "convoy"
     state["mission_selected"] = bool(state.get("mission_selected", False))
+    state["has_left_port"] = bool(state.get("has_left_port", False))
     if not isinstance(state.get("mission_history"), list):
         state["mission_history"] = []
     for key, default in (("missions_completed", 0), ("days_at_sea", 0),
@@ -371,7 +372,8 @@ def advance_crew(data, delta_time: float) -> None:
     if delta_time <= 0:
         return
     state = data.campaign_state
-    members = crew_members(data)
+    members = [member for member in data.crew.values()
+               if isinstance(member, dict) and "role" in member]
     if not members:
         data.crew_morale = max(0, data.crew_morale - delta_time * 0.01)
         return
@@ -485,6 +487,7 @@ class PortManagementView(arcade.View):
         self.data.selected_target_id = None
         self.data.sonar_mode = "OFF"
         self.data.interior_systems["engines"] = "ZATRZYMANE"
+        self.data.campaign_state["has_left_port"] = False
         self.data.campaign_state["mission_selected"] = True
         self._notify(True, wage_message)
         self.window.show_view(self.return_view)
