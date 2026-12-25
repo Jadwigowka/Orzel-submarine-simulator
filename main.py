@@ -1369,15 +1369,33 @@ class GameView(arcade.View):
         arcade.draw_circle_filled(sx, sy, 7, (255, 245, 190, 255))
         arcade.draw_circle_outline(sx, sy, 12, (20, 25, 30, 255), 2)
 
-        target_name = self.data.world_waypoint_port or "BRAK"
-        if self.data.world_waypoint_port:
-            lat, lon, _ = PORTS[self.data.world_waypoint_port]
+        route = self.data.campaign_state.get("navigation_route", [])
+        route_index = int(self.data.campaign_state.get("navigation_route_index", 0))
+        if route and route_index < len(route):
+            waypoint = route[route_index]
+            target_name = waypoint.get("name", "Punkt nawigacyjny")
             distance, bearing = distance_and_bearing(
-                self.data.world_latitude, self.data.world_longitude, lat, lon
+                self.data.world_latitude, self.data.world_longitude,
+                float(waypoint["latitude"]), float(waypoint["longitude"])
             )
-            target_info = f"CEL: {target_name}  |  DYSTANS: {distance:.1f} Mm  |  NAMIAR: {bearing:03.0f}°"
+            remaining_nm = distance
+            previous = waypoint
+            for following in route[route_index + 1:]:
+                leg, _ = distance_and_bearing(
+                    float(previous["latitude"]), float(previous["longitude"]),
+                    float(following["latitude"]), float(following["longitude"])
+                )
+                remaining_nm += leg
+                previous = following
+            speed_knots = self.max_speed * self.speed_level / 4.0
+            eta = f"{remaining_nm / speed_knots:.1f} h" if speed_knots > 0.1 else "—"
+            target_info = (
+                f"NASTĘPNY PUNKT: {target_name} ({route_index + 1}/{len(route)})  |  "
+                f"ODLEGŁOŚĆ DO PUNKTU: {distance:.1f} Mm  |  "
+                f"TRASA: {remaining_nm:.1f} Mm  |  KURS: {bearing:03.0f}°  |  ETA: {eta}"
+            )
         else:
-            target_info = "Wybierz port na mapie, aby wyznaczyć trasę."
+            target_info = "Dodaj punkty na mapie LPM, aby wyznaczyć trasę."
         arcade.draw_text(
             f"OKRĘT: {self.data.boat}  |  POZYCJA: {self.data.current_port or 'MORZE'}  |  "
             f"{abs(self.data.world_latitude):.2f}°{'N' if self.data.world_latitude >= 0 else 'S'}  "
