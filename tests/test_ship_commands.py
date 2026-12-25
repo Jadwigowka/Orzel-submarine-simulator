@@ -48,10 +48,10 @@ class ShipCommandTests(unittest.TestCase):
         self.assertFalse(execute(self.data, "tubes_arm")[0])
 
     def test_depth_order_stays_in_range(self):
-        for _ in range(50):
+        for _ in range(200):
             execute(self.data, "depth_step", 1)
         self.assertEqual(self.data.ballast_level, 100.0)
-        for _ in range(50):
+        for _ in range(200):
             execute(self.data, "depth_step", -1)
         self.assertEqual(self.data.ballast_level, 0.0)
 
