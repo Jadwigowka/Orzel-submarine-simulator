@@ -10,6 +10,7 @@ import math
 from typing import Final
 
 from historical_data import commander_matches_boat
+from world_map import advance_position
 
 
 @dataclass(frozen=True)
@@ -58,6 +59,12 @@ class GameData:
         self.money = 4000
         self.captain: str | None = None
         self.starting_port: str | None = None
+        self.current_port: str | None = None
+        self.world_latitude: float | None = None
+        self.world_longitude: float | None = None
+        self.world_waypoint_port: str | None = None
+        self.gun_ammo = 30
+        self.gun_cooldown = 0.0
         self.difficulty = "Normal"
         self.crew: dict = {}
         self.campaign_state: dict = {}
@@ -254,6 +261,12 @@ def advance_navigation(
             return
         data.position_x_nm = new_x
         data.position_y_nm = new_y
+        course = data.heading_degrees if distance_nm >= 0 else (data.heading_degrees + 180.0) % 360.0
+        data.world_latitude, data.world_longitude = advance_position(
+            data.world_latitude if data.world_latitude is not None else 54.5189,
+            data.world_longitude if data.world_longitude is not None else 18.5305,
+            course, abs(distance_nm)
+        )
 
 
 
@@ -558,3 +571,45 @@ def advance_torpedoes(data: GameData, delta_time: float) -> None:
         else:
             data.last_torpedo_message = "TORPEDA MINĘŁA CEL / KONIEC BIEGU"
     data.active_torpedoes = survivors
+
+
+def fire_deck_gun(data: GameData) -> bool:
+    """Oddaje strzał z działa pokładowego do wykrytego celu nawodnego."""
+    if data.depth > 1.0:
+        data.last_torpedo_message = "DZIAŁO NIEDOSTĘPNE POD WODĄ."
+        return False
+    if data.gun_cooldown > 0:
+        data.last_torpedo_message = f"DZIAŁO ŁADUJE: {data.gun_cooldown:.1f} s."
+        return False
+    if data.gun_ammo <= 0:
+        data.last_torpedo_message = "BRAK AMUNICJI DO DZIAŁA."
+        return False
+    target = next((item for item in data.sonar_contacts
+                   if item.get("id") == data.selected_target_id
+                   and item.get("detected") and not item.get("sunk")
+                   and item.get("kind") in {"MERCHANT", "ESCORT"}), None)
+    if target is None:
+        data.last_torpedo_message = "DZIAŁO: wybierz wykryty cel nawodny (T)."
+        return False
+    distance = math.hypot(
+        float(target["x_nm"]) - data.position_x_nm,
+        float(target["y_nm"]) - data.position_y_nm,
+    )
+    if distance > 1.5:
+        data.last_torpedo_message = f"CEL POZA ZASIĘGIEM DZIAŁA: {distance:.1f} Mm."
+        return False
+    data.gun_ammo -= 1
+    data.gun_cooldown = 8.0
+    target["hull_percent"] = max(0.0, float(target.get("hull_percent", 100.0)) - 30.0)
+    if target["hull_percent"] <= 0:
+        target["sunk"] = True
+        target["speed"] = 0.0
+        data.last_torpedo_message = f"DZIAŁO: {target['id']} zniszczony."
+    else:
+        data.last_torpedo_message = f"DZIAŁO: trafienie {target['id']}, kadłub {target['hull_percent']:.0f}%."
+    data.combat_events.append({
+        "kind": "GUN_HIT",
+        "x_nm": float(target["x_nm"]),
+        "y_nm": float(target["y_nm"]),
+    })
+    return True
