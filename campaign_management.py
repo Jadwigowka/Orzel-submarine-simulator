@@ -488,6 +488,9 @@ class PortManagementView(arcade.View):
     def _start_mission(self):
         ensure_campaign_data(self.data)
         total, officers, morale = crew_readiness(self.data)
+        if not self.data.captain:
+            self._notify(False, "Przed rejsem musisz wyznaczyć kapitana.")
+            return
         if total < max(6, int(self.data.crew_capacity * 0.4)):
             self._notify(False, "Za mało marynarzy. Uzupełnij obsadę przed rejsem.")
             return
