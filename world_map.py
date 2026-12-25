@@ -36,8 +36,6 @@ PORTS = {
     "Tarent": (40.4644, 17.2470, "Włochy"),
     "Pireus": (37.9420, 23.6465, "Grecja"),
     "Konstanca": (44.1598, 28.6348, "Rumunia"),
-    "Murmańsk": (69.10, 33.05, "ZSRR"),
-    "Archangielsk": (65.30, 40.50, "ZSRR"),
     "Sewastopol": (44.62, 33.00, "ZSRR"),
     "Stambuł": (41.0082, 28.9784, "Turcja"),
     "Lizbona": (38.7223, -9.1393, "Portugalia"),
