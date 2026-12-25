@@ -78,6 +78,8 @@ def advance_world(data, delta_seconds):
     if delta_seconds == 0:
         return
     world = _world(data)
+    if not world["journal"]:
+        log_event(data, "Rozpoczęto patrol. Okręt opuścił bazę.", "MISJA")
     hours = delta_seconds / 3600.0
     rng = random.Random(int(float(data.game_minutes) * 10) + int(data.position_x_nm * 1000))
 
@@ -106,7 +108,8 @@ def advance_world(data, delta_seconds):
             continue
         role = str(member.get("role", "")).lower()
         specialty = str(member.get("specialty", "")).lower()
-        assigned = member.get("watch", WATCHES[member_index % len(WATCHES)][0]) == watch
+        member.setdefault("assigned_watch", WATCHES[member_index % len(WATCHES)][0])
+        assigned = member.get("watch", member["assigned_watch"]) == watch
         fatigue = float(member.get("fatigue", 0))
         morale = float(member.get("morale", 75))
         fatigue += hours * (1.7 if assigned else -1.0)
