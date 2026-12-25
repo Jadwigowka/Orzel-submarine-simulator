@@ -1151,8 +1151,13 @@ class GameView(arcade.View):
         advance_torpedoes(self.data, delta_time)
         new_combat_events = self.data.combat_events[self.combat_event_cursor:]
         for event in new_combat_events:
-            if event.get("kind") == "TORPEDO_HIT":
+            kind = event.get("kind")
+            if kind == "TORPEDO_HIT":
                 log_event(self.data, "Torpeda trafiła cel nawodny.", "WALKA")
+            elif kind == "SHELL":
+                log_event(self.data, "Okręt został ostrzelany przez eskortę.", "USZKODZENIA")
+            elif kind == "DEPTH_CHARGE":
+                log_event(self.data, "Eksplozja bomby głębinowej w pobliżu okrętu.", "ZAGROŻENIE")
         self.combat_event_cursor = len(self.data.combat_events)
         self._navigate(delta_time)
         if port_distance(self.data) > PORT_RADIUS_NM:
