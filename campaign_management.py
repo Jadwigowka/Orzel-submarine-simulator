@@ -510,6 +510,15 @@ class PortManagementView(arcade.View):
         self.message = message
         self.message_color = GREEN if success else RED
 
+    def _hire_member(self, officer: bool):
+        before = set(self.data.crew)
+        success, message = hire_member(self.data, officer)
+        if success:
+            added = [member_id for member_id in self.data.crew if member_id not in before]
+            if added:
+                self.selected_member_id = added[-1]
+        self._notify(success, message)
+
     def _dismiss_selected(self):
         success, message = dismiss_member(self.data, self.selected_member_id)
         if success:
@@ -571,8 +580,8 @@ class PortManagementView(arcade.View):
     def _actions(self):
         if self.tab == "crew":
             return [
-                (30, 82, 205, 42, "ZACIĄG: MARYNARZ", lambda: self._notify(*hire_member(self.data, False))),
-                (245, 82, 205, 42, "ZACIĄG: OFICER", lambda: self._notify(*hire_member(self.data, True))),
+                (30, 82, 205, 42, "ZACIĄG: MARYNARZ", lambda: self._hire_member(False)),
+                (245, 82, 205, 42, "ZACIĄG: OFICER", lambda: self._hire_member(True)),
                 (460, 82, 175, 42, "AWANSUJ", lambda: self._notify(*promote_member(self.data, self.selected_member_id))),
                 (645, 82, 175, 42, "ZWOLNIJ", self._dismiss_selected),
                 (830, 82, 220, 42, "ZMIEN STANOWISKO", lambda: self._notify(*assign_role(self.data, self.selected_member_id))),
@@ -726,9 +735,9 @@ class PortManagementView(arcade.View):
                     column = index % 2
                     row = index // 2
                     x = 715 + column * 245
-                    y = 295 - row * 34
+                    y = 300 - row * 28
                     arcade.draw_text(label, x, y, MUTED, 10)
-                    arcade.draw_text(str(value), x, y - 15, TEXT, 12, bold=True)
+                    arcade.draw_text(str(value), x, y - 13, TEXT, 12, bold=True)
             else:
                 arcade.draw_text("BRAK WYBRANEGO CZŁONKA ZAŁOGI", 952, 315,
                                  MUTED, 13, anchor_x="center")
