@@ -261,7 +261,9 @@ def advance_navigation(
             return
         data.position_x_nm = new_x
         data.position_y_nm = new_y
-        course = data.heading_degrees if distance_nm >= 0 else (data.heading_degrees + 180.0) % 360.0
+        course = (data.heading_degrees + 90.0) % 360.0
+        if distance_nm < 0:
+            course = (course + 180.0) % 360.0
         data.world_latitude, data.world_longitude = advance_position(
             data.world_latitude if data.world_latitude is not None else 54.5189,
             data.world_longitude if data.world_longitude is not None else 18.5305,
