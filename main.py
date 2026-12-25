@@ -1525,7 +1525,7 @@ class GameView(arcade.View):
             ("Paliwo", f"{data.fuel_percent:.0f}%", data.fuel_percent),
             ("Bateria", f"{data.battery_percent:.0f}%", data.battery_percent),
             ("Tlen", f"{data.oxygen_percent:.0f}%", data.oxygen_percent),
-            ("Pogoda", str(data.campaign_state.get("world", {}).get("weather", "clear")).upper(), None),
+            ("Pogoda / pora", f"{world_report(data)['weather']} / {'dzień' if data.campaign_state.get('world', {}).get('day_phase', 'day') == 'day' else 'noc'}", None),
             ("Temp. silników", f"{data.campaign_state.get('world', {}).get('engine_temperature', 25.0):.0f}°C", None),
         )
         for index, (label, value, health) in enumerate(rows):
@@ -1632,6 +1632,9 @@ class PauseView(MenuPanelView):
 class MissionEndView(MenuPanelView):
     def __init__(self, data, won):
         record_mission(data, "WON" if won else "LOST")
+        world_summary = world_report(data)
+        if data.campaign_state.get("mission_history"):
+            data.campaign_state["mission_history"][-1]["world"] = world_summary
         escorts = sum(1 for item in data.sonar_contacts if item["kind"] == "ESCORT" and item.get("sunk"))
         merchants = sum(1 for item in data.sonar_contacts if item["kind"] == "MERCHANT" and item.get("sunk"))
         minutes = int(data.game_minutes)
@@ -1640,7 +1643,8 @@ class MissionEndView(MenuPanelView):
             [f"{data.boat} — {data.captain}",
              "Okręt wrócił do portu po wykonaniu zadania." if won else "Okręt nie wrócił z patrolu.",
              f"Zatopione statki handlowe: {merchants}   |   eskorty: {escorts}",
-             f"Czas misji: {minutes // 60:02d}:{minutes % 60:02d}   |   Kadłub: {data.hull_integrity:.0f}%   |   Środki: {data.money} zł"],
+             f"Czas misji: {minutes // 60:02d}:{minutes % 60:02d}   |   Kadłub: {data.hull_integrity:.0f}%   |   Środki: {data.money} zł",
+             f"Pogoda: {world_summary['weather']}   |   Patrole lotnicze: {world_summary['air_patrols_detected']} wykrycia / {world_summary['air_patrols_evaded']} ominięcia"],
             ((("BAZA MORSKA", lambda: self.window.show_view(
                   PortManagementView(data, GameView(data)))),
               ("NOWA GRA", lambda: self.window.show_view(GameCreation(GameData()))),
