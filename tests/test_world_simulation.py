@@ -1,0 +1,51 @@
+import unittest
+
+from game_core import GameData, set_engine_state
+from world_simulation import active_watch, advance_world, log_event, world_report
+
+
+class WorldSimulationTests(unittest.TestCase):
+    def setUp(self):
+        self.data = GameData()
+        self.data.set_boat("orzel")
+
+    def test_world_state_is_created_and_persisted_in_campaign(self):
+        advance_world(self.data, 1)
+        self.assertIn("world", self.data.campaign_state)
+        self.assertIn("weather", self.data.campaign_state["world"])
+
+    def test_invalid_time_is_rejected(self):
+        with self.assertRaises(ValueError):
+            advance_world(self.data, -1)
+
+    def test_watch_changes_with_game_time(self):
+        self.data.game_minutes = 4 * 60
+        self.assertEqual(active_watch(self.data), "Wachta II")
+
+    def test_journal_keeps_recent_events(self):
+        for index in range(90):
+            log_event(self.data, f"Zdarzenie {index}")
+        journal = self.data.campaign_state["world"]["journal"]
+        self.assertEqual(len(journal), 80)
+        self.assertEqual(journal[-1]["message"], "Zdarzenie 89")
+
+    def test_engine_temperature_rises_when_diesel_is_loaded(self):
+        set_engine_state(self.data, True)
+        self.data.speed_level = 4
+        advance_world(self.data, 3600)
+        self.assertGreater(self.data.campaign_state["world"]["engine_temperature"], 25)
+
+    def test_engine_temperature_falls_when_stopped(self):
+        self.data.campaign_state["world"] = {"engine_temperature": 80}
+        advance_world(self.data, 3600)
+        self.assertLess(self.data.campaign_state["world"]["engine_temperature"], 80)
+
+    def test_report_contains_environment_and_patrol_statistics(self):
+        advance_world(self.data, 1)
+        report = world_report(self.data)
+        self.assertIn("weather", report)
+        self.assertIn("air_patrols_detected", report)
+
+
+if __name__ == "__main__":
+    unittest.main()
