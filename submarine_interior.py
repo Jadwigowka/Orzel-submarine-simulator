@@ -307,6 +307,8 @@ class SubmarineInteriorRenderer:
     def set_mode(self, mode):
         # Przełączenie kamery nie resetuje pozycji ani kierunku patrzenia.
         self.mode = mode
+        if mode != "first":
+            self.helm_control = False
         self._clamp_pitch()
 
     def reset_camera(self):
