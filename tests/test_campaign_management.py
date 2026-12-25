@@ -1,6 +1,8 @@
 import unittest
 
 from game_core import GameData, current_max_speed
+from combat_ai import mission_status, objective_text
+from save_system import from_dict, to_dict
 from campaign_management import (
     advance_crew,
     buy_supply,
@@ -94,6 +96,25 @@ class CampaignManagementTests(unittest.TestCase):
         data.campaign_state["maintenance"]["Silniki diesla"] = 50
         damaged = current_max_speed(data)
         self.assertLess(damaged, healthy)
+
+    def test_patrol_and_reconnaissance_require_return_to_port(self):
+        data = self.make_game()
+        data.campaign_state.update({
+            "mission_id": "patrol", "mission_selected": True, "has_left_port": True
+        })
+        data.game_minutes = 180
+        self.assertEqual(mission_status(data), "WON")
+        data.campaign_state.update({"mission_id": "recon", "has_left_port": True})
+        data.sonar_contacts = [{"detected": True}, {"detected": True}]
+        self.assertEqual(mission_status(data), "WON")
+
+    def test_campaign_state_survives_save_round_trip(self):
+        data = self.make_game()
+        data.campaign_state["supplies"]["food"] = 23
+        data.campaign_state["mission_id"] = "recon"
+        restored = from_dict(to_dict(data))
+        self.assertEqual(restored.campaign_state["supplies"]["food"], 23)
+        self.assertEqual(restored.campaign_state["mission_id"], "recon")
 
 
 if __name__ == "__main__":
