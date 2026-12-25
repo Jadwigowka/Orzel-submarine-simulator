@@ -1160,7 +1160,8 @@ class GameView(arcade.View):
             arcade.key.SPACE: ("torpedo_fire", None),
         },
         "radio": {arcade.key.G: ("radio_toggle", None)},
-        "deck_gun": {arcade.key.SPACE: ("gun_fire", None), arcade.key.G: ("gun_fire", None)},
+        "deck_gun": {arcade.key.SPACE: ("gun_fire", None), arcade.key.G: ("gun_fire", None),
+                     arcade.key.T: ("target_next", None)},
     }
     TURN_KEYS = (arcade.key.A, arcade.key.D, arcade.key.LEFT, arcade.key.RIGHT)
     WALK_KEYS = TURN_KEYS + (
@@ -1191,7 +1192,9 @@ class GameView(arcade.View):
             elif interior.active_station == "navigation" and symbol in self.TURN_KEYS:
                 self._steer_by_hand(symbol)
             elif symbol in self.STATION_KEYS[interior.active_station]:
-                self._command(*self.STATION_KEYS[interior.active_station][symbol])
+                success = self._command(*self.STATION_KEYS[interior.active_station][symbol])
+                if interior.active_station == "deck_gun" and symbol == arcade.key.SPACE and success:
+                    interior.deck_gun_recoil = 0.24
             elif interior.active_station in ("navigation", "engines") and arcade.key.KEY_1 <= symbol <= arcade.key.KEY_4:
                 self._command("telegraph", symbol - arcade.key.KEY_0)
             return
@@ -1417,7 +1420,8 @@ class GameView(arcade.View):
         "torpedoes": ((arcade.key.U, "U  UZBRÓJ"), (arcade.key.T, "T  NASTĘPNY CEL"), (arcade.key.SPACE, "SPACJA  OGNIA"),
                       (arcade.key.F, "F  ODEJDŹ")),
         "radio": ((arcade.key.G, "G  WŁĄCZ/WYŁĄCZ"), (arcade.key.F, "F  ODEJDŹ")),
-        "deck_gun": ((arcade.key.SPACE, "SPACJA  STRZAŁ"), (arcade.key.F, "F  ODEJDŹ")),
+        "deck_gun": ((arcade.key.T, "T  NASTĘPNY CEL"), (arcade.key.SPACE, "SPACJA  STRZAŁ"),
+                     (arcade.key.F, "F  ODEJDŹ")),
     }
 
     def _panel_buttons(self):
@@ -1996,8 +2000,9 @@ class GameView(arcade.View):
             return (f"WYRZUTNIE: {systems['torpedoes']}   |   TORPEDY {data.torpedos_in_magazine}/{data.max_torpedo_in_magazine}"
                     f"   |   W BIEGU: {len(data.active_torpedoes)}", aim)
         if station == "deck_gun":
-            return (f"DZIAŁO POKŁADOWE — AMUNICJA: {data.gun_ammo}",
-                    "SPACJA: strzał | F: opuszczenie stanowiska")
+            target = data.selected_target_id or "brak celu"
+            return (f"DZIAŁO POKŁADOWE — AMUNICJA: {data.gun_ammo} | CEL: {target}",
+                    "T: następny wykryty cel | SPACJA: strzał | F: opuszczenie stanowiska")
         reports = data.campaign_state.get("intel_reports", [])
         return (f"RADIOSTACJA: {systems['radio']}   |   antena działa do 12 m zanurzenia",
                 reports[-1]["text"] if reports else "Brak meldunków wywiadu.")
