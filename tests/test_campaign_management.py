@@ -136,6 +136,12 @@ class CampaignManagementTests(unittest.TestCase):
             "mission_id": "patrol", "mission_selected": True, "has_left_port": True
         })
         data.game_minutes = 180
+        data.campaign_state["has_left_port"] = False
+        self.assertEqual(mission_status(data), "ACTIVE")
+        data.campaign_state["has_left_port"] = True
+        data.interior_systems["engines"] = "PRACUJĄ"
+        self.assertEqual(mission_status(data), "ACTIVE")
+        data.interior_systems["engines"] = "ZATRZYMANE"
         self.assertEqual(mission_status(data), "WON")
         data.campaign_state.update({"mission_id": "recon", "has_left_port": True})
         data.sonar_contacts = [{"detected": True}, {"detected": True}]
