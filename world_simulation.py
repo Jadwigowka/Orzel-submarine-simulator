@@ -42,6 +42,7 @@ def _world(data):
     world.setdefault("air_patrol_remaining", 90.0)
     world.setdefault("air_alert", 0.0)
     world.setdefault("incident_remaining", 65.0)
+    world.setdefault("overheat_log_remaining", 0.0)
     world.setdefault("air_patrols_evaded", 0)
     world.setdefault("air_patrols_detected", 0)
     world.setdefault("journal", [])
@@ -134,8 +135,12 @@ def advance_world(data, delta_seconds):
         excess = world["engine_temperature"] - 100.0
         maintenance = data.campaign_state.setdefault("maintenance", {})
         maintenance["Silniki diesla"] = max(0.0, float(maintenance.get("Silniki diesla", 100)) - hours * excess * 0.12)
-        if int(data.game_minutes) % 10 == 0:
+        world["overheat_log_remaining"] = max(0.0, float(world["overheat_log_remaining"]) - delta_seconds / 60.0)
+        if world["overheat_log_remaining"] <= 0:
             log_event(data, "Przegrzewanie silników — zmniejsz obciążenie.", "AWARIA")
+            world["overheat_log_remaining"] = 10.0
+    else:
+        world["overheat_log_remaining"] = 0.0
 
     # Hałas wpływa na wykrywalność przez sonar w game_core.
     engine_noise = 1.5 if running and not submerged and not data.electric_motor else 0.2
