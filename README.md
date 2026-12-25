@@ -150,6 +150,6 @@ Run locally:
 python3 main.py
 ```
 
-Press `F5` during a mission to save; `LOAD GAME` in the main menu loads the autosave from `saves/autosave.json`. Saves are versioned and validated before being loaded.
+Press `F5` during a mission to save; `WCZYTAJ GRĘ` (load game) in the main menu loads the autosave from `saves/autosave.json`. Saves are versioned and validated before being loaded.
 
 The 3D renderers require a compatible OpenGL driver. Runtime testing on the target computer is still necessary.

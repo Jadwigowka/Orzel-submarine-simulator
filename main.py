@@ -102,6 +102,8 @@ def draw_button_group(*buttons):
         color = UI_COLORS["hover"] if button.hovered else UI_COLORS["button"]
         draw_rounded_box(rect.left, rect.bottom, rect.width, rect.height, color)
 
+DIFFICULTY_NAMES = {"Easy": "Łatwy", "Normal": "Normalny", "Hard": "Trudny"}
+
 _fit_cache = {}
 
 def fit_text(text, size, max_width, bold=False):
@@ -151,9 +153,9 @@ class MainMenu(arcade.View):  # główne menu
             y=205
         )
 
-        self.new_game_button = make_button(text="NEW GAME", width=280, height=58)  # Przycisk nowej gry
-        self.load_game_button = make_button(text="LOAD GAME", width=280, height=58)  # Przycisk wczytywania gry
-        self.exit_button = make_button(text="EXIT", width=280, height=58)  # Przycisk wyjścia
+        self.new_game_button = make_button(text="NOWA GRA", width=280, height=58)  # Przycisk nowej gry
+        self.load_game_button = make_button(text="WCZYTAJ GRĘ", width=280, height=58)  # Przycisk wczytywania gry
+        self.exit_button = make_button(text="WYJŚCIE", width=280, height=58)  # Przycisk wyjścia
         self.message = ""
 
         @self.new_game_button.event("on_click")
@@ -225,12 +227,12 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
             y=105
         )
 
-        self.select_boat = make_button(text="Select boat", width=250)  # Wybór łodzi
-        self.select_starting_port = make_button(text="Select starting port", width=250)  # Wybór portu
-        self.select_difficulty = make_button(text="Select difficulty", width=250)  # Wybór trudności
-        self.Captain_selection = make_button(text="Captain Selection", width=250)  # Wybór kapitana
-        self.start_mission_button = make_button(text="START MISSION", width=250)
-        self.back_button = make_button(text="Back", width=250)  # Powrót do menu
+        self.select_boat = make_button(text="Wybierz okręt", width=250)  # Wybór łodzi
+        self.select_starting_port = make_button(text="Wybierz port", width=250)  # Wybór portu
+        self.select_difficulty = make_button(text="Zmień trudność", width=250)  # Wybór trudności
+        self.Captain_selection = make_button(text="Wybierz kapitana", width=250)  # Wybór kapitana
+        self.start_mission_button = make_button(text="ROZPOCZNIJ MISJĘ", width=250)
+        self.back_button = make_button(text="Wróć", width=250)  # Powrót do menu
         self.message = ""
         self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")  # Tło
 
@@ -303,7 +305,7 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
             WIDTH // 2, 660, UI_COLORS["text"], 25, 860, anchor_x="center", bold=True
         )
         draw_fitted(
-            f"Trudność: {self.game_data.difficulty}   Port: {port}   Kapitan: {captain}",
+            f"Trudność: {DIFFICULTY_NAMES[self.game_data.difficulty]}   Port: {port}   Kapitan: {captain}",
             WIDTH // 2, 622, UI_COLORS["muted"], 16, 860, anchor_x="center"
         )
         draw_button_group(self.select_boat, self.select_starting_port, self.select_difficulty, self.Captain_selection, self.start_mission_button, self.back_button)
@@ -379,7 +381,7 @@ class BoatSelection(arcade.View):
         self.dzik = make_button(text="ORP Dzik", width=149)
         self.jastrzab = make_button(text="ORP Jastrząb", width=149)
         self.rys = make_button(text="ORP Ryś", width=149)
-        self.back = make_button(text="Back", width=149)
+        self.back = make_button(text="Wróć", width=149)
 
         # Wybór ORP Orzeł
         @self.orzel.event("on_click")
@@ -564,7 +566,7 @@ class Starting_port_selection(arcade.View):
         self.hel = make_button(text="Hel", width=250)
         self.rosyth = make_button(text="Rosyth", width=250)
         self.malta = make_button(text="Malta", width=250)
-        self.back = make_button(text="Back", width=250)
+        self.back = make_button(text="Wróć", width=250)
 
         @self.gdynia.event("on_click")
         def on_gdynia(event):
