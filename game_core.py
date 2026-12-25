@@ -510,7 +510,7 @@ def select_sonar_target(data: GameData, direction: int = 1):
 TORPEDO_SPEED_KNOTS: Final = 40.0
 TORPEDO_RUN_SECONDS: Final = 1200.0
 TORPEDO_RANGE_NM: Final = TORPEDO_SPEED_KNOTS * TORPEDO_RUN_SECONDS / 3600.0
-TORPEDO_HIT_NM: Final = 0.06
+TORPEDO_HIT_NM: Final = 10.0 / 1852.0  # promień bezpośredniego trafienia: 10 m
 MAX_ACTIVE_TORPEDOES: Final = 20
 SINK_REWARD: Final = {"MERCHANT": 1500, "ESCORT": 1000}
 
@@ -588,16 +588,33 @@ def advance_torpedoes(data: GameData, delta_time: float) -> None:
         raise ValueError("Czas symulacji torped musi być nieujemny i skończony")
     survivors = []
     for torpedo in data.active_torpedoes:
+        start_x = float(torpedo["x_nm"])
+        start_y = float(torpedo["y_nm"])
         course = math.radians(float(torpedo["course"]))
         travel = float(torpedo["speed"]) * delta_time / 3600.0
-        torpedo["x_nm"] += math.cos(course) * travel
-        torpedo["y_nm"] -= math.sin(course) * travel
+        end_x = start_x + math.cos(course) * travel
+        end_y = start_y - math.sin(course) * travel
+        torpedo["x_nm"] = end_x
+        torpedo["y_nm"] = end_y
         torpedo["remaining_seconds"] -= delta_time
         target = next((item for item in data.sonar_contacts
                        if item["id"] == torpedo["target_id"] and not item.get("sunk", False)), None)
         if target is not None:
-            separation = math.hypot(float(target["x_nm"]) - torpedo["x_nm"],
-                                    float(target["y_nm"]) - torpedo["y_nm"])
+            # Najmniejsza odległość celu od odcinka przebytego przez torpedę.
+            target_x = float(target["x_nm"])
+            target_y = float(target["y_nm"])
+            segment_x = end_x - start_x
+            segment_y = end_y - start_y
+            segment_length_sq = segment_x * segment_x + segment_y * segment_y
+            if segment_length_sq > 0.0:
+                projection = ((target_x - start_x) * segment_x
+                              + (target_y - start_y) * segment_y) / segment_length_sq
+                projection = max(0.0, min(1.0, projection))
+            else:
+                projection = 0.0
+            closest_x = start_x + projection * segment_x
+            closest_y = start_y + projection * segment_y
+            separation = math.hypot(target_x - closest_x, target_y - closest_y)
             weapon_skill = _crew_skill(data, "uzbrojenie")
             maintenance = getattr(data, "campaign_state", {}).get("maintenance", {})
             launcher_condition = max(0.0, min(100.0, float(maintenance.get("Wyrzutnie torped", 100))))
@@ -608,7 +625,7 @@ def advance_torpedoes(data: GameData, delta_time: float) -> None:
                 target["sunk"] = True
                 target["detected"] = False
                 data.money += SINK_REWARD.get(target.get("kind"), 0)
-                data.combat_events.append({"kind": "TORPEDO_HIT", "x_nm": target["x_nm"], "y_nm": target["y_nm"]})
+                data.combat_events.append({"kind": "TORPEDO_HIT", "x_nm": target_x, "y_nm": target_y})
                 if data.selected_target_id == target["id"]:
                     data.selected_target_id = None
                 data.last_torpedo_message = "TRAFIENIE — " + target["id"] + " ZATOPIONY"
