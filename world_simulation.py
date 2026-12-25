@@ -41,6 +41,7 @@ def _world(data):
     world.setdefault("watch_remaining", 240.0)
     world.setdefault("air_patrol_remaining", 90.0)
     world.setdefault("air_alert", 0.0)
+    world.setdefault("incident_remaining", 65.0)
     world.setdefault("air_patrols_evaded", 0)
     world.setdefault("air_patrols_detected", 0)
     world.setdefault("journal", [])
@@ -138,6 +139,28 @@ def advance_world(data, delta_seconds):
     speed_noise = max(0, int(data.speed_level)) * 0.9
     storm_noise = conditions["noise"]
     world["noise_level"] = min(8.0, engine_noise + speed_noise + storm_noise)
+
+    # Drobne zdarzenia załogowe: choroby, wypadki i konflikty.
+    world["incident_remaining"] = float(world["incident_remaining"]) - delta_seconds / 60.0
+    crew = [member for member in getattr(data, "crew", {}).values() if isinstance(member, dict)]
+    if world["incident_remaining"] <= 0:
+        world["incident_remaining"] = rng.uniform(45.0, 95.0)
+        if crew:
+            incident = rng.choice(("argument", "injury", "illness"))
+            first = rng.choice(crew)
+            if incident == "argument" and len(crew) > 1:
+                second = rng.choice([member for member in crew if member is not first])
+                first["morale"] = max(0.0, float(first.get("morale", 75)) - 5.0)
+                second["morale"] = max(0.0, float(second.get("morale", 75)) - 5.0)
+                log_event(data, f"Konflikt między {first.get('name', 'marynarzem')} i {second.get('name', 'marynarzem')}.", "ZAŁOGA")
+            elif incident == "injury":
+                first["health"] = max(0.0, float(first.get("health", 100)) - 8.0)
+                first["fatigue"] = min(100.0, float(first.get("fatigue", 0)) + 12.0)
+                log_event(data, f"Wypadek na pokładzie: {first.get('name', 'marynarz')} został ranny.", "MEDYCYNA")
+            else:
+                first["health"] = max(0.0, float(first.get("health", 100)) - 5.0)
+                first["morale"] = max(0.0, float(first.get("morale", 75)) - 3.0)
+                log_event(data, f"Podejrzenie choroby u {first.get('name', 'marynarza')}.", "MEDYCYNA")
 
     # Lotnictwo patrolowe stanowi zagrożenie głównie dla jednostki na powierzchni.
     world["air_patrol_remaining"] = float(world["air_patrol_remaining"]) - delta_seconds / 60.0
