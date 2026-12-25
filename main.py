@@ -1641,6 +1641,7 @@ class GameView(arcade.View):
         self.clear()
         if self.periscope_active:
             try:
+                world_visuals = self.data.campaign_state.get("world", {})
                 self.renderer.draw(
                     self.data.depth,
                     position=(self.data.position_x_nm, self.data.position_y_nm),
@@ -1652,6 +1653,10 @@ class GameView(arcade.View):
                     periscope_yaw=self.periscope_view.yaw_degrees,
                     periscope_pitch=self.periscope_view.pitch_degrees,
                     periscope_fov=self.periscope_view.fov_degrees,
+                    weather=world_visuals.get("weather", "clear"),
+                    day_phase=world_visuals.get("day_phase", "day"),
+                    visibility_nm=world_visuals.get("visibility_nm", 18.0),
+                    sea_state=world_visuals.get("sea_state", 1),
                 )
                 self.draw_periscope_overlay()
             except Exception as error:
@@ -1745,6 +1750,7 @@ class GameView(arcade.View):
                 self.draw_help_overlay()
             return
         if self.renderer:
+            world_visuals = self.data.campaign_state.get("world", {})
             try:
                 self.renderer.draw(
                     self.data.depth,
@@ -1753,6 +1759,10 @@ class GameView(arcade.View):
                     contacts=self.data.sonar_contacts,
                     torpedoes=self.data.active_torpedoes,
                     moving=self.data.speed_level > 0,
+                    weather=world_visuals.get("weather", "clear"),
+                    day_phase=world_visuals.get("day_phase", "day"),
+                    visibility_nm=world_visuals.get("visibility_nm", 18.0),
+                    sea_state=world_visuals.get("sea_state", 1),
                 )
             except Exception as error:
                 print(f"Błąd renderowania zewnętrznego 3D: {error}")
