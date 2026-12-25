@@ -168,7 +168,7 @@ def current_max_speed(data: GameData) -> float:
     condition = max(0.0, min(100.0, float(maintenance.get(system, 100))))
     mechanic_skill = _crew_skill(data, "mechanika")
     condition_factor = 0.65 + 0.35 * condition / 100.0
-    crew_factor = 0.95 + max(0.0, mechanic_skill - 50.0) / 1000.0
+    crew_factor = max(0.90, min(1.05, 1.0 + (mechanic_skill - 50.0) / 1000.0))
     return base * condition_factor * crew_factor
 
 
@@ -226,7 +226,7 @@ def advance_navigation(
 
     speed_ratio = current_speed / max(1.0, max_speed)
     navigator_skill = _crew_skill(data, "nawigacja")
-    steering_bonus = 0.95 + max(0.0, navigator_skill - 50.0) / 1000.0
+    steering_bonus = max(0.90, min(1.05, 1.0 + (navigator_skill - 50.0) / 1000.0))
     data.heading_degrees = (
         data.heading_degrees + turn_input * MAX_TURN_RATE_DEGREES
         * steering_bonus * max(0.25, speed_ratio) * delta_time
