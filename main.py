@@ -805,8 +805,8 @@ class GameView(arcade.View):
         if not getattr(data, "current_port", None):
             data.current_port = data.starting_port or "Gdynia"
         ensure_world_position(data)
-        ensure_campaign_calendar(data)
         legacy_campaign = not bool(getattr(data, "campaign_state", {}))
+        ensure_campaign_calendar(data)
         ensure_campaign_data(self.data)
         if legacy_campaign:
             self.data.campaign_state["mission_selected"] = True
