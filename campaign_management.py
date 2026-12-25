@@ -535,7 +535,13 @@ class PortManagementView(arcade.View):
         self.data.waypoint_y_nm = None
         self.data.active_torpedoes = []
         self.data.selected_target_id = None
+        self.data.active_ping_timer = 0.0
+        self.data.self_detectable_timer = 0.0
+        self.data.sonar_scan_timer = 0.0
+        self.data.combat_events.clear()
         self.data.sonar_mode = "OFF"
+        if hasattr(self.return_view, "time_scale"):
+            self.return_view.time_scale = 1
         self.data.interior_systems["engines"] = "ZATRZYMANE"
         self.data.campaign_state["has_left_port"] = False
         self.data.campaign_state["mission_selected"] = True
