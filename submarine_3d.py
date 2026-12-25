@@ -6,6 +6,7 @@ import arcade
 from arcade import gl
 
 import ship_models
+from periscope import periscope_direction
 
 # Model Orła ma 8.85 jednostki przy 84 m; ta sama skala obowiązuje dla ruchu.
 UNITS_PER_NM = 1852.0 / ship_models.METERS_PER_UNIT
@@ -263,10 +264,7 @@ class Submarine3DRenderer:
 
         if periscope:
             look_angle = angle + math.radians(periscope_yaw)
-            look_pitch = math.radians(max(-20.0, min(35.0, periscope_pitch)))
-            cp = math.cos(look_pitch)
-            forward = (math.cos(look_angle) * cp, math.sin(look_pitch),
-                       math.sin(look_angle) * cp)
+            forward = periscope_direction(heading, periscope_yaw, periscope_pitch)
             eye = [x + math.cos(look_angle) * 0.55, 2.35,
                    z + math.sin(look_angle) * 0.55]
         else:
