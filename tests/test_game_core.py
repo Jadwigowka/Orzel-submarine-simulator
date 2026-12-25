@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from game_core import GameData, SHIPS, advance_navigation, set_engine_state, advance_systems, apply_damage, set_propulsion_mode, advance_sonar, set_sonar_mode, trigger_active_sonar, initialize_sonar_contacts, select_sonar_target, fire_torpedo, advance_torpedoes, current_max_speed
+from game_core import GameData, SHIPS, advance_navigation, fire_deck_gun, set_engine_state, advance_systems, apply_damage, set_propulsion_mode, advance_sonar, set_sonar_mode, trigger_active_sonar, initialize_sonar_contacts, select_sonar_target, fire_torpedo, advance_torpedoes, current_max_speed
 
 
 class ShipDataTests(unittest.TestCase):
@@ -65,6 +65,29 @@ class CrewConditionTests(unittest.TestCase):
 
 
 class NavigationTests(unittest.TestCase):
+    def test_world_position_advances_with_ship_motion(self):
+        set_engine_state(self.data, True)
+        self.data.speed_level = 4
+        self.data.world_latitude = 54.5
+        self.data.world_longitude = 18.5
+        advance_navigation(self.data, 60, throttle_input=1)
+        self.assertNotEqual(self.data.world_longitude, 18.5)
+
+    def test_deck_gun_damages_selected_detected_surface_target(self):
+        self.data.sonar_contacts = [{
+            "id": "M1", "kind": "MERCHANT", "detected": True, "sunk": False,
+            "x_nm": 0.5, "y_nm": 0.0, "hull_percent": 100.0, "speed": 0.0,
+        }]
+        self.data.selected_target_id = "M1"
+        self.assertTrue(fire_deck_gun(self.data))
+        self.assertEqual(self.data.gun_ammo, 29)
+        self.assertEqual(self.data.sonar_contacts[0]["hull_percent"], 70.0)
+
+    def test_deck_gun_cannot_fire_underwater(self):
+        self.data.depth = 5
+        self.assertFalse(fire_deck_gun(self.data))
+        self.assertEqual(self.data.gun_ammo, 30)
+
     def setUp(self):
         self.data = GameData()
         self.data.set_boat("orzel")
