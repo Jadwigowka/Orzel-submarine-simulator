@@ -362,6 +362,38 @@ def _launcher(mesh, inner, outer, y, z):
     mesh.cylinder((inner - 0.18 * direction, y, z), (inner - 0.08 * direction, y, z), 0.07, (0.62, 0.20, 0.14), segments=10)
 
 
+
+def _build_deck():
+    """Model pokładu dostępny pieszo: poszycie, kiosk, relingi i działo."""
+    v, mesh = [], Mesh()
+    mesh.box(-14.8, 14.8, -0.55, 0.22, -1.78, 1.78, (0.18, 0.23, 0.25), 0.22)
+    _box(v, -14.2, 0.22, -1.55, 14.2, 0.30, 1.55, (0.28, 0.32, 0.31))
+    for x in range(-13, 14, 2):
+        _box(v, x, 0.302, -1.42, x + 0.035, 0.31, 1.42, (0.43, 0.45, 0.41))
+    for z in (-1.25, 1.25):
+        _box(v, -13.8, 0.31, z, 13.8, 0.34, z + 0.035, (0.48, 0.39, 0.23))
+    mesh.box(-1.25, 1.55, 0.28, 2.35, -0.92, 0.92, (0.25, 0.30, 0.31), 0.16)
+    _box(v, -1.05, 2.35, -0.72, 1.35, 2.48, 0.72, (0.16, 0.21, 0.23))
+    for z in (-0.62, 0.62):
+        _box(v, -0.92, 1.35, z, 1.18, 2.05, z + 0.08, (0.12, 0.17, 0.18))
+    mesh.cylinder((0.60, 0.31, -0.85), (0.60, 0.43, -0.85), 0.48, BRASS, segments=24)
+    mesh.cylinder((0.60, 0.43, -0.85), (0.60, 0.47, -0.85), 0.39, DARK_STEEL, segments=24)
+    mesh.cylinder((8.70, 0.31, 0.0), (8.70, 0.72, 0.0), 0.52, DARK_STEEL, segments=24)
+    mesh.cylinder((8.70, 0.72, 0.0), (8.70, 0.88, 0.0), 0.34, BRASS, segments=20)
+    mesh.cylinder((8.70, 0.83, 0.0), (10.45, 1.10, 0.0), 0.14, STEEL, segments=18)
+    for side in (-1, 1):
+        mesh.cylinder((8.45, 0.75, side * 0.42), (8.95, 0.75, side * 0.42), 0.045, BRASS, segments=8)
+    for z in (-1.48, 1.48):
+        for x in range(-14, 15, 2):
+            mesh.cylinder((x, 0.32, z), (x, 0.88, z), 0.035, STEEL, segments=8)
+        mesh.cylinder((-14.2, 0.88, z), (14.2, 0.88, z), 0.035, BRASS, segments=8)
+    for x in (-1.35, 1.65):
+        for z in (-1.0, 1.0):
+            mesh.cylinder((x, 0.35, z), (x, 1.05, z), 0.035, STEEL, segments=8)
+    v.extend(mesh.data)
+    return v
+
+
 class SubmarineInteriorRenderer:
     """Postać we wnętrzu, stanowiska i kamera (pierwszoosobowa lub przekrój)."""
 
@@ -398,7 +430,9 @@ class SubmarineInteriorRenderer:
         self.hatch_exit_duration = 1.45
         self.hatch_exit_start_y = self.position[1]
         self.hatch_exit_start_yaw = self.yaw
-        # Prośba do widoku gry: "exit", "map" albo "optics".
+        self.deck_entry_remaining = 0.0
+        self.deck_roll_phase = 0.0
+        # Prośba do widoku gry: "deck", "enter_submarine", "map" albo "optics".
         self.request = None
         if game_data is not None:
             ensure_inventory(game_data)
@@ -426,11 +460,12 @@ class SubmarineInteriorRenderer:
     def _scene(self):
         """Scena powstaje przy pierwszym użyciu danego trybu kamery."""
         if self.mode not in self.geometries:
-            self.geometries[self.mode] = self._geometry(_build_interior(
+            vertices = (_build_deck() if self.mode == "deck" else _build_interior(
                 cutaway=self.mode == "cutaway",
                 front_launchers=getattr(self.game_data, "front_torpedo_launchers", 4) or 0,
                 back_launchers=getattr(self.game_data, "back_torpedo_launchers", 0) or 0,
             ))
+            self.geometries[self.mode] = self._geometry(vertices)
         return self.geometries[self.mode]
 
     @staticmethod
@@ -566,6 +601,14 @@ class SubmarineInteriorRenderer:
             self.request = "map"
         elif key == "weapons":
             self.inventory_open = True
+        elif key == "deck_hatch":
+            if self.game_data.depth > 1.0:
+                self._say("WŁAZ ZABLOKOWANY: okręt jest pod wodą.", 4.0)
+            else:
+                self.request = "enter_submarine"
+        elif key == "deck_gun":
+            self.active_station = key
+            self._say("DZIAŁO POKŁADOWE — SPACJA: strzał, F: odejdź.", 4.0)
         elif key == "hatch":
             if self.game_data.depth > 1.0:
                 self._say("WŁAZ ZABLOKOWANY: okręt musi być wynurzony na powierzchnię.", 5.0)
@@ -616,10 +659,21 @@ class SubmarineInteriorRenderer:
             if getattr(self.game_data, "speed_level", 0) > 0:
                 self.yaw = self.hatch_exit_start_yaw + math.sin(progress * math.pi * 3.0) * 0.018
             if self.hatch_exit_remaining <= 0.0:
-                self.request = "exit"
+                self.mode = "deck"
+                self.level = 2
+                self.position = [0.60, 2.65, -1.48]
+                self.yaw, self.pitch = math.pi / 2, 0.0
+                self.deck_entry_remaining = 0.45
+                self.request = "deck"
             return
 
-        if self.mode != "first" or self.active_station or self.inventory_open:
+        if self.deck_entry_remaining > 0.0:
+            self.deck_entry_remaining = max(0.0, self.deck_entry_remaining - delta_time)
+            progress = 1.0 - self.deck_entry_remaining / 0.45
+            eased = progress * progress * (3.0 - 2.0 * progress)
+            self.position[1] = 2.65 - 0.70 * eased
+
+        if self.mode not in ("first", "deck") or self.active_station or self.inventory_open:
             self.is_moving = False
             self.is_running = False
             return
@@ -647,7 +701,24 @@ class SubmarineInteriorRenderer:
             self._follow_path(movement_speed * delta_time)
 
     def _move(self, dx, dz):
-        self.position[0], self.position[2] = layout.move(self.position[0], self.position[2], dx, dz, self.level)
+        if self.mode == "deck":
+            x, z = self.position[0], self.position[2]
+            steps = max(1, math.ceil(math.hypot(dx, dz) / 0.05))
+            sx, sz = dx / steps, dz / steps
+            for _ in range(steps):
+                nx = max(-14.0, min(14.0, x + sx))
+                nz = max(-1.28, min(1.28, z + sz))
+                tower = -1.18 <= nx <= 1.48 and -0.88 <= nz <= 0.88
+                gun = 8.15 <= nx <= 9.35 and -0.62 <= nz <= 0.62
+                if not tower and not gun:
+                    x, z = nx, nz
+                elif not (-1.18 <= nx <= 1.48 and -0.88 <= z <= 0.88) and not (8.15 <= nx <= 9.35 and -0.62 <= z <= 0.62):
+                    x = nx
+                elif not (-1.18 <= x <= 1.48 and -0.88 <= nz <= 0.88) and not (8.15 <= x <= 9.35 and -0.62 <= z <= 0.62):
+                    z = nz
+            self.position[0], self.position[2] = x, z
+        else:
+            self.position[0], self.position[2] = layout.move(self.position[0], self.position[2], dx, dz, self.level)
 
     def _follow_path(self, budget):
         while self.path and budget > 1e-6:
@@ -676,20 +747,25 @@ class SubmarineInteriorRenderer:
         if not width or not height:
             width, height = self.window.get_size()
         aspect = max(0.1, width / max(1, height))
-        if self.mode == "first":
+        if self.mode in ("first", "deck"):
             bob = 0.0
             sway = 0.0
             if self.is_moving:
                 amplitude = 0.075 if self.is_running else 0.042
                 bob = math.sin(self.walk_phase * 2.0) * amplitude
                 sway = math.sin(self.walk_phase * 0.5) * (0.025 if self.is_running else 0.012)
+            if self.mode == "deck":
+                speed_factor = min(1.0, float(getattr(self.game_data, "speed_level", 0)) / 4.0)
+                self.deck_roll_phase += 0.035 + speed_factor * 0.12
+                bob += math.sin(self.deck_roll_phase * 1.7) * (0.018 + speed_factor * 0.055)
+                sway += math.sin(self.deck_roll_phase * 0.8) * speed_factor * 0.035
             cp = (self.position[0] + sway, self.position[1] + bob, self.position[2])
             direction = (
                 math.cos(self.yaw) * math.cos(self.pitch),
                 math.sin(self.pitch),
                 math.sin(self.yaw) * math.cos(self.pitch),
             )
-            fov, far = (82.0 if self.is_running else 72.0), 40.0
+            fov, far = (82.0 if self.is_running else 74.0), 55.0 if self.mode == "deck" else 40.0
         else:
             target = (0.0, 0.0, 0.0)
             horizontal = math.cos(self.pitch + 0.55) * self.distance
@@ -714,7 +790,7 @@ class SubmarineInteriorRenderer:
         scene = self._scene()
         self.program["eye"] = tuple(cp)
         # Jaśniejsze, chłodniejsze światło poprawia czytelność ciasnych przedziałów.
-        self.program["ambient"] = 0.70 if self.mode == "first" else 0.80
+        self.program["ambient"] = 0.92 if self.mode == "deck" else (0.70 if self.mode == "first" else 0.80)
         self.ctx.screen.use()
         self.ctx.viewport = (0, 0, *self.ctx.screen.size)
         self.ctx.screen.clear(color_normalized=(0.018, 0.055, 0.075, 1.0), depth=1.0)
@@ -723,14 +799,15 @@ class SubmarineInteriorRenderer:
             with projector.activate():
                 self.program["offset"] = 0.0, 0.0, 0.0
                 scene.render(self.program)
-                if self.crew_geometry is not None and self.level == 0:
+                if self.crew_geometry is not None and self.level in (0, 2):
                     for walker in self.crew_walkers:
                         # Marynarz mijany w korytarzu nie może zasłonić całego obrazu.
                         if self.mode == "first" and math.hypot(
                                 walker["x"] - self.position[0], walker["z"] - self.position[2]) < 0.55:
                             continue
                         bob = abs(math.sin(walker["walk_phase"])) * 0.03
-                        self.program["offset"] = walker["x"], layout.FLOOR_Y + bob, walker["z"]
+                        crew_floor = 0.31 if self.level == 2 else layout.FLOOR_Y
+                        self.program["offset"] = walker["x"], crew_floor + bob, walker["z"]
                         self.crew_geometry.render(self.program)
         finally:
             self.ctx.disable(self.ctx.DEPTH_TEST)
