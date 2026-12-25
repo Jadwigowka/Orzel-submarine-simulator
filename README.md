@@ -112,7 +112,7 @@ If a 3D draw call fails, the game logs the error and returns to the 2.5D compati
 | `R` | Reset the active interior camera |
 | Cutaway `1`–`5` | Select navigation, periscope, engines, radio or torpedo station |
 
-The engine room must be started before external throttle keys `1`–`4` can increase speed. Use `F` near the engine station in first-person mode, or select station 3 in cutaway mode and press `F`. The periscope can be raised or lowered at its station, or by selecting station 2 in cutaway mode.
+The engine room must be started before external throttle keys `1`–`4` can increase speed. Use `F` near the engine station in first-person mode, or select station 3 in cutaway mode and press `F`. The periscope can be raised or lowered at its station, or by selecting station 2 in cutaway mode. In first-person interior mode, press `P` to enter the optical periscope view after raising it. The mouse rotates the view, the scroll wheel changes magnification, and `P` or `Esc` returns to the interior. The optical view is available only at depths up to 12 m.
 
 ## Historical commanders
 
