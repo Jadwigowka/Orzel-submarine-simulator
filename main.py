@@ -881,6 +881,8 @@ class GameView(arcade.View):
         self.map_message = 'Kliknij mapę, aby wyznaczyć punkt trasy.'
         self.time_scale = 1
         self.journal_open = False
+        self.help_open = False
+        self.help_tab = 0
         self.combat_event_cursor = len(data.combat_events)
         self.labels = TextLayer()
         self.notice = "MISJA: zatop oba statki handlowe i wróć do portu. G — uruchom silniki."
@@ -961,17 +963,35 @@ class GameView(arcade.View):
             self.renderer.on_mouse_scroll(x, y, scroll_x, scroll_y)
 
     def on_key_press(self, symbol, modifiers):
+        if self.help_open:
+            if symbol in (arcade.key.F1, arcade.key.ESCAPE):
+                self.help_open = False
+            elif symbol in (arcade.key.KEY_1, arcade.key.KEY_2, arcade.key.KEY_3):
+                self.help_tab = symbol - arcade.key.KEY_1
+            return
+        if symbol == arcade.key.F1:
+            self.help_open = True
+            return
         movement_keys = (
             arcade.key.UP, arcade.key.DOWN, arcade.key.LEFT, arcade.key.RIGHT,
             arcade.key.W, arcade.key.A, arcade.key.S, arcade.key.D
         )
         if symbol in movement_keys:
             if not self.map_active:
-                self.pressed_keys.add(symbol)
-                if (symbol in (arcade.key.W, arcade.key.UP) and not self.interior_active
-                        and self.speed_level == 0
-                        and self.data.interior_systems["engines"] == "PRACUJĄ"):
-                    self.speed_level = 1
+                helm = self.interior_active and self.interior_renderer and self.interior_renderer.helm_control
+                if helm and symbol in (arcade.key.W, arcade.key.UP):
+                    if self.data.interior_systems["engines"] == "PRACUJĄ":
+                        self.speed_level = min(4, self.speed_level + 1)
+                    else:
+                        self._notify("Najpierw uruchom silniki przy stanowisku maszynowym (F).")
+                elif helm and symbol in (arcade.key.S, arcade.key.DOWN):
+                    self.speed_level = max(0, self.speed_level - 1)
+                else:
+                    self.pressed_keys.add(symbol)
+                    if (symbol in (arcade.key.W, arcade.key.UP) and not self.interior_active
+                            and self.speed_level == 0
+                            and self.data.interior_systems["engines"] == "PRACUJĄ"):
+                        self.speed_level = 1
             return
 
         if symbol == arcade.key.F5:
@@ -988,6 +1008,8 @@ class GameView(arcade.View):
                 self._set_mouse_capture(True)
             elif self.interior_active:
                 self.interior_active = False
+                if self.interior_renderer:
+                    self.interior_renderer.helm_control = False
                 self.pressed_keys.clear()
             else:
                 self._set_mouse_capture(False)
@@ -1084,9 +1106,11 @@ class GameView(arcade.View):
                 self.engine_warning_timer = 3.0
             else:
                 self.speed_level = symbol - arcade.key.KEY_0
-        elif not self.interior_active and symbol == arcade.key.Q:
+        elif symbol == arcade.key.Q and (not self.interior_active or
+                (self.interior_renderer and self.interior_renderer.helm_control)):
             self.data.ballast_level = max(0.0, self.data.ballast_level - 5.0)
-        elif not self.interior_active and symbol == arcade.key.E:
+        elif symbol == arcade.key.E and (not self.interior_active or
+                (self.interior_renderer and self.interior_renderer.helm_control)):
             self.data.ballast_level = min(100.0, self.data.ballast_level + 5.0)
 
     def on_key_release(self, symbol, modifiers):
@@ -1184,7 +1208,11 @@ class GameView(arcade.View):
                 turn_input = 1 if error > 2.0 else -1 if error < -2.0 else 0
                 throttle_input = 1
         # We wnętrzu klawisze ruchu sterują postacią, a okręt płynie dalej.
-        if not self.data.autopilot and not self.interior_active:
+        helm_control = (
+            self.interior_active and self.interior_renderer
+            and self.interior_renderer.helm_control
+        )
+        if not self.data.autopilot and (not self.interior_active or helm_control):
             # Kąt świata rośnie zgodnie z ruchem wskazówek zegara (na sterburtę).
             if arcade.key.A in self.pressed_keys or arcade.key.LEFT in self.pressed_keys:
                 turn_input -= 1
