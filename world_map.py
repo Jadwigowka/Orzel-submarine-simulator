@@ -354,6 +354,56 @@ def local_to_world(data, x_nm, y_nm):
     return latitude, (longitude + 180.0) % 360.0 - 180.0
 
 
+def _at_sea(data, x_nm, y_nm, margin_nm=0.0):
+    points = [(x_nm, y_nm)]
+    if margin_nm:
+        points += [(x_nm + margin_nm * math.cos(a), y_nm + margin_nm * math.sin(a))
+                   for a in (i * math.tau / 8 for i in range(8))]
+    return all(is_sea(*local_to_world(data, *point)) for point in points)
+
+
+def keep_contacts_at_sea(data):
+    """Przenosi na najbliższą wodę kontakty, które wypadły na lądzie (inny port, starszy zapis)."""
+    for contact in data.sonar_contacts:
+        if contact.get("sunk") or _at_sea(data, contact["x_nm"], contact["y_nm"]):
+            continue
+        # Najpierw ta sama odległość od portu w innym kierunku (trudność misji się nie zmienia),
+        # potem coraz dalej od pierwotnego miejsca; w fiordach wystarcza jakakolwiek woda.
+        distance, bearing = math.hypot(contact["x_nm"], contact["y_nm"]), math.atan2(contact["y_nm"], contact["x_nm"])
+        options = [(distance * math.cos(bearing + turn), distance * math.sin(bearing + turn))
+                   for i in range(1, 13) for turn in (i * math.pi / 12, -i * math.pi / 12)]
+        options += [(contact["x_nm"] + radius * math.cos(i * math.tau / 24),
+                    contact["y_nm"] + radius * math.sin(i * math.tau / 24))
+                   for radius in range(1, 61) for i in range(24)]
+        others = [(item["x_nm"], item["y_nm"]) for item in data.sonar_contacts if item is not contact]
+        options = [point for point in options if math.hypot(*point) > 3.0
+                   and all(math.dist(point, other) > 1.0 for other in others)]
+        spot = next((p for p in options if _at_sea(data, *p, 2.0)), None) or next(
+            (p for p in options if _at_sea(data, *p)), None)
+        if spot:
+            contact["x_nm"], contact["y_nm"] = spot
+
+
+def course_clear_of_land(data, contact):
+    """Kurs [°] najbliższy obecnemu, na którym w ciągu 2 Mm nie ma lądu.
+
+    None — obecny kurs jest dobry; -1 — nie ma dokąd płynąć.
+    """
+    def clear(course, probes):
+        angle = math.radians(course)
+        return all(_at_sea(data, contact["x_nm"] + math.cos(angle) * d, contact["y_nm"] - math.sin(angle) * d)
+                   for d in probes)
+
+    offsets = [sign * angle for angle in range(20, 181, 20) for sign in (1, -1)]
+    for probes in ((0.1, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0), (0.1, 0.2, 0.3, 0.45, 0.6)):  # w ciasnej zatoce wystarczy bliższy zapas
+        if clear(contact["course"], probes):
+            return None
+        for offset in offsets:
+            if clear(contact["course"] + offset, probes):
+                return (contact["course"] + offset) % 360.0
+    return -1.0
+
+
 def world_to_local(data, latitude, longitude):
     """Odwrotność local_to_world; dokładna w obrębie akwenu wokół okrętu."""
     delta = (longitude - data.world_longitude + 180.0) % 360.0 - 180.0

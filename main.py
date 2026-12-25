@@ -13,7 +13,7 @@ from game_core import (GameData, autopilot_goal, compass_degrees, current_max_sp
                        initialize_sonar_contacts, teleport_near_nearest_enemy)
 from ship_commands import execute
 from ship_inventory import inventory_items
-from combat_ai import (PORT_RADIUS_NM, advance_enemies, is_hunted,
+from combat_ai import (log_combat_event, PORT_RADIUS_NM, advance_enemies, is_hunted,
                        mission_status, objective_text, port_distance)
 from historical_data import HISTORICAL_COMMANDERS, commander_matches_boat
 from save_system import save_game, load_game, SaveError, MAX_CAPTAIN_LENGTH
@@ -23,7 +23,7 @@ from periscope import (PeriscopeView, can_use_periscope, compass_bearing, contac
                        measure_range, MAX_FOV_DEGREES)
 from mine_warfare import ensure_mine_inventory, advance_minefields
 from chart_view import FACTION_COLORS, ChartView, format_position
-from world_map import (PORTS, distance_and_bearing, dock_at, ensure_world_position, nearby_port,
+from world_map import (PORTS, distance_and_bearing, dock_at, ensure_world_position, keep_contacts_at_sea, nearby_port,
                        port_position, rhumb_bearing, world_to_local,
                        ensure_campaign_calendar, advance_campaign_calendar)
 
@@ -829,6 +829,8 @@ class GameView(arcade.View):
         ensure_campaign_calendar(data)
         ensure_campaign_data(self.data)
         ensure_mine_inventory(self.data)
+        initialize_sonar_contacts(data)
+        keep_contacts_at_sea(data)
         if legacy_campaign:
             self.data.campaign_state["mission_selected"] = True
         self.background = arcade.load_texture(asset("assets/backgrounds/background_1.jpg"))
@@ -1511,17 +1513,7 @@ class GameView(arcade.View):
         if report:
             self._notify(report)
         for event in self.data.combat_events:
-            kind = event.get("kind")
-            if kind == "TORPEDO_HIT":
-                log_event(self.data, "Torpeda trafiła cel nawodny.", "WALKA")
-            elif kind == "SHELL":
-                log_event(self.data, "Okręt został ostrzelany przez eskortę.", "USZKODZENIA")
-            elif kind == "DEPTH_CHARGE":
-                log_event(self.data, "Eksplozja bomby głębinowej w pobliżu okrętu.", "ZAGROŻENIE")
-            elif kind == "GUN_HIT":
-                log_event(self.data, "Działo pokładowe trafiło cel nawodny.", "WALKA")
-            elif kind == "MINE_HIT":
-                log_event(self.data, "Mina morska uszkodziła jednostkę przeciwnika.", "MINOWANIE")
+            log_combat_event(self.data, event)
         self._navigate(delta_time)
         self._port_check -= delta_time
         if self._port_check <= 0.0 and port_distance(self.data) > 1.0:

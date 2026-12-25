@@ -5,6 +5,8 @@ import math
 from typing import Final
 
 from game_core import GameData, apply_damage
+from world_simulation import log_event
+from world_map import course_clear_of_land
 
 PORT_RADIUS_NM: Final = 0.5
 PORT_SAFE_ZONE_NM: Final = 1.5
@@ -69,6 +71,25 @@ def _attack(data: GameData, contact: dict, distance: float) -> None:
     data.combat_events.append({"kind": kind, "x_nm": data.position_x_nm, "y_nm": data.position_y_nm})
 
 
+def _avoid_land(data: GameData, contact: dict, delta_time: float) -> bool:
+    """Skręca jednostkę od brzegu; ma pierwszeństwo przed patrolem i pościgiem."""
+    if data.world_latitude is None:
+        return False
+    contact["land_check"] = contact.get("land_check", 0.0) - delta_time
+    if contact["land_check"] <= 0.0:
+        contact["land_check"] = 5.0
+        contact["clear_course"] = course_clear_of_land(data, contact)
+    hold = contact["land_hold"] = max(0.0, contact.get("land_hold", 0.0) - delta_time)
+    if contact.get("clear_course") is None:
+        return hold > 0.0  # po zwrocie chwilę trzyma kurs, by nie wracać od razu ku brzegowi
+    contact["land_hold"] = 60.0
+    if contact["clear_course"] < 0:
+        contact["speed"] = 0.0  # zamknięta zatoka: jednostka kotwiczy
+        return True
+    _steer(contact, contact["clear_course"], delta_time)
+    return True
+
+
 def advance_enemies(data: GameData, delta_time: float) -> None:
     """Eskorty tropią i atakują okręt, a statki handlowe uciekają."""
     if not math.isfinite(delta_time) or delta_time < 0:
@@ -100,6 +121,8 @@ def advance_enemies(data: GameData, delta_time: float) -> None:
         if alert <= 0:
             contact["speed"] = contact["patrol_speed"]
             # Na skraju akwenu jednostka zawraca ku jego środkowi.
+            if _avoid_land(data, contact, delta_time):
+                continue
             off_x, off_y = contact["x_nm"] - area_x, contact["y_nm"] - area_y
             if abs(off_x) > 45.0 or abs(off_y) > 21.0:
                 _steer(contact, _course_to(-off_x, -off_y), delta_time)
@@ -108,16 +131,30 @@ def advance_enemies(data: GameData, delta_time: float) -> None:
         to_y = contact.get("last_y_nm", contact["y_nm"]) - contact["y_nm"]
         if not escort:
             contact["speed"] = max(10.0, contact["patrol_speed"])
-            _steer(contact, _course_to(-to_x, -to_y), delta_time, 2.0)
+            if not _avoid_land(data, contact, delta_time):
+                _steer(contact, _course_to(-to_x, -to_y), delta_time, 2.0)
             continue
         if seen or math.hypot(to_x, to_y) > 0.2:
             contact["speed"] = 18.0
-            _steer(contact, _course_to(to_x, to_y), delta_time)
+            if not _avoid_land(data, contact, delta_time):
+                _steer(contact, _course_to(to_x, to_y), delta_time)
         else:
             contact["speed"] = 12.0
             contact["course"] = (contact["course"] + 1.5 * delta_time) % 360.0
         if seen and cooldown <= 0:
             _attack(data, contact, distance)
+
+
+def log_combat_event(data: GameData, event: dict) -> None:
+    """Wpis w dzienniku: kto, czym i z jakim skutkiem."""
+    name, sunk = event.get("target_id", "cel"), event.get("sunk")
+    weapon = {"TORPEDO_HIT": "Torpeda", "GUN_HIT": "Działo pokładowe", "MINE_HIT": "Mina"}.get(event.get("kind"))
+    if weapon:
+        log_event(data, f"{weapon}: {name} {'zatopiony' if sunk else 'trafiony'}.", "WALKA")
+    elif event.get("kind") == "SHELL":
+        log_event(data, f"Ostrzał artyleryjski eskorty. Kadłub: {data.hull_integrity:.0f}%.", "USZKODZENIA")
+    elif event.get("kind") == "DEPTH_CHARGE":
+        log_event(data, f"Bomby głębinowe w pobliżu okrętu. Kadłub: {data.hull_integrity:.0f}%.", "USZKODZENIA")
 
 
 def merchants_left(data: GameData) -> int:

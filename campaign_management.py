@@ -10,7 +10,7 @@ import math
 import arcade
 
 from ship_inventory import add_item, consume_item, ensure_inventory
-from world_map import port_position
+from world_map import keep_contacts_at_sea, port_position
 
 WIDTH, HEIGHT = 1280, 720
 BG = (7, 22, 34, 255)
@@ -656,6 +656,7 @@ class PortManagementView(arcade.View):
         self.data.campaign_state.update(minefields=[], intel_reports=[], navigation_route=[],
                                         navigation_route_index=0, has_left_port=False,
                                         area_x_nm=0.0, area_y_nm=0.0)
+        keep_contacts_at_sea(self.data)
         self.data.world_waypoint_port = None
         self.data.ballast_level = 0.0
         self.data.campaign_state["mission_selected"] = True

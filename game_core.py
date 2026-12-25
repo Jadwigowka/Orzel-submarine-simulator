@@ -372,7 +372,7 @@ SONAR_CONTACT_SCENARIO: Final[tuple[dict, ...]] = (
 def initialize_sonar_contacts(data: GameData) -> None:
     """Tworzy początkowy ruch jednostek dla prototypowej misji."""
     if not data.sonar_contacts:
-        data.sonar_contacts = [dict(contact) for contact in SONAR_CONTACT_SCENARIO]
+        data.sonar_contacts = [{"hull_percent": 100.0, "sunk": False, **contact} for contact in SONAR_CONTACT_SCENARIO]
 
 
 def teleport_near_nearest_enemy(data: GameData, distance_m: float = 75.0) -> tuple[bool, str]:
@@ -524,6 +524,7 @@ TORPEDO_RUN_SECONDS: Final = 1200.0
 TORPEDO_RANGE_NM: Final = TORPEDO_SPEED_KNOTS * TORPEDO_RUN_SECONDS / 3600.0
 TORPEDO_HIT_NM: Final = 10.0 / 1852.0  # promień bezpośredniego trafienia: 10 m
 MAX_ACTIVE_TORPEDOES: Final = 20
+HULL_HALF_LENGTH_NM: Final = {"MERCHANT": 55.0 / 1852.0, "ESCORT": 45.0 / 1852.0}
 SINK_REWARD: Final = {"MERCHANT": 1500, "ESCORT": 1000}
 
 
@@ -594,10 +595,55 @@ def fire_torpedo(data: GameData) -> bool:
     return True
 
 
+def sink_contact(data: GameData, contact: dict) -> None:
+    """Wspólny skutek zatopienia torpedą, działem i miną: nagroda i utrata celu."""
+    contact.update(hull_percent=0.0, sunk=True, speed=0.0, detected=False)
+    data.money += SINK_REWARD.get(contact.get("kind"), 0)
+    if data.selected_target_id == contact["id"]:
+        data.selected_target_id = None
+
+
+def _segment_distance(a, b, c, d) -> float:
+    """Najmniejsza odległość odcinków ab i cd."""
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+    def point(p, q, r):
+        dx, dy = r[0] - q[0], r[1] - q[1]
+        length = dx * dx + dy * dy
+        t = max(0.0, min(1.0, ((p[0] - q[0]) * dx + (p[1] - q[1]) * dy) / length)) if length else 0.0
+        return math.hypot(p[0] - q[0] - t * dx, p[1] - q[1] - t * dy)
+
+    if side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0:
+        return 0.0
+    return min(point(a, c, d), point(b, c, d), point(c, a, b), point(d, a, b))
+
+
+def _torpedo_victim(data: GameData, start, end, reach_nm: float) -> dict | None:
+    """Pierwsza jednostka na torze torpedy, niezależnie od wybranego celu."""
+    hits = []
+    for contact in data.sonar_contacts:
+        if contact.get("sunk", False):
+            continue
+        x, y = float(contact["x_nm"]), float(contact["y_nm"])
+        half = HULL_HALF_LENGTH_NM.get(contact.get("kind"), 0.0)
+        angle = math.radians(float(contact["course"]))
+        dx, dy = math.cos(angle) * half, -math.sin(angle) * half
+        if _segment_distance(start, end, (x - dx, y - dy), (x + dx, y + dy)) <= reach_nm:
+            hits.append((math.dist(start, (x, y)), contact["id"], contact))
+    return min(hits)[2] if hits else None
+
+
 def advance_torpedoes(data: GameData, delta_time: float) -> None:
     """Prowadzi torpedy po stałym kursie i sprawdza trafienie."""
     if not math.isfinite(delta_time) or delta_time < 0:
         raise ValueError("Czas symulacji torped musi być nieujemny i skończony")
+    if not data.active_torpedoes:
+        return
+    maintenance = getattr(data, "campaign_state", {}).get("maintenance", {})
+    launcher_condition = max(0.0, min(100.0, float(maintenance.get("Wyrzutnie torped", 100))))
+    accuracy = max(0.7, min(1.15, 0.9 + _crew_skill(data, "uzbrojenie") / 500.0))
+    accuracy *= 0.5 + 0.5 * launcher_condition / 100.0
     survivors = []
     for torpedo in data.active_torpedoes:
         start_x = float(torpedo["x_nm"])
@@ -609,39 +655,13 @@ def advance_torpedoes(data: GameData, delta_time: float) -> None:
         torpedo["x_nm"] = end_x
         torpedo["y_nm"] = end_y
         torpedo["remaining_seconds"] -= delta_time
-        target = next((item for item in data.sonar_contacts
-                       if item["id"] == torpedo["target_id"] and not item.get("sunk", False)), None)
+        target = _torpedo_victim(data, (start_x, start_y), (end_x, end_y), TORPEDO_HIT_NM * accuracy)
         if target is not None:
-            # Najmniejsza odległość celu od odcinka przebytego przez torpedę.
-            target_x = float(target["x_nm"])
-            target_y = float(target["y_nm"])
-            segment_x = end_x - start_x
-            segment_y = end_y - start_y
-            segment_length_sq = segment_x * segment_x + segment_y * segment_y
-            if segment_length_sq > 0.0:
-                projection = ((target_x - start_x) * segment_x
-                              + (target_y - start_y) * segment_y) / segment_length_sq
-                projection = max(0.0, min(1.0, projection))
-            else:
-                projection = 0.0
-            closest_x = start_x + projection * segment_x
-            closest_y = start_y + projection * segment_y
-            separation = math.hypot(target_x - closest_x, target_y - closest_y)
-            weapon_skill = _crew_skill(data, "uzbrojenie")
-            maintenance = getattr(data, "campaign_state", {}).get("maintenance", {})
-            launcher_condition = max(0.0, min(100.0, float(maintenance.get("Wyrzutnie torped", 100))))
-            accuracy = max(0.7, min(1.15, 0.9 + weapon_skill / 500.0))
-            accuracy *= 0.5 + 0.5 * launcher_condition / 100.0
-            if separation <= TORPEDO_HIT_NM * accuracy:
-                target["hull_percent"] = 0.0
-                target["sunk"] = True
-                target["detected"] = False
-                data.money += SINK_REWARD.get(target.get("kind"), 0)
-                data.combat_events.append({"kind": "TORPEDO_HIT", "x_nm": target_x, "y_nm": target_y})
-                if data.selected_target_id == target["id"]:
-                    data.selected_target_id = None
-                data.last_torpedo_message = "TRAFIENIE — " + target["id"] + " ZATOPIONY"
-                continue
+            sink_contact(data, target)
+            data.combat_events.append({"kind": "TORPEDO_HIT", "x_nm": float(target["x_nm"]), "y_nm": float(target["y_nm"]),
+                                       "target_id": target["id"], "sunk": True})
+            data.last_torpedo_message = "TRAFIENIE — " + target["id"] + " ZATOPIONY"
+            continue
         if torpedo["remaining_seconds"] > 0:
             survivors.append(torpedo)
         else:
@@ -678,8 +698,7 @@ def fire_deck_gun(data: GameData) -> bool:
     data.gun_cooldown = 8.0
     target["hull_percent"] = max(0.0, float(target.get("hull_percent", 100.0)) - 30.0)
     if target["hull_percent"] <= 0:
-        target["sunk"] = True
-        target["speed"] = 0.0
+        sink_contact(data, target)
         data.last_torpedo_message = f"DZIAŁO: {target['id']} zniszczony."
     else:
         data.last_torpedo_message = f"DZIAŁO: trafienie {target['id']}, kadłub {target['hull_percent']:.0f}%."
@@ -687,5 +706,7 @@ def fire_deck_gun(data: GameData) -> bool:
         "kind": "GUN_HIT",
         "x_nm": float(target["x_nm"]),
         "y_nm": float(target["y_nm"]),
+        "target_id": target["id"],
+        "sunk": bool(target.get("sunk")),
     })
     return True

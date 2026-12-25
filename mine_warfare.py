@@ -1,6 +1,7 @@
 """Prosta symulacja min morskich stawianych przez okręt podwodny."""
 import math
 
+from game_core import sink_contact
 from ship_inventory import MINES, consume_item, ensure_inventory
 
 MAX_MINES = 20
@@ -67,7 +68,7 @@ def advance_minefields(data, delta_seconds):
                     0.0, float(contact.get("hull_percent", 100.0)) - MINE_DAMAGE
                 )
                 if contact["hull_percent"] <= 0:
-                    contact["sunk"] = True
+                    sink_contact(data, contact)
                 mine["triggered"] = True
                 mine["triggered_by"] = contact.get("id")
                 data.combat_events.append({
@@ -75,5 +76,6 @@ def advance_minefields(data, delta_seconds):
                     "x_nm": mine["x_nm"],
                     "y_nm": mine["y_nm"],
                     "target_id": contact.get("id"),
+                    "sunk": bool(contact.get("sunk")),
                 })
                 break
