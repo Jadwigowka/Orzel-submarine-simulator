@@ -974,6 +974,11 @@ class GameView(arcade.View):
             if arcade.key.S in self.pressed_keys or arcade.key.DOWN in self.pressed_keys:
                 throttle_input -= 1
 
+        # WASD i strzałki są alternatywnymi klawiszami tych samych osi.
+        # Jednoczesne wciśnięcie obu wariantów nie może przekazać wartości 2.
+        turn_input = (turn_input > 0) - (turn_input < 0)
+        throttle_input = (throttle_input > 0) - (throttle_input < 0)
+
         if (turn_input or throttle_input) and self.data.interior_systems["engines"] != "PRACUJĄ":
             if self.data.autopilot:
                 self.data.autopilot = False
