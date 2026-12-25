@@ -7,6 +7,9 @@ import interior_layout as layout
 
 
 class LayoutTests(unittest.TestCase):
+    def test_running_is_faster_than_walking(self):
+        self.assertGreater(layout.RUN_SPEED, layout.WALK_SPEED)
+
     def test_rooms_are_contiguous_and_in_historical_order(self):
         for left, right in zip(layout.ROOMS, layout.ROOMS[1:]):
             self.assertEqual(left.x1, right.x0)
