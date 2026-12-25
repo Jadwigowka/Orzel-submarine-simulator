@@ -300,7 +300,8 @@ class SubmarineInteriorRenderer:
                 (-0.4, 0.58, 0.42),
                 (0.75, 1.10, 0.50),
             )
-            if any(math.hypot(new_x - ox, new_z - oz) < radius
+            # Sprawdzamy osie osobno, aby postać mogła ślizgać się wzdłuż przeszkód.
+            if any(math.hypot(new_x - ox, old_z - oz) < radius
                    for ox, oz, radius in obstacles):
                 new_x = old_x
             if any(math.hypot(new_x - ox, new_z - oz) < radius
