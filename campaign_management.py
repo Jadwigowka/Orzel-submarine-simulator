@@ -730,6 +730,7 @@ class PortManagementView(arcade.View):
                     ("Zmęczenie", f"{selected.get('fatigue', 0):.0f}%"),
                     ("Zdrowie", f"{selected.get('health', 100):.0f}%"),
                     ("Żołd / rejs", f"{selected.get('salary', 0)} zł"),
+                    ("Przydzielona wachta", selected.get("assigned_watch", selected.get("watch", "automatyczna"))),
                 )
                 for index, (label, value) in enumerate(stats):
                     column = index % 2
