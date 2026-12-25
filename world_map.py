@@ -36,6 +36,17 @@ PORTS = {
     "Tarent": (40.4644, 17.2470, "Włochy"),
     "Pireus": (37.9420, 23.6465, "Grecja"),
     "Konstanca": (44.1598, 28.6348, "Rumunia"),
+    "Murmańsk": (68.9585, 33.0827, "ZSRR"),
+    "Archangielsk": (64.5393, 40.5187, "ZSRR"),
+    "Sewastopol": (44.6167, 33.5254, "ZSRR"),
+    "Stambuł": (41.0082, 28.9784, "Turcja"),
+    "Lizbona": (38.7223, -9.1393, "Portugalia"),
+    "Casablanca": (33.5731, -7.5898, "Maroko"),
+    "Reykjavik": (64.1466, -21.9426, "Islandia"),
+    "Lorient": (47.7483, -3.3702, "Francja"),
+    "Bordeaux": (44.8378, -0.5792, "Francja"),
+    "Aleksandria": (31.2001, 29.9187, "Egipt"),
+    "Cagliari": (39.2238, 9.1217, "Włochy"),
 }
 
 # Historycznie istotne bazy i kotwicowiska morskie Europy; status zależy od daty kampanii.
