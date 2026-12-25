@@ -172,7 +172,12 @@ def current_max_speed(data: GameData) -> float:
     crew_factor = max(0.90, min(1.05, 1.0 + (mechanic_skill - 50.0) / 1000.0))
     battery_condition = max(0.0, min(100.0, float(maintenance.get("Akumulatory", 100))))
     battery_factor = 0.75 + 0.25 * battery_condition / 100.0 if data.electric_motor or data.depth > 1.0 else 1.0
-    return base * condition_factor * crew_factor * battery_factor
+    world = state.get("world", {}) if isinstance(state, dict) else {}
+    weather = world.get("weather", "clear")
+    weather_factor = {"clear": 1.0, "cloudy": 1.0, "rain": 0.94, "fog": 0.97, "storm": 0.78}.get(weather, 1.0)
+    temperature = float(world.get("engine_temperature", 25.0))
+    heat_factor = max(0.65, 1.0 - max(0.0, temperature - 90.0) * 0.007)
+    return base * condition_factor * crew_factor * battery_factor * weather_factor * heat_factor
 
 
 # Ląd i pirs portu [Mm]: x_min, x_max, y_min, y_max, z zapasem na kadłub.
@@ -367,7 +372,8 @@ def advance_sonar(data: GameData, delta_time: float) -> None:
         return
     scan_step = data.sonar_scan_timer
     data.sonar_scan_timer = 0.0
-    own_noise = (data.speed_level * 1.1) + (
+    world_state = getattr(data, "campaign_state", {}).get("world", {})
+    own_noise = (data.speed_level * 1.1) + float(world_state.get("noise_level", 0.0)) + (
         1.8 if not data.electric_motor and data.depth <= 1.0
         and data.interior_systems.get("engines") == "PRACUJĄ" else 0.0
     )
