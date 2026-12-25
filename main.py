@@ -263,6 +263,8 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
             if missing:
                 self.message = "Uzupełnij: " + ", ".join(missing) + "."
                 return
+            ensure_campaign_data(self.game_data)
+            self.game_data.campaign_state["mission_selected"] = True
             self.window.show_view(GameView(self.game_data))
 
         @self.back_button.event("on_click")
@@ -1572,6 +1574,7 @@ class PauseView(MenuPanelView):
 
 class MissionEndView(MenuPanelView):
     def __init__(self, data, won):
+        record_mission(data, "WON" if won else "LOST")
         escorts = sum(1 for item in data.sonar_contacts if item["kind"] == "ESCORT" and item.get("sunk"))
         merchants = sum(1 for item in data.sonar_contacts if item["kind"] == "MERCHANT" and item.get("sunk"))
         minutes = int(data.game_minutes)
@@ -1581,8 +1584,13 @@ class MissionEndView(MenuPanelView):
              "Okręt wrócił do portu po wykonaniu zadania." if won else "Okręt nie wrócił z patrolu.",
              f"Zatopione statki handlowe: {merchants}   |   eskorty: {escorts}",
              f"Czas misji: {minutes // 60:02d}:{minutes % 60:02d}   |   Kadłub: {data.hull_integrity:.0f}%   |   Środki: {data.money} zł"],
-            (("NOWA GRA", lambda: self.window.show_view(GameCreation(GameData()))),
-             ("MENU GŁÓWNE", lambda: self.window.show_view(MainMenu()))),
+            ((("BAZA MORSKA", lambda: self.window.show_view(
+                  PortManagementView(data, GameView(data)))),
+              ("NOWA GRA", lambda: self.window.show_view(GameCreation(GameData()))),
+              ("MENU GŁÓWNE", lambda: self.window.show_view(MainMenu())))
+             if won else
+             (("NOWA GRA", lambda: self.window.show_view(GameCreation(GameData()))),
+              ("MENU GŁÓWNE", lambda: self.window.show_view(MainMenu())))),
             (140, 230, 175, 255) if won else (240, 120, 100, 255),
         )
 
