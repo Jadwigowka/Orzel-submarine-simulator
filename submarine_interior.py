@@ -106,6 +106,35 @@ def _build_interior(cutaway=False, front_launchers=4, back_launchers=0):
         _box(v, x - 0.12, -1.48, -1.82, x + 0.12, 1.82, -0.55, (0.38, 0.40, 0.36))
         _box(v, x - 0.12, -1.48, 0.55, x + 0.12, 1.82, 1.78, (0.38, 0.40, 0.36))
         _box(v, x - 0.12, 0.35, -0.55, x + 0.12, 1.82, 0.55, (0.38, 0.40, 0.36))
+    # Wzmocnione ramy przejść przez grodzie, z progami i oznaczeniami.
+    for x in (-6.2, -2.4, 2.0, 6.0):
+        _box(v, x - 0.17, -1.48, -0.68, x + 0.17, 0.42, -0.55, (0.50, 0.49, 0.42))
+        _box(v, x - 0.17, -1.48, 0.55, x + 0.17, 0.42, 0.68, (0.50, 0.49, 0.42))
+        _box(v, x - 0.17, 0.28, -0.68, x + 0.17, 0.42, 0.68, (0.50, 0.49, 0.42))
+        _box(v, x - 0.20, -1.48, -0.55, x + 0.20, -1.38, 0.55, (0.58, 0.48, 0.29))
+        # Uchwyty i blokady grodziowe po obu stronach przejścia.
+        round_parts.cylinder((x - 0.19, -0.32, -0.48), (x + 0.19, -0.32, -0.48),
+                             0.055, (0.68, 0.58, 0.34), segments=12)
+        round_parts.cylinder((x - 0.19, -0.32, 0.48), (x + 0.19, -0.32, 0.48),
+                             0.055, (0.68, 0.58, 0.34), segments=12)
+    # Antypoślizgowe pasy na podłodze i niskie poręcze przy przejściach.
+    for x in (-8.8, -7.8, -5.0, -3.8, -1.2, 0.0, 2.8, 4.0, 5.2, 7.4, 8.6):
+        _box(v, x, -1.465, -0.48, x + 0.10, -1.445, 0.48, (0.38, 0.40, 0.37))
+    for z in (-1.62, 1.62):
+        round_parts.cylinder((-9.4, -0.78, z), (9.4, -0.78, z),
+                             0.045, (0.48, 0.50, 0.45), segments=10)
+        round_parts.cylinder((-9.4, -0.68, z), (9.4, -0.68, z),
+                             0.035, (0.60, 0.42, 0.25), segments=10)
+    # Czerwony przewód awaryjny i zawory odcinające wzdłuż kadłuba.
+    round_parts.cylinder((-9.5, 1.20, -1.48), (9.5, 1.20, -1.48),
+                         0.055, (0.62, 0.16, 0.12), segments=10)
+    for x in (-7.8, -3.8, 0.4, 4.4, 8.2):
+        round_parts.cylinder((x, -0.95, -1.43), (x, -0.35, -1.43),
+                             0.035, (0.70, 0.58, 0.30), segments=10)
+        round_parts.cylinder((x - 0.22, -0.35, -1.43), (x + 0.22, -0.35, -1.43),
+                             0.025, (0.70, 0.58, 0.30), segments=10)
+        round_parts.cylinder((x, -0.35, -1.65), (x, -0.35, -1.21),
+                             0.025, (0.70, 0.58, 0.30), segments=10)
     # Wyrzutnie dziobowe zależą od wybranego typu okrętu.
     tube_positions = (-1.25, -0.42, 0.42, 1.25)
     for z in tube_positions[:max(0, min(4, front_launchers))]:
