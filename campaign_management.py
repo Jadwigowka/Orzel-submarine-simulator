@@ -118,24 +118,74 @@ def ensure_campaign_data(data) -> None:
             data.crew[member_id] = _new_member(member_id, name, rank, role, salary, specialty)
             index += 1
 
+    for member_id, member in list(data.crew.items()):
+        if not isinstance(member, dict) or "role" not in member:
+            del data.crew[member_id]
+            continue
+        member.setdefault("name", "Nieznany marynarz")
+        member.setdefault("rank", "Marynarz")
+        member.setdefault("salary", 25)
+        member.setdefault("specialty", "ogólne")
+        member.setdefault("officer", False)
+        member.setdefault("experience", 0)
+        member.setdefault("skill", 45)
+        member.setdefault("morale", 75)
+        member.setdefault("fatigue", 0)
+        member.setdefault("health", 100)
+        for field in ("skill", "morale", "fatigue", "health"):
+            try:
+                member[field] = max(0, min(100, float(member[field])))
+            except (TypeError, ValueError):
+                member[field] = 50.0
+        try:
+            member["salary"] = max(0, int(member["salary"]))
+        except (TypeError, ValueError):
+            member["salary"] = 25
+
     state = getattr(data, "campaign_state", None)
     if not isinstance(state, dict):
         state = {}
-        data.campaign_state = state
-    state.setdefault("supplies", {"food": 75, "spare_parts": 2, "medical": 4})
-    state.setdefault("maintenance", {
+    data.campaign_state = state
+    default_supplies = {"food": 75, "spare_parts": 2, "medical": 4}
+    supplies = state.get("supplies")
+    if not isinstance(supplies, dict):
+        supplies = {}
+    for key, default in default_supplies.items():
+        try:
+            supplies[key] = max(0, int(supplies.get(key, default)))
+        except (TypeError, ValueError):
+            supplies[key] = default
+    state["supplies"] = supplies
+    default_maintenance = {
         "Silniki diesla": 100, "Silniki elektryczne": 100,
         "Akumulatory": 100, "Peryskop": 100, "Hydrofony": 100,
         "Radiostacja": 100, "Wyrzutnie torped": 100,
-    })
-    state.setdefault("mission_id", "convoy")
-    state.setdefault("mission_selected", False)
-    state.setdefault("mission_history", [])
-    state.setdefault("missions_completed", 0)
-    state.setdefault("days_at_sea", 0)
-    state.setdefault("total_earned", 0)
-    state.setdefault("next_member_id", len(data.crew) + 1)
-    state.setdefault("campaign_day", 1)
+    }
+    maintenance = state.get("maintenance")
+    if not isinstance(maintenance, dict):
+        maintenance = {}
+    for key, default in default_maintenance.items():
+        try:
+            maintenance[key] = max(0.0, min(100.0, float(maintenance.get(key, default))))
+        except (TypeError, ValueError):
+            maintenance[key] = default
+    state["maintenance"] = maintenance
+    if state.get("mission_id") not in MISSIONS:
+        state["mission_id"] = "convoy"
+    state["mission_selected"] = bool(state.get("mission_selected", False))
+    if not isinstance(state.get("mission_history"), list):
+        state["mission_history"] = []
+    for key, default in (("missions_completed", 0), ("days_at_sea", 0),
+                         ("total_earned", 0), ("campaign_day", 1),
+                         ("next_member_id", len(data.crew) + 1)):
+        try:
+            state[key] = max(0, int(state.get(key, default)))
+        except (TypeError, ValueError):
+            state[key] = default
+    try:
+        state["food_clock"] = max(0.0, float(state.get("food_clock", 0.0))) % 60.0
+    except (TypeError, ValueError):
+        state["food_clock"] = 0.0
 
 
 def crew_members(data) -> list[dict]:
@@ -143,7 +193,7 @@ def crew_members(data) -> list[dict]:
     return sorted(
         [member for member in data.crew.values()
          if isinstance(member, dict) and "role" in member],
-        key=lambda member: (not member.get("officer", False), member.get("role", ""), member.get("name", "")),
+        key=lambda member: (not bool(member.get("officer", False)), str(member.get("role", "")), str(member.get("name", ""))),
     )
 
 
