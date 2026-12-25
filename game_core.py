@@ -142,11 +142,34 @@ def compass_degrees(heading_degrees: float) -> float:
 MAX_TURN_RATE_DEGREES: Final = 6.0
 
 
+def _crew_skill(data: GameData, specialty: str) -> float:
+    """Średnia umiejętność obsady specjalistycznej; neutralna bez specjalisty."""
+    members = getattr(data, "crew", {})
+    if not isinstance(members, dict):
+        return 50.0
+    values = [
+        float(member.get("skill", 50))
+        for member in members.values()
+        if isinstance(member, dict)
+        and (member.get("specialty") == specialty
+             or specialty in str(member.get("role", "")).lower())
+    ]
+    return sum(values) / len(values) if values else 50.0
+
+
 def current_max_speed(data: GameData) -> float:
-    """Prędkość maksymalna: nawodna albo podwodna (ostatnia w specyfikacji)."""
+    """Prędkość zależy od stanu napędu i kompetencji mechaników."""
     if not data.speed:
         return 0.0
-    return float(data.speed[-1] if data.depth > 1.0 else data.speed[0])
+    base = float(data.speed[-1] if data.depth > 1.0 else data.speed[0])
+    state = getattr(data, "campaign_state", {})
+    maintenance = state.get("maintenance", {}) if isinstance(state, dict) else {}
+    system = "Silniki elektryczne" if data.electric_motor or data.depth > 1.0 else "Silniki diesla"
+    condition = max(0.0, min(100.0, float(maintenance.get(system, 100))))
+    mechanic_skill = _crew_skill(data, "mechanika")
+    condition_factor = 0.65 + 0.35 * condition / 100.0
+    crew_factor = 0.95 + max(0.0, mechanic_skill - 50.0) / 1000.0
+    return base * condition_factor * crew_factor
 
 
 # Ląd i pirs portu [Mm]: x_min, x_max, y_min, y_max, z zapasem na kadłub.
@@ -202,8 +225,11 @@ def advance_navigation(
         return
 
     speed_ratio = current_speed / max(1.0, max_speed)
+    navigator_skill = _crew_skill(data, "nawigacja")
+    steering_bonus = 0.95 + max(0.0, navigator_skill - 50.0) / 1000.0
     data.heading_degrees = (
-        data.heading_degrees + turn_input * MAX_TURN_RATE_DEGREES * max(0.25, speed_ratio) * delta_time
+        data.heading_degrees + turn_input * MAX_TURN_RATE_DEGREES
+        * steering_bonus * max(0.25, speed_ratio) * delta_time
     ) % 360.0
 
     if throttle_input:
@@ -349,13 +375,17 @@ def advance_sonar(data: GameData, delta_time: float) -> None:
             continue
         distance = math.hypot(float(contact["x_nm"]) - data.position_x_nm,
                               float(contact["y_nm"]) - data.position_y_nm)
+        sonar_skill = _crew_skill(data, "sonar")
         passive_range = max(1.5, 7.0 + float(contact["noise"]) * 2.5 - own_noise * 1.4)
+        passive_range *= 0.9 + sonar_skill / 500.0
         active_detected = data.active_ping_timer > 0 and distance <= 18.0
         passive_detected = data.sonar_mode == "PASSIVE" and distance <= passive_range
         # Obserwatorzy na mostku albo peryskop.
         sighted = data.depth <= PERISCOPE_DEPTH_M and distance <= LOOKOUT_RANGE_NM
         if active_detected or passive_detected or sighted:
-            contact["confidence"] = min(100.0, float(contact["confidence"]) + scan_step * 18.0)
+            contact["confidence"] = min(
+                100.0, float(contact["confidence"]) + scan_step * (15.0 + sonar_skill * 0.06)
+            )
         else:
             contact["confidence"] = max(0.0, float(contact["confidence"]) - scan_step * 2.5)
         contact["detected"] = contact["confidence"] >= 25.0
