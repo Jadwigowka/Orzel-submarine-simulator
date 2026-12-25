@@ -247,6 +247,21 @@ def promote_member(data, member_id: str | None) -> tuple[bool, str]:
     return True, f"Awansowano {member.get('name', 'marynarza')}."
 
 
+def assign_role(data, member_id: str | None) -> tuple[bool, str]:
+    ensure_campaign_data(data)
+    member = data.crew.get(member_id)
+    if not isinstance(member, dict):
+        return False, "Najpierw wybierz członka załogi."
+    if member.get("role") == "Dowódca":
+        return False, "Funkcja dowódcy jest przypisana do kapitana kampanii."
+    roles = OFFICER_ROLES if member.get("officer") else SAILOR_ROLES
+    current = next((index for index, role in enumerate(roles)
+                    if role[0] == member.get("role")), -1)
+    role, rank, salary, specialty = roles[(current + 1) % len(roles)]
+    member.update({"role": role, "rank": rank, "salary": salary, "specialty": specialty})
+    return True, f"Nowy przydział: {member.get('name', 'marynarz')} — {role}."
+
+
 def dismiss_member(data, member_id: str | None) -> tuple[bool, str]:
     member = data.crew.get(member_id)
     if not isinstance(member, dict):
@@ -412,6 +427,11 @@ def record_mission(data, outcome: str) -> None:
     state["total_earned"] += reward
     if outcome == "WON":
         state["missions_completed"] += 1
+    for member in crew_members(data):
+        member["experience"] = int(member.get("experience", 0)) + (1 if outcome == "WON" else 0)
+        if outcome == "WON":
+            member["skill"] = min(100, float(member.get("skill", 45)) + 1.5)
+            member["morale"] = min(100, float(member.get("morale", 75)) + 4)
     state["mission_history"].append({
         "day": state.get("campaign_day", 1),
         "mission": mission["name"],
@@ -499,6 +519,7 @@ class PortManagementView(arcade.View):
                 (245, 82, 205, 42, "ZACIĄG: OFICER", lambda: self._notify(*hire_member(self.data, True))),
                 (460, 82, 175, 42, "AWANSUJ", lambda: self._notify(*promote_member(self.data, self.selected_member_id))),
                 (645, 82, 175, 42, "ZWOLNIJ", lambda: self._notify(*dismiss_member(self.data, self.selected_member_id))),
+                (830, 82, 220, 42, "ZMIEN STANOWISKO", lambda: self._notify(*assign_role(self.data, self.selected_member_id))),
             ]
         if self.tab == "supplies":
             return [
