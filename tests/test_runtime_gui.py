@@ -197,6 +197,14 @@ class FirstPersonTests(GuiTestCase):
         self.assertEqual(self.interior.nearby_station().key, "deck_gun")
         self.press(K.F)
         self.assertEqual(self.interior.active_station, "deck_gun")
+        contact = self.data.sonar_contacts[0]
+        self.data.position_x_nm = 3.0
+        contact.update(x_nm=3.5, y_nm=0.0, detected=True, confidence=100.0)
+        self.data.selected_target_id = contact["id"]
+        before_ammo = self.data.gun_ammo
+        self.press(K.SPACE)
+        self.assertEqual(self.data.gun_ammo, before_ammo - 1)
+        self.assertGreater(self.interior.deck_gun_recoil, 0.0)
         self.draw()
 
     def test_cursor_returns_after_every_overlay(self):
