@@ -42,6 +42,13 @@ class WorldMapTests(unittest.TestCase):
                 self.assertIn(faction, {"ALLIED", "AXIS", "SOVIET", "NEUTRAL"})
                 self.assertTrue(role)
 
+    def test_naval_bases_are_valid_navigation_destinations(self):
+        from world_map import NAVAL_BASES
+        for name, (latitude, longitude, country, faction, role) in NAVAL_BASES.items():
+            with self.subTest(base=name):
+                self.assertIn(name, PORTS)
+                self.assertEqual(port_position(name), (latitude, longitude))
+
 
 if __name__ == "__main__":
     unittest.main()
