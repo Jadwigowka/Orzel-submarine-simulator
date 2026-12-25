@@ -371,6 +371,10 @@ def advance_sonar(data: GameData, delta_time: float) -> None:
         1.8 if not data.electric_motor and data.depth <= 1.0
         and data.interior_systems.get("engines") == "PRACUJĄ" else 0.0
     )
+    sonar_skill = _crew_skill(data, "sonar")
+    maintenance = getattr(data, "campaign_state", {}).get("maintenance", {})
+    hydrophone_condition = max(0.0, min(100.0, float(maintenance.get("Hydrofony", 100))))
+    periscope_condition = max(0.0, min(100.0, float(maintenance.get("Peryskop", 100))))
     for contact in data.sonar_contacts:
         if contact.get("sunk", False):
             contact["confidence"] = 0.0
@@ -378,12 +382,8 @@ def advance_sonar(data: GameData, delta_time: float) -> None:
             continue
         distance = math.hypot(float(contact["x_nm"]) - data.position_x_nm,
                               float(contact["y_nm"]) - data.position_y_nm)
-        sonar_skill = _crew_skill(data, "sonar")
         passive_range = max(1.5, 7.0 + float(contact["noise"]) * 2.5 - own_noise * 1.4)
         passive_range *= 0.9 + sonar_skill / 500.0
-        maintenance = getattr(data, "campaign_state", {}).get("maintenance", {})
-        hydrophone_condition = max(0.0, min(100.0, float(maintenance.get("Hydrofony", 100))))
-        periscope_condition = max(0.0, min(100.0, float(maintenance.get("Peryskop", 100))))
         passive_range *= 0.5 + 0.5 * hydrophone_condition / 100.0
         active_detected = data.active_ping_timer > 0 and distance <= 18.0
         passive_detected = data.sonar_mode == "PASSIVE" and distance <= passive_range
