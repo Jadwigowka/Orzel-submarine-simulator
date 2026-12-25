@@ -1,4 +1,13 @@
+import sys
+import types
 import unittest
+
+try:
+    import arcade  # noqa: F401
+except ModuleNotFoundError:
+    arcade_stub = types.ModuleType("arcade")
+    arcade_stub.View = object
+    sys.modules["arcade"] = arcade_stub
 
 from game_core import GameData, current_max_speed
 from combat_ai import mission_status, objective_text
