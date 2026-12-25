@@ -1160,6 +1160,7 @@ class GameView(arcade.View):
             arcade.key.SPACE: ("torpedo_fire", None),
         },
         "radio": {arcade.key.G: ("radio_toggle", None)},
+        "deck_gun": {arcade.key.SPACE: ("gun_fire", None), arcade.key.G: ("gun_fire", None)},
     }
     TURN_KEYS = (arcade.key.A, arcade.key.D, arcade.key.LEFT, arcade.key.RIGHT)
     WALK_KEYS = TURN_KEYS + (
@@ -1204,13 +1205,13 @@ class GameView(arcade.View):
         elif symbol == arcade.key.P:
             self._enter_periscope()
         elif symbol == arcade.key.O:
-            interior.go_to("hatch")
+            interior.go_to("deck_hatch" if interior.mode == "deck" else "hatch")
         elif symbol == arcade.key.K:
             self._enter_tower()
         elif symbol == arcade.key.R:
             interior.reset_camera()
         elif symbol in (arcade.key.G, arcade.key.V, arcade.key.H, arcade.key.J, arcade.key.T,
-                        arcade.key.U, arcade.key.SPACE, arcade.key.Q, arcade.key.E):
+                        arcade.key.U, arcade.key.SPACE, arcade.key.Q, arcade.key.E) and interior.mode != "deck":
             interior._say("Tę czynność wykonasz przy odpowiednim stanowisku: podejdź i naciśnij F.", 3.0)
 
     def _leave_interior(self, text):
@@ -1235,6 +1236,9 @@ class GameView(arcade.View):
         self.pressed_keys.clear()
         # Powrót z pokładu odbywa się przez kiosk, nie w miejscu starej kamery.
         self.interior_renderer.hatch_exit_remaining = 0.0
+        self.interior_renderer.deck_entry_remaining = 0.0
+        self.interior_renderer.set_mode("first")
+        self.interior_renderer.level = 1
         self.interior_renderer.place_at("ladder_down", face=False)
         return True
 
@@ -1250,11 +1254,19 @@ class GameView(arcade.View):
         if request == "map":
             self.map_active = True
             self.pressed_keys.clear()
-        elif request == "exit":
-            if self.data.speed_level > 0:
-                self._leave_interior("Wyszedłeś przez właz na pokład podczas ruchu okrętu.")
-            else:
-                self._leave_interior("Wyszedłeś przez właz kiosku na pokład. Okręt stoi na powierzchni.")
+        elif request == "deck":
+            self.interior_active = True
+            self.map_active = False
+            self.periscope_active = False
+            self.cursor_free = False
+            self.pressed_keys.clear()
+            self.interior_renderer._say(
+                "POKŁAD OKRĘTU — WASD: ruch, SHIFT: bieg, F przy włazie: powrót, F przy dziale: obsługa.",
+                7.0,
+            )
+        elif request == "enter_submarine":
+            self._enter_interior()
+            self.interior_renderer._say("Wróciłeś do kiosku. Drabinka prowadzi do centrali.", 4.0)
 
     EXTERIOR_KEYS = {
         arcade.key.G: ("engine_toggle", None), arcade.key.V: ("propulsion_toggle", None),
@@ -1403,6 +1415,7 @@ class GameView(arcade.View):
         "torpedoes": ((arcade.key.U, "U  UZBRÓJ"), (arcade.key.T, "T  NASTĘPNY CEL"), (arcade.key.SPACE, "SPACJA  OGNIA"),
                       (arcade.key.F, "F  ODEJDŹ")),
         "radio": ((arcade.key.G, "G  WŁĄCZ/WYŁĄCZ"), (arcade.key.F, "F  ODEJDŹ")),
+        "deck_gun": ((arcade.key.SPACE, "SPACJA  STRZAŁ"), (arcade.key.F, "F  ODEJDŹ")),
     }
 
     def _panel_buttons(self):
@@ -1980,6 +1993,9 @@ class GameView(arcade.View):
                     aim += f"   |   KURS TORPEDY {compass_degrees(solution[0]):03.0f}°, BIEG {solution[1] / 60:.1f} min"
             return (f"WYRZUTNIE: {systems['torpedoes']}   |   TORPEDY {data.torpedos_in_magazine}/{data.max_torpedo_in_magazine}"
                     f"   |   W BIEGU: {len(data.active_torpedoes)}", aim)
+        if station == "deck_gun":
+            return (f"DZIAŁO POKŁADOWE — AMUNICJA: {data.gun_ammo}",
+                    "SPACJA: strzał | F: opuszczenie stanowiska")
         reports = data.campaign_state.get("intel_reports", [])
         return (f"RADIOSTACJA: {systems['radio']}   |   antena działa do 12 m zanurzenia",
                 reports[-1]["text"] if reports else "Brak meldunków wywiadu.")
@@ -1997,7 +2013,7 @@ class GameView(arcade.View):
             f"{data.depth:.0f} m   KADŁUB {data.hull_integrity:.0f}%   ZALANIE {data.flooding_percent:.0f}%   "
             f"TLEN {data.oxygen_percent:.0f}%   CZAS x{self.time_scale}", 38, 662, muted, 11)
         self._draw_alerts(590)
-        station = interior.nearby_station() if interior.mode == "first" else None
+        station = interior.nearby_station() if interior.mode in ("first", "deck") else None
         if interior.active_station:
             title = next(item.name for item in interior.stations if item.key == interior.active_station)
             draw_panel(90, 22, 1100, 128)
