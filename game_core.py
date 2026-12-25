@@ -370,6 +370,49 @@ def initialize_sonar_contacts(data: GameData) -> None:
         data.sonar_contacts = [dict(contact) for contact in SONAR_CONTACT_SCENARIO]
 
 
+def teleport_near_nearest_enemy(data: GameData, distance_m: float = 75.0) -> tuple[bool, str]:
+    """Teleportuje okręt w pobliże najbliższej eskorty; dystanse świata są w milach morskich."""
+    if not math.isfinite(distance_m) or distance_m <= 0 or distance_m > 100:
+        raise ValueError("Odległość teleportacji musi być większa od 0 i nie większa niż 100 m.")
+    enemies = [
+        contact for contact in data.sonar_contacts
+        if contact.get("kind") == "ESCORT" and not contact.get("sunk", False)
+    ]
+    if not enemies:
+        return False, "Brak aktywnych wrogich okrętów na mapie."
+    target = min(
+        enemies,
+        key=lambda contact: math.hypot(
+            float(contact["x_nm"]) - data.position_x_nm,
+            float(contact["y_nm"]) - data.position_y_nm,
+        ),
+    )
+    dx = data.position_x_nm - float(target["x_nm"])
+    dy = data.position_y_nm - float(target["y_nm"])
+    current_distance = math.hypot(dx, dy)
+    if current_distance < 1e-9:
+        angle = math.radians(float(target.get("course", 0.0)) + 180.0)
+        dx, dy = math.cos(angle), math.sin(angle)
+    else:
+        dx, dy = dx / current_distance, dy / current_distance
+    offset_nm = distance_m / 1852.0
+    data.position_x_nm = float(target["x_nm"]) + dx * offset_nm
+    data.position_y_nm = float(target["y_nm"]) + dy * offset_nm
+    data.current_port = None
+    data.depth = 0.0
+    data.ballast_level = 0.0
+    data.speed_level = 0
+    data.autopilot = False
+    data.waypoint_x_nm = None
+    data.waypoint_y_nm = None
+    data.campaign_state["navigation_route"] = []
+    data.campaign_state["navigation_route_index"] = 0
+    target["detected"] = True
+    target["confidence"] = 100.0
+    data.selected_target_id = target.get("id")
+    return True, f"Teleportacja: {target.get('name', target.get('id', 'wróg'))}, {distance_m:.0f} m od celu."
+
+
 def advance_sonar(data: GameData, delta_time: float) -> None:
     """Przesuwa jednostki i aktualizuje wykrywanie pasywne/aktywne."""
     if not math.isfinite(delta_time) or delta_time < 0:
