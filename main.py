@@ -1117,7 +1117,18 @@ class GameView(arcade.View):
         self.pressed_keys.discard(symbol)
 
     def on_mouse_press(self, x, y, button, modifiers):
-        if not self.map_active or button != arcade.MOUSE_BUTTON_LEFT:
+        if button != arcade.MOUSE_BUTTON_LEFT:
+            return
+        if self.help_open:
+            if 492 <= y <= 535:
+                if 250 <= x <= 480:
+                    self.help_tab = 0
+                elif 515 <= x <= 745:
+                    self.help_tab = 1
+                elif 780 <= x <= 1010:
+                    self.help_tab = 2
+            return
+        if not self.map_active:
             return
         left, right, bottom, top = 105, 1175, 105, 615
         if not (left <= x <= right and bottom <= y <= top):
@@ -1410,6 +1421,8 @@ class GameView(arcade.View):
         self.clear()
         if self.map_active and not self.interior_active:
             self.draw_tactical_map()
+            if self.help_open:
+                self.draw_help_overlay()
             return
         if self.interior_active and self.interior_renderer:
             try:
@@ -1463,8 +1476,16 @@ class GameView(arcade.View):
                 if self.interior_renderer.message_timer > 0:
                     arcade.draw_text(self.interior_renderer.message, WIDTH // 2, 175,
                                      (255, 220, 145, 255), 14, anchor_x="center", bold=True)
-            arcade.draw_text("TAB: zmień widok   |   R: reset kamery   |   I: przełącz wnętrze   |   ESC: powrót",
-                             1225, 97, UI_COLORS["text"], 12, anchor_x="right")
+            if self.interior_renderer.helm_control and self.interior_mode == "first":
+                arcade.draw_text(
+                    f"STANOWISKO STEROWE  |  {self.speed_level}/4  |  KURS {self.data.heading_degrees:05.1f}°",
+                    WIDTH // 2, 205, (255, 220, 145, 255), 15,
+                    anchor_x="center", bold=True
+                )
+            arcade.draw_text("TAB: zmień widok   |   R: reset kamery   |   I: przełącz wnętrze   |   F1: instrukcja   |   ESC: powrót",
+                             1225, 97, UI_COLORS["text"], 11, anchor_x="right")
+            if self.help_open:
+                self.draw_help_overlay()
             return
         if self.renderer:
             try:
@@ -1522,6 +1543,8 @@ class GameView(arcade.View):
                              15, anchor_x="center", bold=True)
         self.draw_contact_markers()
         self.draw_hud()
+        if self.help_open:
+            self.draw_help_overlay()
 
     def draw_contact_markers(self):
         """Znaczniki wykrytych jednostek nad sceną 3D."""
@@ -1540,6 +1563,52 @@ class GameView(arcade.View):
             distance = math.hypot(contact["x_nm"] - self.data.position_x_nm, contact["y_nm"] - self.data.position_y_nm)
             arcade.draw_triangle_filled(x, y + 4, x - 6, y + 14, x + 6, y + 14, color)
             self.labels.add(f"{contact['id']}  {distance:.1f} Mm", x, y + 18, color, 11, anchor_x="center", key=contact["id"])
+
+    def draw_help_overlay(self):
+        arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (0, 0, 0, 175))
+        draw_panel(205, 115, 870, 500)
+        arcade.draw_text("INSTRUKCJA I STEROWANIE", WIDTH // 2, 565,
+                         UI_COLORS["text"], 23, anchor_x="center", bold=True)
+        tabs = (
+            ("STEROWANIE", 250, 230),
+            ("WNĘTRZE I ZAŁOGA", 515, 230),
+            ("SYSTEMY I MISJE", 780, 230),
+        )
+        for index, (label, x, width) in enumerate(tabs):
+            color = (35, 105, 120, 255) if index == self.help_tab else (25, 45, 58, 255)
+            arcade.draw_lrbt_rectangle_filled(x, x + width, 492, 535, color)
+            arcade.draw_lrbt_rectangle_outline(x, x + width, 492, 535,
+                                               (160, 190, 195, 220), 1)
+            arcade.draw_text(label, x + width / 2, 507, UI_COLORS["text"],
+                             11, anchor_x="center", bold=index == self.help_tab)
+        pages = (
+            (
+                "W/S lub 1–4 — zwiększanie prędkości; 0 — zatrzymanie",
+                "A/D — ster kierunku; Q/E — zmiana zanurzenia",
+                "G — uruchomienie silników; V — diesel / napęd elektryczny",
+                "M — mapa nawigacyjna; P — autopilot do wskazanego punktu",
+                "Mysz — obrót kamery; R — reset kamery; ESC — pauza",
+            ),
+            (
+                "I — wejście do wnętrza; WASD — chodzenie po przedziałach",
+                "Mysz — rozglądanie; F — obsługa urządzenia w zasięgu",
+                "Podejdź do centrali nawigacyjnej i naciśnij F, aby przejąć stery",
+                "Przy sterach: A/D — kurs, W/S — prędkość, Q/E — zanurzenie",
+                "F — opuszczenie stanowiska; TAB — przekrój okrętu",
+                "W przekroju: 1–5 wybiera stanowisko; F obsługuje wybrane urządzenie",
+            ),
+            (
+                "H — sonar pasywny; J — aktywny ping; T — wybór celu",
+                "SPACJA — wystrzelenie torpedy; L — dziennik pokładowy",
+                "B — baza morska w porcie; F5 — zapis kampanii",
+                "X — zmiana tempa symulacji; F1 — otwarcie tej instrukcji",
+                "W widoku pierwszoosobowym załoga porusza się po głównym korytarzu",
+            ),
+        )
+        for index, line in enumerate(pages[self.help_tab]):
+            arcade.draw_text(line, 265, 445 - index * 48, UI_COLORS["text"], 14)
+        arcade.draw_text("F1 lub ESC — zamknij instrukcję   |   1–3 — zmiana zakładki",
+                         WIDTH // 2, 145, UI_COLORS["muted"], 12, anchor_x="center")
 
     def draw_hud(self):
         data = self.data
@@ -1595,13 +1664,6 @@ class GameView(arcade.View):
                 if health > 0:
                     arcade.draw_lrbt_rectangle_filled(970, 970 + 270 * health / 100, y - 9, y - 5, color)
 
-        draw_panel(20, 16, 1240, 98)
-        for y, line in (
-            (86, "G: silniki     1–4 / 0: prędkość / stop     W/S: naprzód / wstecz     A/D: ster     E/Q: zanurz / wynurz     V: napęd"),
-            (60, "H: sonar     J: ping     T: wybór celu     SPACJA: torpeda     M: mapa     P: autopilot     B: menu bazy portowej"),
-            (34, "X: przyspieszenie czasu     I: wnętrze     Mysz: kamera     R: reset kamery     F5: zapis     ESC: pauza"),
-        ):
-            self.labels.add(line, 640, y, UI_COLORS["text"], 12, anchor_x="center")
         self.labels.draw()
         if self.journal_open:
             world = data.campaign_state.get("world", {})
