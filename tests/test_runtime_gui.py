@@ -5,8 +5,10 @@ from world_map import PORTS
 from tests.gui_support import GuiTestCase
 
 try:
-    from arcade import key as K
-except ImportError:  # brak Arcade albo jego atrapa z innego testu
+    # Arcade 3.x używa klawiszy Pyglet; import bezpośredni działa również,
+    # gdy pakiet arcade jest zastępowany atrapą przez testy jednostkowe.
+    from pyglet.window import key as K
+except ImportError:  # brak zależności graficznych w środowisku testowym
     K = None
 
 
