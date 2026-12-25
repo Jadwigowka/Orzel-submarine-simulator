@@ -1035,7 +1035,9 @@ class GameView(arcade.View):
             except (SaveError, OSError) as error:
                 self._notify(f"Nie udało się zapisać: {error}")
         elif symbol == arcade.key.X:
-            self.time_scale = {1: 5, 5: 20, 20: 60}.get(self.time_scale, 1)
+            # Sześć poziomów przyspieszenia; symulacja nadal liczy krótkimi krokami,
+            # więc torpedy, alarmy i wykrycia nie są pomijane.
+            self.time_scale = {1: 5, 5: 20, 20: 60, 60: 120, 120: 240, 240: 360}.get(self.time_scale, 1)
             self._notify(f"Tempo symulacji: x{self.time_scale}. X zmienia prędkość.")
         elif symbol == arcade.key.F6:
             self._queue_time_skip(1)
@@ -2128,6 +2130,43 @@ class GameView(arcade.View):
         add("F1 lub ESC — zamknij   |   1–3 lub kliknięcie — zmiana zakładki",
             WIDTH // 2, 135, UI_COLORS["muted"], 12, anchor_x="center")
 
+    def _draw_depth_gauge(self):
+        """Pionowa skala głębokości 0–100 m z podziałką co 1 m."""
+        data = self.data
+        left, right, bottom, top = 805, 905, 258, 638
+        scale_top = top - 18
+        scale_bottom = bottom + 18
+        scale_height = scale_top - scale_bottom
+        draw_rounded_box(left, bottom, right - left, top - bottom, (5, 23, 35, 238), 10)
+        self.labels.add("GŁĘBOKOŚĆ", (left + right) / 2, top - 20, UI_COLORS["text"],
+                        11, anchor_x="center", bold=True, key="depth-title")
+        max_depth = 100.0
+        # Każdy metr ma własną kreskę; etykiety co 10 m ograniczają bałagan.
+        for meter in range(0, 101):
+            y = scale_top - (meter / max_depth) * scale_height
+            major = meter % 10 == 0
+            medium = meter % 5 == 0
+            tick = 18 if major else 11 if medium else 5
+            arcade.draw_line(left + 15, y, left + 15 + tick, y,
+                             (190, 215, 215, 220) if major else (95, 140, 150, 150), 1)
+            if major:
+                self.labels.add(str(meter), left + 40, y - 4, UI_COLORS["muted"], 9,
+                                key=("depth-tick", meter))
+        actual = max(0.0, min(max_depth, float(data.depth)))
+        target = max(0.0, min(max_depth, float(data.ballast_level) * 2.0))
+        actual_y = scale_top - (actual / max_depth) * scale_height
+        target_y = scale_top - (target / max_depth) * scale_height
+        arcade.draw_line(left + 12, target_y, right - 12, target_y, (255, 190, 95, 190), 2)
+        arcade.draw_triangle_filled(right - 18, target_y + 5, right - 18, target_y - 5,
+                                    right - 8, target_y, (255, 190, 95, 255))
+        arcade.draw_line(left + 12, actual_y, right - 12, actual_y, (80, 225, 205, 255), 3)
+        arcade.draw_circle_filled(left + 15, actual_y, 4, (100, 240, 220, 255))
+        self.labels.add(f"{data.depth:.1f} m", (left + right) / 2, bottom + 4,
+                        (100, 240, 220, 255), 13, anchor_x="center", bold=True,
+                        key="depth-value")
+        self.labels.add(f"CEL {target:.0f} m", (left + right) / 2, bottom - 13,
+                        (255, 190, 95, 255), 9, anchor_x="center", key="depth-target")
+
     def draw_hud(self):
         data = self.data
         draw_panel(20, 632, 720, 72)
@@ -2138,6 +2177,8 @@ class GameView(arcade.View):
             f"{data.boat}   |   {captain}   |   {data.current_port or data.starting_port}: {port_distance(data):.1f} Mm   |   {data.money} zł",
             38, 646, UI_COLORS["muted"], 12
         )
+        self._draw_depth_gauge()
+
         self._draw_alerts(590)
 
         notice = "SILNIKI SĄ ZATRZYMANE — naciśnij G" if self.engine_warning_timer > 0 else (
@@ -2146,8 +2187,9 @@ class GameView(arcade.View):
             fitted, size = fit_text(notice, 14, 1200)
             self.labels.add(fitted, 640, 128, (255, 220, 145, 255), size, anchor_x="center", bold=True, key="notice")
 
-        draw_panel(950, 244, 310, 460)
-        self.labels.add("PARAMETRY OKRĘTU", 970, 672, UI_COLORS["text"], 15, bold=True)
+        draw_panel(930, 218, 330, 486)
+        self.labels.add("SYSTEMY OKRĘTU", 950, 674, UI_COLORS["text"], 16, bold=True)
+        self.labels.add("STATUS / TELEMETRIA", 950, 652, (100, 210, 205, 255), 10, bold=True)
         speed = self.max_speed * self.speed_level / 4
         sonar = "PASYWNY" if data.sonar_mode == "PASSIVE" else "WYŁ."
         if data.self_detectable_timer > 0:
@@ -2156,7 +2198,7 @@ class GameView(arcade.View):
         rows = (
             ("Prędkość", f"{speed:.1f} / {self.max_speed:.1f} w.", None),
             ("Kurs", f"{compass_degrees(data.heading_degrees):05.1f}°", None),
-            ("Zanurzenie / zadane", f"{data.depth:.0f} / {data.ballast_level * 2:.0f} m", None),
+            ("Zanurzenie / zadane", f"{data.depth:.1f} / {data.ballast_level * 2:.0f} m", None),
             ("Czas misji", f"{minutes // 60:02d}:{minutes % 60:02d}   "
              + (f"przewijanie {self.time_skip_remaining / 3600:.1f} h" if self.time_skip_remaining > 0 else f"x{self.time_scale}"), None),
             ("Zegar okrętowy", f"{int(clock // 60) % 24:02d}:{int(clock % 60):02d}", None),
@@ -2174,13 +2216,13 @@ class GameView(arcade.View):
         )
         for index, (label, value, health) in enumerate(rows):
             y = 644 - index * 25
-            self.labels.add(label, 970, y, UI_COLORS["muted"], 12)
+            self.labels.add(label, 950, y, UI_COLORS["muted"], 12)
             self.labels.add(value, 1240, y, UI_COLORS["text"], 12, anchor_x="right")
             if health is not None:
                 color = (95, 200, 150, 255) if health > 50 else (235, 185, 90, 255) if health > 25 else (225, 80, 65, 255)
-                arcade.draw_lrbt_rectangle_filled(970, 1240, y - 9, y - 5, (30, 55, 70, 255))
+                arcade.draw_lrbt_rectangle_filled(950, 1240, y - 9, y - 5, (30, 55, 70, 255))
                 if health > 0:
-                    arcade.draw_lrbt_rectangle_filled(970, 970 + 270 * health / 100, y - 9, y - 5, color)
+                    arcade.draw_lrbt_rectangle_filled(950, 950 + 290 * health / 100, y - 9, y - 5, color)
 
         self.labels.draw()
 
