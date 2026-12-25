@@ -275,6 +275,20 @@ def buy_supply(data, item: str, amount: int = 1) -> tuple[bool, str]:
     return True, f"Zakupiono {unit * amount} jednostek: {label}."
 
 
+def treat_crew(data) -> tuple[bool, str]:
+    ensure_campaign_data(data)
+    kits = data.campaign_state["supplies"].get("medical", 0)
+    if kits <= 0:
+        return False, "Brak zestawów medycznych."
+    injured = [member for member in crew_members(data) if float(member.get("health", 100)) < 100]
+    if not injured:
+        return False, "Żaden członek załogi nie wymaga pomocy medycznej."
+    member = min(injured, key=lambda item: float(item.get("health", 100)))
+    member["health"] = min(100, float(member.get("health", 100)) + 25)
+    data.campaign_state["supplies"]["medical"] = kits - 1
+    return True, f"Udzielono pomocy: {member.get('name', 'marynarz')}."
+
+
 def repair_system(data, system: str) -> tuple[bool, str]:
     ensure_campaign_data(data)
     maintenance = data.campaign_state["maintenance"]
@@ -378,9 +392,11 @@ def advance_crew(data, delta_time: float) -> None:
         fatigue = float(member.get("fatigue", 0))
         member["fatigue"] = max(0, min(100, fatigue + delta_time * (0.0007 if at_sea else -0.002)))
         if member["fatigue"] > 70:
-            member["morale"] = max(5, int(member.get("morale", 70)) - delta_time * 0.0003)
+            member["morale"] = max(5, float(member.get("morale", 70)) - delta_time * 0.0003)
         elif not at_sea and member.get("morale", 100) < 100:
             member["morale"] = min(100, float(member.get("morale", 70)) + delta_time * 0.00015)
+        if member["fatigue"] > 95 and member["morale"] < 20:
+            member["health"] = max(0, float(member.get("health", 100)) - delta_time * 0.00002)
     data.crew_morale = sum(float(member.get("morale", 0)) for member in members) / len(members)
 
 
@@ -487,6 +503,7 @@ class PortManagementView(arcade.View):
                 (225, 82, 185, 42, "CZĘŚCI  +1", lambda: self._notify(*buy_supply(self.data, "spare_parts"))),
                 (420, 82, 185, 42, "MEDYCYNA  +1", lambda: self._notify(*buy_supply(self.data, "medical"))),
                 (615, 82, 185, 42, "TORPEDY", lambda: self._notify(*service_ship(self.data, "torpedoes"))),
+                (810, 82, 185, 42, "POMOC MEDYCZNA", lambda: self._notify(*treat_crew(self.data))),
             ]
         if self.tab == "workshop":
             return [
@@ -513,9 +530,9 @@ class PortManagementView(arcade.View):
                     self.tab = key
                     self.scroll = 0
                     return
-        if self.tab == "crew" and 300 <= x <= 1195 and 205 <= y <= 550:
+        if self.tab == "crew" and 35 <= x <= 1225 and 150 <= y <= 450:
             members = crew_members(self.data)
-            row = int((550 - y) // 43)
+            row = round((410 - y) / 43)
             index = row + self.scroll
             if 0 <= index < len(members):
                 self.selected_member_id = members[index]["id"]
