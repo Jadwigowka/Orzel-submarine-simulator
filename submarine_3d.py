@@ -254,7 +254,8 @@ class Submarine3DRenderer:
             self._model("puff", x - math.cos(heading) * back, max(0.3, 2.3 + y) + age * 3.0, z + math.sin(heading) * back,
                         size=(radius + age * radius * 2,) * 3, tint=(shade, shade, shade, 0.45 * (1 - age)))
 
-    def draw(self, depth_m=0.0, position=(0.0, 0.0), heading=0.0, contacts=(), torpedoes=(), moving=True,\n             periscope=False, periscope_yaw=0.0, periscope_pitch=0.0, periscope_fov=18.0):
+    def draw(self, depth_m=0.0, position=(0.0, 0.0), heading=0.0, contacts=(), torpedoes=(), moving=True,
+             periscope=False, periscope_yaw=0.0, periscope_pitch=0.0, periscope_fov=18.0):
         """position w Mm na mapie, heading w stopniach świata mapy."""
         x, z = self.to_scene(*position)
         angle = -math.radians(heading)
@@ -290,7 +291,8 @@ class Submarine3DRenderer:
         if not width or not height:
             width, height = self.window.get_size()
         aspect = max(0.1, width / max(1, height))
-        active_fov = max(6.0, min(28.0, float(periscope_fov))) if periscope else FOV\n        tan_y = math.tan(math.radians(active_fov) / 2)
+        active_fov = max(6.0, min(28.0, float(periscope_fov))) if periscope else FOV
+        tan_y = math.tan(math.radians(active_fov) / 2)
         self.camera = (eye, forward, right, up, tan_y * aspect, tan_y)
         projector = arcade.camera.PerspectiveProjector(
             window=self.window,
