@@ -146,7 +146,7 @@ def bounds(level=0):
     """Granice poruszania się (x0, x1, z0, z1) dla środka postaci."""
     r = PLAYER_RADIUS
     if level == 2:
-        x0, x1, z0, z1 = -14.0, 14.0, -1.28, 1.28
+        x0, x1, z0, z1 = -14.0, 14.0, -1.55, 1.55
     elif level:
         x0, x1, z0, z1 = TOWER_BOUNDS
     else:
