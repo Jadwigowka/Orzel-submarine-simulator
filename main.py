@@ -1393,8 +1393,9 @@ class GameView(arcade.View):
             self._panel_click(x, y)
         elif interior and self.cursor_free:
             index = int((x - self.STATION_BAR[0]) // self.STATION_BAR[1])
-            if 18 <= y <= 62 and 0 <= index < len(interior.stations):
-                interior.go_to(interior.stations[index].key)
+            visible_stations = [item for item in interior.stations if item.level == interior.level]
+            if 18 <= y <= 62 and 0 <= index < len(visible_stations):
+                interior.go_to(visible_stations[index].key)
                 self.cursor_free = False
         elif interior:
             interior.interact()
@@ -1403,7 +1404,8 @@ class GameView(arcade.View):
     STATION_BAR = (20, 103)
     BAR_LABELS = {"navigation": "STER", "periscope": "PERYSKOP", "engines": "SILNIKI", "radio": "RADIO",
                   "torpedoes": "WYRZUTNIE", "mines": "MINY", "weapons": "MAGAZYN", "chart": "MAPA",
-                  "sonar": "HYDROFONY", "ladder_up": "KIOSK", "ladder_down": "CENTRALA", "hatch": "WŁAZ"}
+                  "sonar": "HYDROFONY", "ladder_up": "KIOSK", "ladder_down": "CENTRALA", "hatch": "WŁAZ",
+                  "deck_hatch": "ZEJŚCIE", "deck_gun": "DZIAŁO"}
     PANEL_BUTTONS = {
         "navigation": ((arcade.key.A, "A  LEWO"), (arcade.key.D, "D  PRAWO"), (arcade.key.W, "W  SZYBCIEJ"),
                        (arcade.key.S, "S  WOLNIEJ"), (arcade.key.Q, "Q  WYNURZ"), (arcade.key.E, "E  ZANURZ"),
@@ -2038,7 +2040,8 @@ class GameView(arcade.View):
                 add(name, WIDTH // 2, 300, gold, 15, anchor_x="center", bold=True, key="prompt")
             if self.cursor_free:
                 left, step = self.STATION_BAR
-                for index, item in enumerate(interior.stations):
+                visible_stations = [item for item in interior.stations if item.level == interior.level]
+                for index, item in enumerate(visible_stations):
                     draw_rounded_box(left + index * step, 18, step - 5, 44, UI_COLORS["button"], 8)
                     add(self.BAR_LABELS[item.key], left + index * step + (step - 5) / 2, 34, text, 10,
                         anchor_x="center", bold=True, key=("bar", index))
