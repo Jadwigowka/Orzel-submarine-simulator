@@ -136,10 +136,25 @@ def _build_interior(cutaway=False, front_launchers=4, back_launchers=0):
     _box(v, -0.85, 1.25, 0.30, -0.05, 1.48, 0.84, (0.62, 0.61, 0.52))
     _box(v, 0.25, -1.45, 0.75, 1.25, -0.85, 1.45, (0.24, 0.29, 0.30))
     _box(v, 0.48, -0.85, 0.86, 1.02, -0.58, 1.34, (0.62, 0.53, 0.36))
-    # Ławy i koje w części mieszkalnej.
-    for x in (-5.4, -4.1):
-        _box(v, x, -0.95, -1.55, x + 0.95, -0.72, -0.72, (0.42, 0.34, 0.25))
-        _box(v, x, -0.70, -1.48, x + 0.95, -0.55, -0.82, (0.62, 0.60, 0.52))
+    # Dwie piętrowe koje załogi: stelaże, materace, poduszki i drabinki.
+    for x in (-5.55, -4.15):
+        for level, base_y in enumerate((-0.88, 0.02)):
+            top_y = base_y + 0.16
+            _box(v, x, base_y - 0.10, -1.66, x + 1.08, base_y, -0.68, (0.25, 0.29, 0.29))
+            _box(v, x + 0.06, base_y, -1.58, x + 1.02, top_y, -0.78, (0.42, 0.38, 0.31))
+            _box(v, x + 0.12, top_y, -1.54, x + 0.92, top_y + 0.07, -0.82, (0.67, 0.64, 0.55))
+            _box(v, x + 0.14, top_y + 0.07, -1.48, x + 0.40, top_y + 0.13, -1.02, (0.78, 0.76, 0.68))
+            # Ogranicznik zabezpieczający przed wypadnięciem z górnej koi.
+            _box(v, x + 0.05, top_y + 0.08, -0.84, x + 1.03, top_y + 0.15, -0.76, (0.55, 0.57, 0.54))
+        # Pionowe podpory i szczeble drabinki.
+        for post_x in (x + 0.04, x + 1.02):
+            _box(v, post_x, -1.02, -0.82, post_x + 0.06, 0.30, -0.76, (0.48, 0.49, 0.45))
+        for rung_y in (-0.72, -0.35, 0.02, 0.30):
+            _box(v, x + 0.88, rung_y, -0.86, x + 1.18, rung_y + 0.045, -0.72, (0.54, 0.55, 0.50))
+    # Szafki osobiste pod kojami.
+    for x in (-5.45, -4.05):
+        _box(v, x, -1.42, -0.60, x + 0.92, -0.92, 0.05, (0.28, 0.31, 0.30))
+        _box(v, x + 0.08, -1.18, 0.05, x + 0.84, -1.12, 0.10, (0.60, 0.52, 0.36))
     # Maszyny w maszynowni.
     for x in (3.0, 4.2, 5.0):
         _box(v, x, -1.45, -1.35, x + 0.65, 0.25, -0.55, (0.32, 0.36, 0.34))
@@ -179,6 +194,24 @@ def _launcher(mesh, inner, outer, z):
     mesh.cylinder((inner, -0.55, z), (outer, -0.55, z), 0.27, (0.45, 0.49, 0.48), segments=20)
     mesh.cylinder((inner - 0.08 * direction, -0.55, z), (inner, -0.55, z), 0.31, (0.70, 0.56, 0.28), segments=20)
     mesh.cylinder((inner - 0.18 * direction, -0.55, z), (inner - 0.08 * direction, -0.55, z), 0.06, (0.62, 0.20, 0.14), segments=10)
+
+
+def _advance_crew_walkers(walkers, delta_time, left=-9.0, right=9.0):
+    """Przesuwa marynarzy po głównym korytarzu i odbija ich od końców przedziałów."""
+    if delta_time < 0 or not math.isfinite(delta_time):
+        raise ValueError("Czas ruchu załogi musi być skończony i nieujemny.")
+    for walker in walkers:
+        x = float(walker.get("x", left))
+        direction = 1 if walker.get("direction", 1) >= 0 else -1
+        speed = max(0.0, float(walker.get("speed", 0.5)))
+        x += direction * speed * delta_time
+        if x >= right:
+            x, direction = right, -1
+        elif x <= left:
+            x, direction = left, 1
+        walker["x"] = x
+        walker["direction"] = direction
+        walker["walk_phase"] = (float(walker.get("walk_phase", 0.0)) + delta_time * speed * 7.0) % (2 * math.pi)
 
 
 class SubmarineInteriorRenderer:
@@ -222,6 +255,42 @@ class SubmarineInteriorRenderer:
             ("RADIOSTACJA", -2.9, 1.05, "radio"),
             ("PRZEDZIAŁ TORPEDOWY", 8.1, 0.0, "torpedoes"),
         )
+        self.helm_control = False
+        self.crew_walkers = []
+        crew = list(getattr(game_data, "crew", {}).values()) if game_data is not None else []
+        crew = [member for member in crew if isinstance(member, dict)]
+        for index, member in enumerate(crew[:8]):
+            self.crew_walkers.append({
+                "name": member.get("name", f"Marynarz {index + 1}"),
+                "x": -8.2 + index * 2.3,
+                "z": -0.20 if index % 2 else 0.20,
+                "direction": 1 if index % 2 == 0 else -1,
+                "speed": 0.42 + (index % 3) * 0.09,
+                "walk_phase": index * 0.7,
+            })
+        crew_mesh = Mesh()
+        uniform = (0.12, 0.20, 0.25)
+        skin = (0.64, 0.48, 0.35)
+        boots = (0.08, 0.09, 0.09)
+        crew_mesh.box(-0.15, 0.15, 0.58, 1.20, -0.13, 0.13, uniform)
+        crew_mesh.box(-0.31, -0.16, 0.62, 1.12, -0.09, 0.09, uniform)
+        crew_mesh.box(0.16, 0.31, 0.62, 1.12, -0.09, 0.09, uniform)
+        crew_mesh.box(-0.13, -0.015, 0.08, 0.62, -0.10, 0.10, uniform)
+        crew_mesh.box(0.015, 0.13, 0.08, 0.62, -0.10, 0.10, uniform)
+        crew_mesh.box(-0.14, -0.01, 0.0, 0.10, -0.13, 0.13, boots)
+        crew_mesh.box(0.01, 0.14, 0.0, 0.10, -0.13, 0.13, boots)
+        crew_mesh.cylinder((0.0, 1.19, 0.0), (0.0, 1.55, 0.0), 0.13, skin, segments=12)
+        self.crew_base_vertices = crew_mesh.data
+        self.crew_buffer = None
+        self.crew_geometry = None
+        if self.crew_walkers:
+            initial_vertices = self._crew_vertex_data()
+            self.crew_buffer = self.ctx.buffer(data=array("f", initial_vertices).tobytes())
+            self.crew_geometry = self.ctx.geometry(
+                [gl.BufferDescription(self.crew_buffer, "3f 3f 3f",
+                                      ["in_position", "in_color", "in_normal"])],
+                mode=self.ctx.TRIANGLES,
+            )
         if self.game_data is not None and not hasattr(self.game_data, "interior_systems"):
             self.game_data.interior_systems = {
                 "navigation": "GOTOWA",
@@ -230,6 +299,27 @@ class SubmarineInteriorRenderer:
                 "radio": "WYŁĄCZONE",
                 "torpedoes": "ZABEZPIECZONE",
             }
+
+    def _crew_vertex_data(self):
+        values = []
+        base = self.crew_base_vertices
+        for walker in self.crew_walkers:
+            x = float(walker["x"])
+            z = float(walker["z"])
+            bob = abs(math.sin(float(walker.get("walk_phase", 0.0)))) * 0.035
+            for index in range(0, len(base), 9):
+                values.extend((
+                    base[index] + x,
+                    base[index + 1] - 1.48 + bob,
+                    base[index + 2] + z,
+                    base[index + 3], base[index + 4], base[index + 5],
+                    base[index + 6], base[index + 7], base[index + 8],
+                ))
+        return values
+
+    def _update_crew_geometry(self):
+        if self.crew_buffer is not None:
+            self.crew_buffer.write(array("f", self._crew_vertex_data()).tobytes())
 
     def set_mode(self, mode):
         # Przełączenie kamery nie resetuje pozycji ani kierunku patrzenia.
@@ -307,6 +397,14 @@ class SubmarineInteriorRenderer:
             "radio": ("WŁĄCZONE", "WYŁĄCZONE"),
             "torpedoes": ("UZBROJONE", "ZABEZPIECZONE"),
         }
+        if key == "navigation" and self.mode == "first":
+            self.helm_control = not self.helm_control
+            self.message = (
+                "STEROWANIE OKRĘTEM: A/D — kurs, W/S — prędkość, Q/E — zanurzenie. F — wyjście."
+                if self.helm_control else "Opuszczono stanowisko sterowe."
+            )
+            self.message_timer = 6.0
+            return
         systems = self.game_data.interior_systems
         current = systems.get(key, labels[key][1])
         if key == "torpedoes" and current == labels[key][1]:
@@ -321,7 +419,9 @@ class SubmarineInteriorRenderer:
     def update(self, delta_time, pressed_keys):
         if self.message_timer > 0:
             self.message_timer = max(0.0, self.message_timer - delta_time)
-        if self.mode != "first":
+        _advance_crew_walkers(self.crew_walkers, delta_time)
+        self._update_crew_geometry()
+        if self.mode != "first" or self.helm_control:
             return
         forward = (math.cos(self.yaw), math.sin(self.yaw))
         right = (-forward[1], forward[0])
@@ -416,5 +516,7 @@ class SubmarineInteriorRenderer:
         try:
             with projector.activate():
                 self.geometries[self.mode][1].render(self.program)
+                if self.mode == "first" and self.crew_geometry is not None:
+                    self.crew_geometry.render(self.program)
         finally:
             self.ctx.disable(self.ctx.DEPTH_TEST)
