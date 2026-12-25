@@ -178,8 +178,8 @@ class FirstPersonTests(GuiTestCase):
         before = tuple(self.interior.position)
         self.hold(K.W, 0.5)
         self.assertNotEqual(tuple(self.interior.position), before)
-        self.interior.position = [0.60, 1.95, -1.45]
-        self.interior.yaw = 1.5707963
+        self.interior.position = [0.60, 1.95, -1.20]
+        self.interior.yaw = -1.5707963
         self.assertEqual(self.interior.nearby_station().key, "deck_hatch")
         self.press(K.F)
         self.run_frames(0.05)
