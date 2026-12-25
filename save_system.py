@@ -181,7 +181,9 @@ def from_dict(payload: Any) -> GameData:
     autopilot = payload.get("autopilot", False)
     if not isinstance(autopilot, bool):
         raise SaveError("Nieprawidłowy stan autopilota.")
-    data.autopilot = autopilot and data.waypoint_x_nm is not None
+    data.autopilot = autopilot and (
+        data.waypoint_x_nm is not None or data.world_waypoint_port is not None
+    )
     data.interior_systems = clean_systems
     for field in ("fuel_percent", "battery_percent", "oxygen_percent",
                   "hull_integrity", "flooding_percent", "crew_morale", "ballast_level"):
