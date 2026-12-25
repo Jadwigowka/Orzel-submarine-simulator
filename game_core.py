@@ -104,6 +104,8 @@ class GameData:
         self.selected_target_id = None
         self.active_torpedoes = []
         self.last_torpedo_message = ""
+        # Zdarzenia dla warstwy graficznej; nie są zapisywane.
+        self.combat_events: list[dict] = []
 
 
     def set_boat(self, key: str) -> None:
@@ -140,6 +142,44 @@ def compass_degrees(heading_degrees: float) -> float:
 MAX_TURN_RATE_DEGREES: Final = 6.0
 
 
+def current_max_speed(data: GameData) -> float:
+    """Prędkość maksymalna: nawodna albo podwodna (ostatnia w specyfikacji)."""
+    if not data.speed:
+        return 0.0
+    return float(data.speed[-1] if data.depth > 1.0 else data.speed[0])
+
+
+# Ląd i pirs portu [Mm]: x_min, x_max, y_min, y_max, z zapasem na kadłub.
+PORT_OBSTACLES: Final = ((-0.55, -0.060, -0.62, 0.62), (-0.10, 0.082, -0.042, -0.010))
+
+
+def _in_port_obstacle(x: float, y: float) -> bool:
+    return any(x0 < x < x1 and y0 < y < y1 for x0, x1, y0, y1 in PORT_OBSTACLES)
+
+
+def autopilot_goal(data: GameData) -> tuple[float, float]:
+    """Najbliższy punkt trasy; gdy na drodze leży port, omija go od północy lub południa."""
+    x, y = data.position_x_nm, data.position_y_nm
+    goal_x, goal_y = data.waypoint_x_nm, data.waypoint_y_nm
+    x0, x1, y0, y1 = -0.60, 0.10, -0.68, 0.68
+    samples = max(2, int(math.hypot(goal_x - x, goal_y - y) / 0.05))
+    path = [(x + (goal_x - x) * i / samples, y + (goal_y - y) * i / samples) for i in range(samples + 1)]
+    crosses = any(
+        x0 < px < -0.02 and y0 < py < y1 for px, py in path
+    )
+    if not crosses:
+        # Pirs omijamy od strony morza, chyba że cel leży tuż przy nim.
+        if x < 0.25 and math.hypot(goal_x, goal_y) > 0.25 and (y + 0.026) * (goal_y + 0.026) < 0 \
+                and any(-0.12 < px < 0.12 and abs(py + 0.026) < 0.04 for px, py in path):
+            return 0.35, -0.026
+        return goal_x, goal_y
+    side = 0.80 if y + goal_y >= 0 else -0.80
+    if x < x0 and abs(y) < 0.75:
+        return -0.75, side
+    # Wzdłuż boku portu, na stronę, po której leży cel.
+    return (0.20 if goal_x > -0.3 else -0.75), side
+
+
 def advance_navigation(
     data: GameData,
     delta_time: float,
@@ -156,7 +196,7 @@ def advance_navigation(
         return
 
     data.speed_level = max(0, min(4, int(data.speed_level)))
-    max_speed = float(data.speed[0])
+    max_speed = current_max_speed(data)
     current_speed = max_speed * data.speed_level / 4
     if current_speed <= 0:
         return
@@ -169,8 +209,15 @@ def advance_navigation(
     if throttle_input:
         distance_nm = current_speed * delta_time / 3600.0 * throttle_input
         heading = math.radians(data.heading_degrees)
-        data.position_x_nm += math.cos(heading) * distance_nm
-        data.position_y_nm -= math.sin(heading) * distance_nm
+        new_x = data.position_x_nm + math.cos(heading) * distance_nm
+        new_y = data.position_y_nm - math.sin(heading) * distance_nm
+        if _in_port_obstacle(new_x, new_y) and not _in_port_obstacle(data.position_x_nm, data.position_y_nm):
+            data.speed_level = 0
+            data.autopilot = False
+            data.last_system_warning = "NABRZEŻE — OKRĘT ZATRZYMANY"
+            return
+        data.position_x_nm = new_x
+        data.position_y_nm = new_y
 
 
 
@@ -226,22 +273,30 @@ def advance_systems(data: GameData, delta_time: float) -> None:
                 data.speed_level = 0
                 data.last_system_warning = "BRAK PALIWA — SILNIKI ZATRZYMANE"
     crew_factor = max(1, len(data.crew))
-    data.oxygen_percent = _clamp_percent(data.oxygen_percent - delta_time * (0.00015 + min(crew_factor, 60) * 0.000003))
+    if submerged:
+        data.oxygen_percent = _clamp_percent(data.oxygen_percent - delta_time * (0.00015 + min(crew_factor, 60) * 0.000003))
+    else:
+        data.oxygen_percent = _clamp_percent(data.oxygen_percent + delta_time * 0.05)
     if data.oxygen_percent <= 0:
         data.crew_morale = _clamp_percent(data.crew_morale - delta_time * 0.01)
         data.last_system_warning = "KRYTYCZNY POZIOM TLENU"
     if data.flooding_percent > 0:
-        pump_rate = 0.0008 if engines_running and data.battery_percent > 0 else 0.0002
+        pump_rate = 0.05 if data.battery_percent > 0 else 0.01
         data.flooding_percent = _clamp_percent(data.flooding_percent - delta_time * pump_rate)
-        data.depth = max(0.0, data.depth + delta_time * data.flooding_percent * 0.0005)
     data.ballast_level = _clamp_percent(data.ballast_level)
-    # Większe zalanie zbiorników balastowych zwiększa zanurzenie.
-    # Przy opróżnionych zbiornikach okręt stopniowo wraca ku powierzchni.
-    if data.ballast_level > 0:
-        data.depth += delta_time * (0.08 + data.ballast_level * 0.012)
-    else:
-        data.depth = max(0.0, data.depth - delta_time * 0.35)
-    data.depth = max(0.0, min(200.0, float(data.depth)))
+    # Balast wyznacza głębokość docelową (1% = 2 m); ciężkie zalanie ściąga w dół.
+    target_depth = min(MAX_DEPTH_M, data.ballast_level * 2.0 + max(0.0, data.flooding_percent - 50.0) * 2.0)
+    step = delta_time * 1.2
+    data.depth = max(0.0, min(MAX_DEPTH_M, data.depth + max(-step, min(step, target_depth - data.depth))))
+    if data.depth > SAFE_DEPTH_M:
+        apply_damage(data, hull=(data.depth - SAFE_DEPTH_M) * 0.01 * delta_time)
+        data.last_system_warning = "PRZEKROCZONO BEZPIECZNĄ GŁĘBOKOŚĆ"
+
+
+MAX_DEPTH_M: Final = 200.0
+SAFE_DEPTH_M: Final = 100.0
+LOOKOUT_RANGE_NM: Final = 4.0
+PERISCOPE_DEPTH_M: Final = 12.0
 
 
 SONAR_CONTACT_SCENARIO: Final[tuple[dict, ...]] = (
@@ -297,7 +352,9 @@ def advance_sonar(data: GameData, delta_time: float) -> None:
         passive_range = max(1.5, 7.0 + float(contact["noise"]) * 2.5 - own_noise * 1.4)
         active_detected = data.active_ping_timer > 0 and distance <= 18.0
         passive_detected = data.sonar_mode == "PASSIVE" and distance <= passive_range
-        if active_detected or passive_detected:
+        # Obserwatorzy na mostku albo peryskop.
+        sighted = data.depth <= PERISCOPE_DEPTH_M and distance <= LOOKOUT_RANGE_NM
+        if active_detected or passive_detected or sighted:
             contact["confidence"] = min(100.0, float(contact["confidence"]) + scan_step * 18.0)
         else:
             contact["confidence"] = max(0.0, float(contact["confidence"]) - scan_step * 2.5)
@@ -345,6 +402,26 @@ def select_sonar_target(data: GameData, direction: int = 1):
 TORPEDO_SPEED_KNOTS: Final = 40.0
 TORPEDO_RUN_SECONDS: Final = 1200.0
 TORPEDO_RANGE_NM: Final = TORPEDO_SPEED_KNOTS * TORPEDO_RUN_SECONDS / 3600.0
+TORPEDO_HIT_NM: Final = 0.06
+MAX_ACTIVE_TORPEDOES: Final = 20
+SINK_REWARD: Final = {"MERCHANT": 1500, "ESCORT": 1000}
+
+
+def intercept_solution(data: GameData, target: dict) -> tuple[float, float] | None:
+    """Kurs torpedy i czas biegu [s] do celu płynącego stałym kursem."""
+    dx = float(target["x_nm"]) - data.position_x_nm
+    dy = float(target["y_nm"]) - data.position_y_nm
+    course = math.radians(float(target["course"]))
+    vx = math.cos(course) * float(target["speed"])
+    vy = -math.sin(course) * float(target["speed"])
+    # |d + v*t| = V*t; torpeda jest zawsze szybsza od celu, więc istnieje jeden dodatni pierwiastek.
+    a = TORPEDO_SPEED_KNOTS ** 2 - vx * vx - vy * vy
+    if a <= 0:
+        return None
+    b = dx * vx + dy * vy
+    hours = (b + math.sqrt(b * b + a * (dx * dx + dy * dy))) / a
+    bearing = math.degrees(math.atan2(-(dy + vy * hours), dx + vx * hours)) % 360.0
+    return bearing, hours * 3600.0
 
 
 def fire_torpedo(data: GameData) -> bool:
@@ -361,10 +438,14 @@ def fire_torpedo(data: GameData) -> bool:
     dx = float(target["x_nm"]) - data.position_x_nm
     dy = float(target["y_nm"]) - data.position_y_nm
     distance = math.hypot(dx, dy)
-    if distance > TORPEDO_RANGE_NM:
+    solution = intercept_solution(data, target)
+    if solution is None or solution[1] > TORPEDO_RUN_SECONDS:
         data.last_torpedo_message = "CEL POZA ZASIĘGIEM: %.1f Mm" % distance
         return False
-    bearing = math.degrees(math.atan2(-dy, dx)) % 360.0
+    if len(data.active_torpedoes) >= MAX_ACTIVE_TORPEDOES:
+        data.last_torpedo_message = "ZBYT WIELE TORPED W BIEGU"
+        return False
+    bearing = solution[0]
     relative = (bearing - data.heading_degrees + 180.0) % 360.0 - 180.0
     if abs(relative) <= 70.0 and data.front_torpedo_launchers > 0:
         launcher = "DZIÓB"
@@ -373,7 +454,7 @@ def fire_torpedo(data: GameData) -> bool:
     else:
         data.last_torpedo_message = "CEL POZA SEKTOREM WYRZUTNI"
         return False
-    # Kąt żyroskopu ustawia bieg torpedy na namiar celu w dozwolonym sektorze.
+    # Żyroskop ustawia kurs na punkt spotkania; zmiana kursu przez cel oznacza pudło.
     launch_course = bearing
     data.active_torpedoes.append({
         "x_nm": data.position_x_nm,
@@ -405,10 +486,12 @@ def advance_torpedoes(data: GameData, delta_time: float) -> None:
         if target is not None:
             separation = math.hypot(float(target["x_nm"]) - torpedo["x_nm"],
                                     float(target["y_nm"]) - torpedo["y_nm"])
-            if separation <= 0.35:
+            if separation <= TORPEDO_HIT_NM:
                 target["hull_percent"] = 0.0
                 target["sunk"] = True
                 target["detected"] = False
+                data.money += SINK_REWARD.get(target.get("kind"), 0)
+                data.combat_events.append({"kind": "TORPEDO_HIT", "x_nm": target["x_nm"], "y_nm": target["y_nm"]})
                 if data.selected_target_id == target["id"]:
                     data.selected_target_id = None
                 data.last_torpedo_message = "TRAFIENIE — " + target["id"] + " ZATOPIONY"

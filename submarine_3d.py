@@ -1,281 +1,190 @@
-"""Lekki renderer 3D dla symulatora Orzeł (Arcade 3.3.x).
-
-Model i środowisko są generowane proceduralnie; nie wymagają zewnętrznych assetów.
-"""
+"""Renderer 3D sceny zewnętrznej (Arcade 3.3.x): morze, niebo, port i jednostki."""
 from array import array
 import math
 
 import arcade
 from arcade import gl
 
+import ship_models
 
-# Model ma 8.85 jednostki, a ORP Orzeł 84 m; ta sama skala obowiązuje dla ruchu.
-UNITS_PER_NM = 1852.0 / (84.0 / 8.85)
+# Model Orła ma 8.85 jednostki przy 84 m; ta sama skala obowiązuje dla ruchu.
+UNITS_PER_NM = 1852.0 / ship_models.METERS_PER_UNIT
 BUOY_TILE = 80.0
+FOV = 58.0
+VISIBLE_UNITS = 1400.0
 
-VERTEX_SHADER = """#version 330
-uniform WindowBlock {
-    mat4 projection;
-    mat4 view;
-} window;
+COMMON = """
+uniform vec3 eye;
+uniform float underwater;
+const vec3 SUN = vec3(0.45, 0.62, 0.64);
+vec3 sky_color(vec3 ray) {
+    if (underwater > 0.5) return vec3(0.02, 0.15, 0.21) + max(ray.y, 0.0) * vec3(0.05, 0.16, 0.18);
+    vec3 color = mix(vec3(0.72, 0.79, 0.81), vec3(0.22, 0.43, 0.63), smoothstep(0.0, 0.55, ray.y));
+    return color + vec3(1.0, 0.85, 0.6) * pow(max(dot(ray, normalize(SUN)), 0.0), 350.0);
+}
+vec3 with_fog(vec3 color, vec3 world) {
+    float d = distance(eye, world) / (underwater > 0.5 ? 45.0 : 850.0);
+    vec3 ray = normalize(world - eye);
+    return mix(sky_color(vec3(ray.x, max(ray.y, 0.0), ray.z) * 0.999), color, exp(-d * d));
+}
+"""
 
+MODEL_VERTEX = """#version 330
+uniform WindowBlock { mat4 projection; mat4 view; } window;
+uniform vec3 offset;
+uniform vec3 size;
+uniform vec2 rotation;
 in vec3 in_position;
 in vec3 in_color;
-out vec3 vertex_color;
-
+in vec3 in_normal;
+out vec3 color;
+out vec3 normal;
+out vec3 world;
+vec3 turn(vec3 p) {
+    float c = cos(rotation.y), s = sin(rotation.y);
+    p = vec3(p.x * c - p.y * s, p.x * s + p.y * c, p.z);
+    c = cos(rotation.x); s = sin(rotation.x);
+    return vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
+}
 void main() {
-    gl_Position = window.projection * window.view * vec4(in_position, 1.0);
-    vertex_color = in_color;
+    world = offset + turn(in_position * size);
+    normal = turn(in_normal / size);
+    color = in_color;
+    gl_Position = window.projection * window.view * vec4(world, 1.0);
 }
 """
 
-FRAGMENT_SHADER = """#version 330
-in vec3 vertex_color;
+MODEL_FRAGMENT = """#version 330
+in vec3 color;
+in vec3 normal;
+in vec3 world;
 out vec4 fragColor;
-
+uniform vec4 tint;
+""" + COMMON + """
 void main() {
-    fragColor = vec4(vertex_color, 1.0);
+    vec3 n = normalize(normal);
+    vec3 to_eye = normalize(eye - world);
+    if (dot(n, to_eye) < 0.0) n = -n;
+    vec3 sun = normalize(SUN);
+    float light = 0.42 + 0.18 * n.y + 0.62 * max(dot(n, sun), 0.0);
+    float shine = pow(max(dot(n, normalize(sun + to_eye)), 0.0), 40.0) * 0.18;
+    fragColor = vec4(with_fog(color * tint.rgb * light + shine, world), tint.a);
 }
 """
 
+SEA_VERTEX = """#version 330
+uniform WindowBlock { mat4 projection; mat4 view; } window;
+uniform vec2 center;
+in vec2 in_position;
+out vec3 world;
+void main() {
+    world = vec3(in_position.x + center.x, 0.0, in_position.y + center.y);
+    gl_Position = window.projection * window.view * vec4(world, 1.0);
+}
+"""
 
-def _triangle(target, a, b, c, color):
-    for point in (a, b, c):
-        target.extend((*point, *color))
+SEA_FRAGMENT = """#version 330
+in vec3 world;
+out vec4 fragColor;
+uniform float time;
+""" + COMMON + """
+void main() {
+    vec2 p = world.xz;
+    float d = distance(eye, world);
+    vec2 slope = vec2(0.0);
+    vec2 dir = vec2(1.0, 0.0);
+    float k = 0.35;
+    for (int i = 0; i < 5; i++) {
+        // Drobne fale gasną z odległością, żeby nie migotały.
+        float fade = exp(-d * k * 0.012);
+        slope += dir * cos(dot(dir, p) * k + time * sqrt(k) * 1.6 + float(i) * 1.7) * 0.075 * fade;
+        dir = mat2(0.36, 0.93, -0.93, 0.36) * dir;
+        k *= 1.65;
+    }
+    vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
+    vec3 to_eye = normalize(eye - world);
+    if (underwater > 0.5) {
+        fragColor = vec4(with_fog(vec3(0.16, 0.42, 0.47) + slope.x * 0.5, world), 0.75);
+        return;
+    }
+    vec3 mirror = reflect(-to_eye, n);
+    mirror.y = abs(mirror.y);
+    float fresnel = 0.04 + 0.70 * pow(1.0 - max(dot(n, to_eye), 0.0), 4.0);
+    vec3 water = vec3(0.03, 0.20, 0.27) + max(slope.x + slope.y, 0.0) * vec3(0.10, 0.22, 0.22);
+    vec3 color = mix(water, sky_color(mirror), fresnel);
+    fragColor = vec4(with_fog(color, world), 0.90);
+}
+"""
 
+SKY_VERTEX = """#version 330
+in vec2 in_position;
+uniform vec3 forward;
+uniform vec3 right;
+uniform vec3 up;
+out vec3 ray;
+void main() {
+    ray = forward + right * in_position.x + up * in_position.y;
+    gl_Position = vec4(in_position, 0.0, 1.0);
+}
+"""
 
-def _quad(target, a, b, c, d, color):
-    _triangle(target, a, b, c, color)
-    _triangle(target, a, c, d, color)
+SKY_FRAGMENT = """#version 330
+in vec3 ray;
+out vec4 fragColor;
+""" + COMMON + """
+void main() { fragColor = vec4(sky_color(normalize(ray)), 1.0); }
+"""
 
-
-def _box(target, minimum, maximum, color):
-    x0, y0, z0 = minimum
-    x1, y1, z1 = maximum
-    p000 = (x0, y0, z0)
-    p001 = (x0, y0, z1)
-    p010 = (x0, y1, z0)
-    p011 = (x0, y1, z1)
-    p100 = (x1, y0, z0)
-    p101 = (x1, y0, z1)
-    p110 = (x1, y1, z0)
-    p111 = (x1, y1, z1)
-    _quad(target, p000, p100, p110, p010, color)
-    _quad(target, p101, p001, p011, p111, color)
-    _quad(target, p001, p000, p010, p011, color)
-    _quad(target, p100, p101, p111, p110, color)
-    _quad(target, p010, p110, p111, p011, color)
-    _quad(target, p001, p101, p100, p000, color)
-
-
-def _make_hull():
-    vertices = []
-    rings = [
-        (-4.5, 0.10, 0.12),
-        (-4.0, 0.48, 0.42),
-        (-3.0, 0.68, 0.58),
-        (-1.5, 0.76, 0.64),
-        (0.5, 0.76, 0.64),
-        (2.5, 0.68, 0.58),
-        (3.7, 0.48, 0.42),
-        (4.35, 0.12, 0.14),
-    ]
-    segments = 20
-    center_y = -0.10
-    for ring_index in range(len(rings) - 1):
-        x0, ry0, rz0 = rings[ring_index]
-        x1, ry1, rz1 = rings[ring_index + 1]
-        for segment in range(segments):
-            a0 = 2 * math.pi * segment / segments
-            a1 = 2 * math.pi * (segment + 1) / segments
-
-            def point(x, ry, rz, angle):
-                return (x, center_y + math.sin(angle) * ry, math.cos(angle) * rz)
-
-            p0 = point(x0, ry0, rz0, a0)
-            p1 = point(x1, ry1, rz1, a0)
-            p2 = point(x1, ry1, rz1, a1)
-            p3 = point(x0, ry0, rz0, a1)
-            shade = 0.88 if math.cos((a0 + a1) * 0.5) > 0 else 0.68
-            color = (0.13 * shade, 0.25 * shade, 0.30 * shade)
-            _quad(vertices, p0, p1, p2, p3, color)
-    return vertices
-
-
-def _make_superstructure():
-    vertices = []
-    # Kiosk zintegrowany z kadłubem.
-    _box(vertices, (-0.95, 0.52, -0.27), (0.85, 1.48, 0.27), (0.28, 0.34, 0.35))
-    # Mostek i osłona peryskopu.
-    _box(vertices, (-0.55, 1.43, -0.22), (0.48, 1.62, 0.22), (0.42, 0.47, 0.46))
-    # Peryskop i antena.
-    _box(vertices, (-0.08, 1.60, -0.035), (0.00, 2.20, 0.035), (0.58, 0.61, 0.56))
-    _box(vertices, (0.40, 1.60, -0.025), (0.46, 1.98, 0.025), (0.65, 0.67, 0.62))
-    # Ster dziobowy i rufowy.
-    _box(vertices, (3.55, -0.28, -0.75), (3.85, 0.16, 0.75), (0.16, 0.22, 0.26))
-    _box(vertices, (-4.05, -0.28, -0.62), (-3.75, 0.16, 0.62), (0.16, 0.22, 0.26))
-    # Śruba i wał.
-    _box(vertices, (-4.75, -0.12, -0.08), (-4.35, -0.06, 0.08), (0.50, 0.52, 0.47))
-    return vertices
+EFFECTS = {  # czas trwania [s], wysokość, barwa
+    "SHELL": (2.0, 3.0, (0.85, 0.92, 0.95)),
+    "DEPTH_CHARGE": (3.5, 7.0, (0.80, 0.90, 0.94)),
+    "TORPEDO_HIT": (4.0, 9.0, (1.0, 0.62, 0.25)),
+}
 
 
-
-
-def _make_navigation_buoys(tile_x=0, tile_z=0):
-    """Stałe punkty odniesienia; wzór powtarza się na polach wokół okrętu."""
-    vertices = []
-    positions = (
-        (15.0, 5.0), (-15.0, 8.0), (8.0, -18.0),
-        (-22.0, -16.0), (27.0, 21.0), (-30.0, 25.0),
-        (2.0, 32.0), (34.0, -28.0),
-    )
-    placed = [
-        (x + (tile_x + i) * BUOY_TILE, z + (tile_z + j) * BUOY_TILE)
-        for i in (-1, 0, 1) for j in (-1, 0, 1) for x, z in positions
-    ]
-    for x, z in placed:
-        _box(vertices, (x - 0.32, -0.72, z - 0.32),
-             (x + 0.32, -0.35, z + 0.32), (0.12, 0.20, 0.23))
-        _box(vertices, (x - 0.12, -0.35, z - 0.12),
-             (x + 0.12, 0.28, z + 0.12), (0.88, 0.82, 0.68))
-        _box(vertices, (x - 0.17, 0.28, z - 0.17),
-             (x + 0.17, 0.48, z + 0.17), (0.72, 0.12, 0.10))
-        _box(vertices, (x - 0.10, 0.48, z - 0.10),
-             (x + 0.10, 0.68, z + 0.10), (0.92, 0.88, 0.72))
-    return vertices
-
-
-def _make_wake():
-    vertices = []
-    # Kilwatera znajduje się za rufą (+X to dziób).
-    _quad(vertices,
-          (-4.2, -0.685, -0.18), (-4.2, -0.685, 0.18),
-          (-8.2, -0.685, 0.72), (-8.2, -0.685, -0.72),
-          (0.48, 0.76, 0.82))
-    _quad(vertices,
-          (-4.5, -0.68, -0.12), (-4.5, -0.68, 0.12),
-          (-7.0, -0.68, 0.35), (-7.0, -0.68, -0.35),
-          (0.72, 0.86, 0.88))
-    return vertices
-
-
-def _make_sea():
-    vertices = []
-    extent = 120.0
-    y = -0.72
-    color = (0.045, 0.27, 0.36)
-    _quad(
-        vertices,
-        (-extent, y, -extent),
-        (extent, y, -extent),
-        (extent, y, extent),
-        (-extent, y, extent),
-        color,
-    )
-    return vertices
+def _cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
 
 
 class Submarine3DRenderer:
-    """Kamera perspektywiczna, proceduralny model okrętu i płaszczyzna morza."""
+    """Kamera orbitująca wokół okrętu oraz wszystkie obiekty na morzu."""
 
-    def __init__(self, window):
+    def __init__(self, window, boat_type="Orzeł", port_name="Gdynia"):
         self.window = window
         self.ctx = window.ctx
-        self.program = self.ctx.program(
-            vertex_shader=VERTEX_SHADER,
-            fragment_shader=FRAGMENT_SHADER,
-        )
+        self.program = self.ctx.program(vertex_shader=MODEL_VERTEX, fragment_shader=MODEL_FRAGMENT)
+        self.sea_program = self.ctx.program(vertex_shader=SEA_VERTEX, fragment_shader=SEA_FRAGMENT)
+        self.sky_program = self.ctx.program(vertex_shader=SKY_VERTEX, fragment_shader=SKY_FRAGMENT)
+        self.models = {
+            name: self._geometry(data, "3f 3f 3f", ["in_position", "in_color", "in_normal"])
+            for name, data in (
+                ("boat", ship_models.submarine(boat_type)), ("MERCHANT", ship_models.merchant()),
+                ("ESCORT", ship_models.escort()), ("torpedo", ship_models.torpedo()),
+                ("wake", ship_models.wake()), ("buoy", ship_models.buoy()),
+                ("splash", ship_models.splash()), ("puff", ship_models.puff()),
+                ("port", ship_models.port(port_name)),
+            )
+        }
+        e = 5000.0
+        self.sea = self._geometry([-e, -e, e, -e, e, e, -e, -e, e, e, -e, e], "2f", ["in_position"])
+        self.sky = self._geometry([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1], "2f", ["in_position"])
+        self.effects = []
+        self.time = 0.0
+        self.camera = None
+        self.reset_camera()
 
-        self.hull_base = _make_hull()
-        self.superstructure_base = _make_superstructure()
-        self.hull_buffer = self._make_geometry(self.hull_base)
-        self.superstructure = self._make_geometry(self.superstructure_base)
-        self.sea_base = _make_sea()
-        self.sea = self._make_geometry(self.sea_base)
-        self.buoys = self._make_geometry(_make_navigation_buoys())
-        self.buoy_tile = (0, 0)
-        self.wake = self._make_geometry(_make_wake())
-        self.current_transform = None
-
-        self.yaw = math.radians(-145)
-        self.pitch = math.radians(24)
-        self.distance = 12.5
-        self.dragging = False
-        self.last_mouse = (0, 0)
-        self.current_depth_offset = None
-
-    def _make_geometry(self, values):
-        data = array("f", values).tobytes()
-        buffer = self.ctx.buffer(data=data)
-        geometry = self.ctx.geometry(
-            [
-                gl.BufferDescription(
-                    buffer,
-                    "3f 3f",
-                    ["in_position", "in_color"],
-                )
-            ],
-            mode=self.ctx.TRIANGLES,
-        )
-        return buffer, geometry
-
-    @staticmethod
-    def _transform_vertices(vertices, offset_y, world_x, world_z, heading):
-        transformed = vertices.copy()
-        cosine = math.cos(heading)
-        sine = math.sin(heading)
-        for index in range(0, len(vertices), 6):
-            local_x = vertices[index]
-            local_z = vertices[index + 2]
-            transformed[index] = world_x + local_x * cosine + local_z * sine
-            transformed[index + 1] = vertices[index + 1] + offset_y
-            transformed[index + 2] = world_z - local_x * sine + local_z * cosine
-        return transformed
-
-    def update_depth(self, depth_m, world_x=0.0, world_z=0.0, heading=0.0):
-        offset = -min(max(float(depth_m), 0.0) * 0.10, 12.0)
-        transform = (
-            round(offset, 3), round(world_x, 3),
-            round(world_z, 3), round(heading, 3)
-        )
-        if transform == self.current_transform:
-            return
-
-        hull = self._transform_vertices(
-            self.hull_base, offset, world_x, world_z, heading
-        )
-        superstructure = self._transform_vertices(
-            self.superstructure_base, offset, world_x, world_z, heading
-        )
-        wake = self._transform_vertices(
-            _make_wake(), offset, world_x, world_z, heading
-        )
-        self.hull_buffer[0].write(array("f", hull).tobytes())
-        self.superstructure[0].write(array("f", superstructure).tobytes())
-        self.wake[0].write(array("f", wake).tobytes())
-
-        # Płaszczyzna wody podąża za okrętem, więc nie da się wypłynąć poza mapę morza.
-        sea = self.sea_base.copy()
-        for index in range(0, len(sea), 6):
-            sea[index] += world_x
-            sea[index + 2] += world_z
-        self.sea[0].write(array("f", sea).tobytes())
-
-        # Boje stoją w miejscu; dokładamy kolejne pola, gdy okręt płynie dalej.
-        tile = (round(world_x / BUOY_TILE), round(world_z / BUOY_TILE))
-        if tile != self.buoy_tile:
-            self.buoys[0].write(array("f", _make_navigation_buoys(*tile)).tobytes())
-            self.buoy_tile = tile
-        self.current_transform = transform
+    def _geometry(self, values, layout, names):
+        buffer = self.ctx.buffer(data=array("f", values).tobytes())
+        return self.ctx.geometry([gl.BufferDescription(buffer, layout, names)], mode=self.ctx.TRIANGLES)
 
     def reset_camera(self):
-        self.yaw = math.radians(-145)
-        self.pitch = math.radians(24)
+        self.yaw = math.radians(-125)
+        self.pitch = math.radians(20)
         self.distance = 12.5
 
     def _rotate_camera(self, dx, dy):
         self.yaw -= dx * 0.008
-        self.pitch = max(math.radians(8), min(math.radians(78), self.pitch + dy * 0.006))
+        self.pitch = max(math.radians(4), min(math.radians(78), self.pitch + dy * 0.006))
 
     def on_mouse_motion(self, x, y, dx, dy):
         self._rotate_camera(dx, dy)
@@ -284,59 +193,150 @@ class Submarine3DRenderer:
         self._rotate_camera(dx, dy)
 
     def on_mouse_scroll(self, x, y, scroll_x, scroll_y):
-        self.distance = max(6.5, min(34.0, self.distance - scroll_y * 1.2))
+        self.distance = max(6.5, min(60.0, self.distance - scroll_y * 1.2))
 
-    def draw(self, depth_m=0.0, position=(0.0, 0.0), heading=0.0):
-        world_x, world_z = position
-        self.update_depth(depth_m, world_x, world_z, heading)
+    @staticmethod
+    def to_scene(x_nm, y_nm):
+        """Mapa: +Y to północ; scena: +Z to południe."""
+        return x_nm * UNITS_PER_NM, -y_nm * UNITS_PER_NM
 
-        target = (world_x, -0.05 - min(max(float(depth_m), 0.0) * 0.10, 12.0), world_z)
+    def add_effect(self, kind, x_nm, y_nm):
+        self.effects.append([kind, 0.0, *self.to_scene(x_nm, y_nm)])
+
+    def update(self, delta_time):
+        self.time += delta_time
+        for effect in self.effects:
+            effect[1] += delta_time
+        self.effects = [e for e in self.effects if e[1] < EFFECTS[e[0]][0]]
+
+    def project(self, x_nm, y_nm, height=0.0):
+        """Położenie punktu na ekranie w pikselach okna albo None poza kadrem."""
+        if self.camera is None:
+            return None
+        eye, forward, right, up, tan_x, tan_y = self.camera
+        x, z = self.to_scene(x_nm, y_nm)
+        d = (x - eye[0], height - eye[1], z - eye[2])
+        depth = sum(a * b for a, b in zip(d, forward))
+        if depth <= 0.5:
+            return None
+        sx = sum(a * b for a, b in zip(d, right)) / depth / tan_x
+        sy = sum(a * b for a, b in zip(d, up)) / depth / tan_y
+        if abs(sx) > 1 or abs(sy) > 1:
+            return None
+        width, height_px = self.window.get_size()
+        return (sx + 1) / 2 * width, (sy + 1) / 2 * height_px
+
+    def _model(self, name, x, y, z, heading=0.0, pitch=0.0, size=(1.0, 1.0, 1.0), tint=(1.0, 1.0, 1.0, 1.0)):
+        self.program["offset"] = x, y, z
+        self.program["rotation"] = heading, pitch
+        self.program["size"] = size
+        self.program["tint"] = tint
+        self.models[name].render(self.program)
+
+    def _draw_contact(self, contact, boat):
+        x, z = self.to_scene(contact["x_nm"], contact["y_nm"])
+        if math.hypot(x - boat[0], z - boat[1]) > VISIBLE_UNITS:
+            return
+        heading = -math.radians(contact["course"])
+        sunk = contact.get("sunk_seconds", 0.0) if contact.get("sunk") else 0.0
+        if sunk > 90.0:
+            return
+        pitch = -min(0.55, sunk * 0.010)
+        y = -sunk * 0.035 + math.sin(self.time * 0.9 + x) * 0.03
+        self._model(contact["kind"], x, y, z, heading, pitch)
+        if not contact.get("sunk"):
+            self._model("wake", x, 0.0, z, heading, size=(1.3, 1.0, 1.5))
+        # Dym z komina, a po trafieniu gęsty, czarny.
+        shade, radius = (0.10, 0.55) if contact.get("sunk") else (0.42, 0.22)
+        for i in range(6):
+            age = (self.time * 0.25 + i / 6) % 1.0
+            back = age * 5.0
+            self._model("puff", x - math.cos(heading) * back, max(0.3, 2.3 + y) + age * 3.0, z + math.sin(heading) * back,
+                        size=(radius + age * radius * 2,) * 3, tint=(shade, shade, shade, 0.45 * (1 - age)))
+
+    def draw(self, depth_m=0.0, position=(0.0, 0.0), heading=0.0, contacts=(), torpedoes=(), moving=True):
+        """position w Mm na mapie, heading w stopniach świata mapy."""
+        x, z = self.to_scene(*position)
+        angle = -math.radians(heading)
+        boat_y = -min(max(float(depth_m), 0.0) / ship_models.METERS_PER_UNIT, 14.0)
+
+        target = (x, boat_y + 0.35, z)
+        camera_yaw = self.yaw + angle
         horizontal = math.cos(self.pitch) * self.distance
-        # Kamera pozostaje za okrętem, zachowując ręcznie ustawiony kąt orbitowania.
-        camera_yaw = self.yaw + heading
-        camera_position = (
-            target[0] + math.sin(camera_yaw) * horizontal,
-            target[1] + math.sin(self.pitch) * self.distance,
-            target[2] + math.cos(camera_yaw) * horizontal,
-        )
-        direction = tuple(target[i] - camera_position[i] for i in range(3))
-        length = math.sqrt(sum(component * component for component in direction))
-        forward = tuple(component / length for component in direction)
+        eye = [target[0] + math.sin(camera_yaw) * horizontal,
+               target[1] + math.sin(self.pitch) * self.distance,
+               target[2] + math.cos(camera_yaw) * horizontal]
+        # Kamera nie może tkwić dokładnie w tafli wody.
+        if abs(eye[1]) < 0.4:
+            eye[1] = 0.4 if eye[1] >= 0 else -0.4
+        delta = tuple(target[i] - eye[i] for i in range(3))
+        length = math.sqrt(sum(c * c for c in delta))
+        forward = tuple(c / length for c in delta)
+        right = _cross(forward, (0.0, 1.0, 0.0))
+        norm = math.sqrt(sum(c * c for c in right))
+        right = tuple(c / norm for c in right)
+        up = _cross(right, forward)
 
-        # Proporcje liczymy z rozmiaru framebuffer'a, także na ekranach HiDPI.
         width, height = self.ctx.screen.size
         if not width or not height:
             width, height = self.window.get_size()
         aspect = max(0.1, width / max(1, height))
-        camera_data = arcade.camera.CameraData(
-            position=camera_position,
-            forward=forward,
-            up=(0.0, 1.0, 0.0),
-        )
-        projection = arcade.camera.PerspectiveProjectionData(
-            aspect=aspect,
-            fov=58.0,
-            near=0.1,
-            far=300.0,
-        )
+        tan_y = math.tan(math.radians(FOV) / 2)
+        self.camera = (eye, forward, right, up, tan_y * aspect, tan_y)
         projector = arcade.camera.PerspectiveProjector(
             window=self.window,
-            view=camera_data,
-            projection=projection,
+            view=arcade.camera.CameraData(position=tuple(eye), forward=forward, up=(0.0, 1.0, 0.0)),
+            projection=arcade.camera.PerspectiveProjectionData(aspect=aspect, fov=FOV, near=0.3, far=6000.0),
         )
+
+        under = 1.0 if eye[1] < 0 else 0.0
+        for program in (self.program, self.sea_program, self.sky_program):
+            program["underwater"] = under
+        self.program["eye"] = self.sea_program["eye"] = tuple(eye)
+        self.sky_program["forward"] = forward
+        self.sky_program["right"] = tuple(c * tan_y * aspect for c in right)
+        self.sky_program["up"] = tuple(c * tan_y for c in up)
+        self.sea_program["center"] = x, z
+        self.sea_program["time"] = self.time
 
         self.ctx.screen.use()
         self.ctx.viewport = (0, 0, *self.ctx.screen.size)
-        # Jawne czyszczenie koloru usuwa pozostałości poprzedniej klatki.
         self.ctx.screen.clear(color_normalized=(0.12, 0.28, 0.38, 1.0), depth=1.0)
+        self.sky.render(self.sky_program)
         self.ctx.enable(self.ctx.DEPTH_TEST)
         try:
             with projector.activate():
-                self.sea[1].render(self.program)
-                self.buoys[1].render(self.program)
-                if depth_m < 2:
-                    self.wake[1].render(self.program)
-                self.hull_buffer[1].render(self.program)
-                self.superstructure[1].render(self.program)
+                if math.hypot(x, z) < VISIBLE_UNITS:
+                    self._model("port", 0.0, 0.0, 0.0)
+                bob = math.sin(self.time * 0.8) * 0.02 if depth_m <= 1 else 0.0
+                self._model("boat", x, boat_y + bob, z, angle, math.sin(self.time * 0.6) * 0.006)
+                self._draw_buoys(x, z)
+                # Woda jest półprzezroczysta, więc rysujemy ją po obiektach stałych.
+                self.sea.render(self.sea_program)
+                if depth_m < 2 and moving:
+                    self._model("wake", x, 0.0, z, angle)
+                for contact in contacts:
+                    self._draw_contact(contact, (x, z))
+                for torpedo in torpedoes:
+                    tx, tz = self.to_scene(torpedo["x_nm"], torpedo["y_nm"])
+                    self._model("torpedo", tx, 0.0, tz, -math.radians(torpedo["course"]))
+                for kind, age, ex, ez in self.effects:
+                    duration, tall, color = EFFECTS[kind]
+                    phase = age / duration
+                    rise = math.sin(min(1.0, phase * 1.15) * math.pi) * tall
+                    wide = tall * (0.35 + phase * 0.5)
+                    self._model("splash", ex, 0.0, ez, size=(wide, max(0.05, rise), wide),
+                                tint=(*color, 0.85 * (1 - phase)))
         finally:
             self.ctx.disable(self.ctx.DEPTH_TEST)
+
+    def _draw_buoys(self, x, z):
+        tile_x, tile_z = round(x / BUOY_TILE), round(z / BUOY_TILE)
+        for i in (-1, 0, 1):
+            for j in (-1, 0, 1):
+                for bx, bz in ((15.0, 9.0), (-22.0, -16.0), (34.0, -28.0)):
+                    wx, wz = bx + (tile_x + i) * BUOY_TILE, bz + (tile_z + j) * BUOY_TILE
+                    # Bez boi na lądzie i przy pirsie.
+                    if wx < 20.0 and wx > -120.0 and abs(wz) < 130.0:
+                        continue
+                    self._model("buoy", wx, math.sin(self.time * 1.1 + wx) * 0.05, wz)

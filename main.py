@@ -3,9 +3,13 @@ import math
 import copy
 import arcade
 import arcade.gui
-from submarine_3d import Submarine3DRenderer, UNITS_PER_NM
+from arcade import shape_list
+from pyglet.graphics import Batch
+from submarine_3d import Submarine3DRenderer
 from submarine_interior import SubmarineInteriorRenderer
-from game_core import GameData, compass_degrees, advance_navigation, advance_systems, advance_sonar, advance_torpedoes, set_engine_state, set_propulsion_mode, set_sonar_mode, trigger_active_sonar, select_sonar_target, fire_torpedo
+from game_core import GameData, autopilot_goal, compass_degrees, current_max_speed, intercept_solution, advance_navigation, advance_systems, advance_sonar, advance_torpedoes, set_engine_state, set_propulsion_mode, set_sonar_mode, trigger_active_sonar, select_sonar_target, fire_torpedo
+from combat_ai import (PORT_RADIUS_NM, PORT_SAFE_ZONE_NM, advance_enemies, is_hunted,
+                       mission_status, objective_text, port_distance, service_in_port)
 from historical_data import HISTORICAL_COMMANDERS, commander_matches_boat
 from save_system import save_game, load_game, SaveError, MAX_CAPTAIN_LENGTH
 
@@ -35,19 +39,62 @@ def make_button(text, width=250, height=52):
     }
     return arcade.gui.UIFlatButton(text=text, width=width, height=height, style=style)
 
+_box_cache = {}
+
 def draw_rounded_box(x, y, width, height, color, radius=12):
-    radius = min(radius, width / 2, height / 2)
-    points = []
-    for cx, cy, start in (
-        (x + width - radius, y + radius, -90),
-        (x + width - radius, y + height - radius, 0),
-        (x + radius, y + height - radius, 90),
-        (x + radius, y + radius, 180),
-    ):
-        for step in range(5):
-            angle = math.radians(start + step * 90 / 4)
-            points.append((cx + math.cos(angle) * radius, cy + math.sin(angle) * radius))
-    arcade.draw_polygon_filled(points, color)
+    """Rysuje panel z pamięci podręcznej; triangulacja co klatkę była zbyt wolna."""
+    key = (arcade.get_window(), x, y, width, height, color, radius)
+    shape = _box_cache.get(key)
+    if shape is None:
+        radius = min(radius, width / 2, height / 2)
+        points = [(x + width / 2, y + height / 2)]
+        for cx, cy, start in (
+            (x + width - radius, y + radius, -90),
+            (x + width - radius, y + height - radius, 0),
+            (x + radius, y + height - radius, 90),
+            (x + radius, y + radius, 180),
+        ):
+            for step in range(5):
+                angle = math.radians(start + step * 90 / 4)
+                points.append((cx + math.cos(angle) * radius, cy + math.sin(angle) * radius))
+        points.append(points[1])
+        shape = shape_list.ShapeElementList()
+        shape.append(shape_list.create_triangles_filled_with_colors(
+            [corner for i in range(1, len(points) - 1) for corner in (points[0], points[i], points[i + 1])],
+            [color] * (3 * (len(points) - 2))))
+        _box_cache[key] = shape
+    shape.draw()
+
+
+class TextLayer:
+    """Napisy HUD rysowane jednym poleceniem; zmieniane tylko przy nowej treści."""
+
+    def __init__(self):
+        self.batch = Batch()
+        self.items = {}
+        self.used = set()
+
+    def add(self, text, x, y, color, size, anchor_x="left", bold=False, key=None):
+        key = key or (x, y, size, anchor_x, bold)
+        self.used.add(key)
+        item = self.items.get(key)
+        if item is None:
+            self.items[key] = arcade.Text(text, x, y, color, size, anchor_x=anchor_x, bold=bold, batch=self.batch)
+            return
+        if item.text != text:
+            item.text = text
+        if item.color != color:
+            item.color = color
+        if (item.x, item.y) != (x, y):
+            item.position = (x, y)
+
+    def draw(self):
+        for key, item in self.items.items():
+            if key not in self.used and item.text:
+                item.text = ""
+        self.used.clear()
+        self.batch.draw()
+
 
 def draw_button_group(*buttons):
     for button in buttons:
@@ -77,6 +124,7 @@ class MainMenu(arcade.View):  # główne menu
         self.new_game_button = make_button(text="NEW GAME", width=280, height=58)  # Przycisk nowej gry
         self.load_game_button = make_button(text="LOAD GAME", width=280, height=58)  # Przycisk wczytywania gry
         self.exit_button = make_button(text="EXIT", width=280, height=58)  # Przycisk wyjścia
+        self.message = ""
 
         @self.new_game_button.event("on_click")
         def on_new_game(event):  # Rozpoczęcie nowej gry
@@ -88,7 +136,7 @@ class MainMenu(arcade.View):  # główne menu
             try:
                 game_data = load_game()
             except SaveError as error:
-                print(f"Nie udało się wczytać kampanii: {error}")
+                self.message = str(error)
                 return
             self.window.show_view(GameView(game_data))
 
@@ -128,6 +176,8 @@ class MainMenu(arcade.View):  # główne menu
             anchor_x="center",
             bold=True
         )
+        if self.message:
+            arcade.draw_text(self.message[:110], WIDTH // 2, 160, (255, 205, 120, 255), 14, anchor_x="center")
 
 
 class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
@@ -752,7 +802,6 @@ class GameView(arcade.View):
         self.pressed_keys = set()
         # Zachowaj nastawę prędkości z wczytanej kampanii.
         self.speed_level = data.speed_level
-        self.max_speed = float(data.speed[0]) if data.speed else 0.0
         self.depth_step = 5.0
         self.scene_time = 0.0
         self.renderer = None
@@ -765,6 +814,15 @@ class GameView(arcade.View):
         self.map_active = False
         self.mouse_captured = False
         self.map_message = 'Kliknij mapę, aby wyznaczyć punkt trasy.'
+        self.time_scale = 1
+        self.labels = TextLayer()
+        self.notice = "MISJA: zatop oba statki handlowe i wróć do portu. G — uruchom silniki."
+        self.notice_timer = 12.0
+        self._last_messages = (data.last_system_warning, data.last_torpedo_message)
+
+    @property
+    def max_speed(self):
+        return current_max_speed(self.data)
 
     @property
     def speed_level(self):
@@ -790,7 +848,8 @@ class GameView(arcade.View):
         arcade.set_background_color((5, 22, 35))
         if self.renderer is None and self.renderer_error is None:
             try:
-                self.renderer = Submarine3DRenderer(self.window)
+                self.renderer = Submarine3DRenderer(
+                    self.window, self.data.type or "Orzeł", self.data.starting_port or "Gdynia")
             except Exception as error:
                 self.renderer_error = str(error)
                 print(f"Nie udało się uruchomić renderera 3D: {error}")
@@ -851,9 +910,9 @@ class GameView(arcade.View):
         if symbol == arcade.key.F5:
             try:
                 path = save_game(self.data)
-                print(f"Zapisano kampanię: {path}")
+                self._notify(f"Zapisano kampanię: {path}")
             except (SaveError, OSError) as error:
-                print(f"Nie udało się zapisać kampanii: {error}")
+                self._notify(f"Nie udało się zapisać: {error}")
             return
 
         if symbol == arcade.key.ESCAPE:
@@ -865,7 +924,11 @@ class GameView(arcade.View):
                 self.pressed_keys.clear()
             else:
                 self._set_mouse_capture(False)
-                self.window.show_view(GameCreation(self.data))
+                self.window.show_view(PauseView(self))
+        elif symbol == arcade.key.X:
+            self.time_scale = {1: 5, 5: 20}.get(self.time_scale, 1)
+        elif not self.interior_active and symbol == arcade.key.B:
+            service_in_port(self.data)
         elif not self.interior_active and symbol == arcade.key.M:
             self.map_active = not self.map_active
             self.pressed_keys.clear()
@@ -910,7 +973,7 @@ class GameView(arcade.View):
             else:
                 self.map_message = self.data.last_system_warning
         elif not self.interior_active and symbol == arcade.key.T:
-            target = select_sonar_target(self.data)
+            select_sonar_target(self.data)
             self.map_message = self.data.last_torpedo_message
         elif not self.interior_active and symbol == arcade.key.SPACE:
             fire_torpedo(self.data)
@@ -963,21 +1026,58 @@ class GameView(arcade.View):
         self.data.autopilot = False
         self.map_message = f'Punkt trasy: X {self.data.waypoint_x_nm:+.1f} Mm, Y {self.data.waypoint_y_nm:+.1f} Mm. Naciśnij P, aby włączyć autopilota.'
 
+    def _notify(self, text):
+        self.notice, self.notice_timer = text, 6.0
+
     def on_update(self, delta_time):
+        delta_time = min(delta_time, 0.25)
         self.scene_time += delta_time
-        self.data.game_minutes += delta_time / 60.0
         self.engine_warning_timer = max(0.0, self.engine_warning_timer - delta_time)
-        advance_systems(self.data, delta_time)
-        advance_sonar(self.data, delta_time)
-        advance_torpedoes(self.data, delta_time)
+        self.notice_timer = max(0.0, self.notice_timer - delta_time)
         if self.interior_active and self.interior_renderer:
             self.interior_renderer.update(delta_time, self.pressed_keys)
+
+        # Przyspieszony czas liczymy krótkimi krokami, aby torpedy nie przeskakiwały celów.
+        remaining = delta_time * self.time_scale
+        while remaining > 1e-9:
+            step = min(0.25, remaining)
+            remaining -= step
+            hunted = is_hunted(self.data)
+            self._simulate(step)
+            if self.data.combat_events or (not hunted and is_hunted(self.data)):
+                if not hunted and is_hunted(self.data):
+                    self._notify("WYKRYTO NAS! Zanurz się głębiej (E) i zwolnij (1).")
+                self.time_scale = 1
+                remaining = 0.0
+            for event in self.data.combat_events:
+                if self.renderer:
+                    self.renderer.add_effect(event["kind"], event["x_nm"], event["y_nm"])
+            self.data.combat_events.clear()
+        messages = (self.data.last_system_warning, self.data.last_torpedo_message)
+        for new, old in zip(messages, self._last_messages):
+            if new and new != old:
+                self._notify(new)
+        self._last_messages = messages
+        if self.renderer:
+            self.renderer.update(delta_time)
+        status = mission_status(self.data)
+        if status != "ACTIVE":
+            self.window.show_view(MissionEndView(self.data, status == "WON"))
+
+    def _simulate(self, delta_time):
+        self.data.game_minutes += delta_time / 60.0
+        advance_systems(self.data, delta_time)
+        advance_sonar(self.data, delta_time)
+        advance_enemies(self.data, delta_time)
+        advance_torpedoes(self.data, delta_time)
+        self._navigate(delta_time)
+
+    def _navigate(self, delta_time):
         turn_input = 0
         throttle_input = 0
         if self.data.autopilot and self.data.waypoint_x_nm is not None:
-            dx = self.data.waypoint_x_nm - self.data.position_x_nm
-            dy = self.data.waypoint_y_nm - self.data.position_y_nm
-            distance = math.hypot(dx, dy)
+            distance = math.hypot(self.data.waypoint_x_nm - self.data.position_x_nm,
+                                  self.data.waypoint_y_nm - self.data.position_y_nm)
             if distance < 0.25:
                 self.data.autopilot = False
                 self.data.waypoint_x_nm = None
@@ -985,6 +1085,9 @@ class GameView(arcade.View):
                 self.speed_level = 0
                 self.map_message = 'PUNKT TRASY OSIĄGNIĘTY.'
             else:
+                goal_x, goal_y = autopilot_goal(self.data)
+                dx = goal_x - self.data.position_x_nm
+                dy = goal_y - self.data.position_y_nm
                 desired_heading = math.degrees(math.atan2(-dy, dx)) % 360.0
                 error = (desired_heading - self.data.heading_degrees + 180.0) % 360.0 - 180.0
                 turn_input = 1 if error > 2.0 else -1 if error < -2.0 else 0
@@ -1021,42 +1124,6 @@ class GameView(arcade.View):
         advance_navigation(self.data, delta_time, throttle_input, turn_input)
         self.speed_level = self.data.speed_level
 
-    def draw_navigation_map(self):
-        map_x, map_y, map_width, map_height = 45, 145, 750, 440
-        draw_panel(map_x, map_y, map_width, map_height)
-        left, right = map_x + 18, map_x + map_width - 18
-        bottom, top = map_y + 18, map_y + map_height - 18
-        arcade.draw_lrbt_rectangle_filled(left, right, bottom, top, (9, 43, 58, 255))
-
-        for x in range(int(left + 50), int(right), 50):
-            arcade.draw_line(x, bottom, x, top, (35, 83, 96, 180), 1)
-        for y in range(int(bottom + 50), int(top), 50):
-            arcade.draw_line(left, y, right, y, (35, 83, 96, 180), 1)
-
-        center_x = (left + right) / 2
-        center_y = (bottom + top) / 2
-        boat_x = center_x + self.data.position_x_nm * 5
-        boat_y = center_y + self.data.position_y_nm * 5
-        boat_x = max(left + 12, min(right - 12, boat_x))
-        boat_y = max(bottom + 12, min(top - 12, boat_y))
-
-        arcade.draw_circle_outline(center_x, center_y, 7, (235, 205, 105, 255), 2)
-        arcade.draw_line(center_x - 12, center_y, center_x + 12, center_y, (235, 205, 105, 180), 1)
-        arcade.draw_line(center_x, center_y - 12, center_x, center_y + 12, (235, 205, 105, 180), 1)
-
-        arcade.draw_triangle_filled(
-            boat_x, boat_y + 13,
-            boat_x - 9, boat_y - 9,
-            boat_x + 9, boat_y - 9,
-            (230, 235, 220, 255)
-        )
-        arcade.draw_text("N", right - 18, top - 22, UI_COLORS["text"], 13, anchor_x="center")
-        arcade.draw_text("MAPA NAWIGACYJNA  |  1 kratka = 10 Mm", left + 12, top - 22, UI_COLORS["text"], 13)
-        arcade.draw_text(
-            f"X: {self.data.position_x_nm:+.2f} Mm    Y: {self.data.position_y_nm:+.2f} Mm",
-            left + 12, bottom + 7, UI_COLORS["muted"], 12
-        )
-
     def draw_tactical_map(self):
         arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (7, 22, 30, 255))
         arcade.draw_text('MAPA NAWIGACYJNA', WIDTH // 2, 675, UI_COLORS['text'], 25, anchor_x='center', bold=True)
@@ -1071,6 +1138,17 @@ class GameView(arcade.View):
         arcade.draw_lrbt_rectangle_outline(left, right, bottom, top, (170, 190, 177, 255), 2)
         def project(px, py):
             return left + (px + 50.0) / 100.0 * (right-left), bottom + (py + 24.0) / 48.0 * (top-bottom)
+        # Port macierzysty i strefa osłaniana przez baterie nadbrzeżne.
+        px, py = project(0.0, 0.0)
+        scale = (right - left) / 100.0
+        arcade.draw_circle_filled(px, py, PORT_SAFE_ZONE_NM * scale, (90, 150, 190, 70))
+        arcade.draw_circle_outline(px, py, PORT_SAFE_ZONE_NM * scale, (130, 190, 225, 255), 1)
+        arcade.draw_text(self.data.starting_port or "PORT", px, py - 30, (150, 205, 235, 255), 10, anchor_x='center')
+        for wreck in self.data.sonar_contacts:
+            if wreck.get("sunk"):
+                cx, cy = project(wreck["x_nm"], wreck["y_nm"])
+                arcade.draw_line(cx - 6, cy - 6, cx + 6, cy + 6, (150, 160, 160, 255), 2)
+                arcade.draw_line(cx - 6, cy + 6, cx + 6, cy - 6, (150, 160, 160, 255), 2)
         sx, sy = project(self.data.position_x_nm, self.data.position_y_nm)
         heading = math.radians(self.data.heading_degrees)
         hx, hy = sx + math.cos(heading) * 28, sy - math.sin(heading) * 28
@@ -1129,11 +1207,14 @@ class GameView(arcade.View):
             target_range = math.hypot(dx, dy)
             target_bearing = math.degrees(math.atan2(-dy, dx)) % 360.0
             relative_bearing = (target_bearing - self.data.heading_degrees + 180.0) % 360.0 - 180.0
-            target_solution = f"CEL {selected_target['id']} | DYSTANS {target_range:.1f} Mm | NAMIAR {compass_degrees(target_bearing):03.0f}° | KĄT WZGLĘDNY {relative_bearing:+.0f}°"
+            solution = intercept_solution(self.data, selected_target)
+            run_time = f"{solution[1] / 60:.1f} min" if solution else "—"
+            target_solution = f"CEL {selected_target['id']} | BIEG TORPEDY {run_time} | DYSTANS {target_range:.1f} Mm | NAMIAR {compass_degrees(target_bearing):03.0f}° | KĄT WZGLĘDNY {relative_bearing:+.0f}°"
         arcade.draw_text(f'{self.data.boat} | KURS {compass_degrees(self.data.heading_degrees):05.1f}° | {current_speed:.1f} w. | ZANURZENIE {self.data.depth:.0f} m', WIDTH//2, 645, UI_COLORS['muted'], 13, anchor_x='center')
         arcade.draw_text(target_solution + f" | TORPEDY W BIEGU: {len(self.data.active_torpedoes)}", WIDTH//2, 625, UI_COLORS['text'], 11, anchor_x='center')
-        arcade.draw_text(f'AUTOPILOT: {autopilot_label} | SONAR: {sonar_label} | KONTAKTY: {detected_count} | DO CELU: {distance:.1f} Mm | {self.map_message} | {self.data.last_torpedo_message}', WIDTH//2, 55, UI_COLORS['text'], 10, anchor_x='center')
-        arcade.draw_text('LPM: TRASA   P: AUTOPILOT   H: SONAR   J: PING   T: WYBIERZ CEL   SPACJA: STRZAŁ   M: POWRÓT', WIDTH//2, 28, UI_COLORS['muted'], 11, anchor_x='center')
+        arcade.draw_text(f'AUTOPILOT: {autopilot_label} | SONAR: {sonar_label} | KONTAKTY: {detected_count} | DO CELU: {distance:.1f} Mm', WIDTH//2, 62, UI_COLORS['text'], 10, anchor_x='center')
+        arcade.draw_text(f'{objective_text(self.data)}   |   {self.map_message}', WIDTH//2, 45, (255, 220, 145, 255), 10, anchor_x='center')
+        arcade.draw_text('LPM: TRASA   P: AUTOPILOT   H: SONAR   J: PING   T: WYBIERZ CEL   SPACJA: STRZAŁ   X: CZAS x' + str(self.time_scale) + '   M: POWRÓT', WIDTH//2, 28, UI_COLORS['muted'], 11, anchor_x='center')
 
     def draw_stylized_3d_scene(self):
         # Stylizowana scena 2.5D: perspektywa, horyzont, fale i model okrętu.
@@ -1229,7 +1310,7 @@ class GameView(arcade.View):
                 return
             draw_panel(25, 25, 1230, 100)
             mode_title = "WNĘTRZE OKRĘTU — WIDOK PIERWSZOOSOBOWY" if self.interior_mode == "first" else "WNĘTRZE OKRĘTU — PRZEKRÓJ KADŁUBA"
-            arcade.draw_text(mode_title, 50, 95, UI_COLORS["text"], 19, bold=True)
+            arcade.draw_text(mode_title, 50, 97, UI_COLORS["text"], 14, bold=True)
             if self.interior_mode == "first":
                 room = self.interior_renderer._room_name()
                 arcade.draw_text(f"{room}   |   WASD: ruch   |   Mysz: rozglądanie   |   F: interakcja",
@@ -1264,29 +1345,17 @@ class GameView(arcade.View):
                     arcade.draw_text(self.interior_renderer.message, WIDTH // 2, 175,
                                      (255, 220, 145, 255), 14, anchor_x="center", bold=True)
             arcade.draw_text("TAB: zmień widok   |   R: reset kamery   |   I: przełącz wnętrze   |   ESC: powrót",
-                             1225, 63, UI_COLORS["text"], 12, anchor_x="right")
+                             1225, 97, UI_COLORS["text"], 12, anchor_x="right")
             return
-        arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (4, 17, 29, 255))
-        arcade.draw_text(
-            "ORZEŁ — CENTRUM NAWIGACYJNE",
-            WIDTH // 2, 665, UI_COLORS["text"], 27,
-            anchor_x="center", bold=True
-        )
-        arcade.draw_text(
-            f"{self.data.boat}  |  Kapitan: {self.data.captain}  |  Port: {self.data.starting_port}",
-            WIDTH // 2, 628, UI_COLORS["muted"], 15, anchor_x="center"
-        )
-
         if self.renderer:
             try:
-                # Mapa: +Y to północ; scena 3D: +Z to południe. Stąd zmiana znaków.
                 self.renderer.draw(
                     self.data.depth,
-                    position=(
-                        self.data.position_x_nm * UNITS_PER_NM,
-                        -self.data.position_y_nm * UNITS_PER_NM
-                    ),
-                    heading=-math.radians(self.data.heading_degrees)
+                    position=(self.data.position_x_nm, self.data.position_y_nm),
+                    heading=self.data.heading_degrees,
+                    contacts=self.data.sonar_contacts,
+                    torpedoes=self.data.active_torpedoes,
+                    moving=self.data.speed_level > 0,
                 )
             except Exception as error:
                 print(f"Błąd renderowania zewnętrznego 3D: {error}")
@@ -1314,50 +1383,163 @@ class GameView(arcade.View):
                 anchor_x="center"
             )
 
-        draw_panel(825, 145, 410, 440)
-        arcade.draw_text("PARAMETRY OKRĘTU", 850, 545, UI_COLORS["text"], 19, bold=True)
-        if self.engine_warning_timer > 0:
-            arcade.draw_text("SILNIKI SĄ ZATRZYMANE — naciśnij G albo uruchom je w maszynowni (I, potem F)",
-                             1030, 153, (255, 190, 110, 255), 11, anchor_x="center")
-        current_speed = self.max_speed * self.speed_level / 4
-        elapsed_hours = int(self.data.game_minutes // 60)
-        elapsed_minutes = int(self.data.game_minutes % 60)
+        self.draw_contact_markers()
+        self.draw_hud()
 
-        detected_count = sum(1 for contact in self.data.sonar_contacts if contact.get("detected"))
-        sonar_status = "PASYWNY" if self.data.sonar_mode == "PASSIVE" else "WYŁĄCZONY"
-        if self.data.self_detectable_timer > 0:
-            sonar_status += " | EMITUJESZ"
-        status_rows = (
-            (495, "Prędkość", f"{current_speed:.1f} / {self.max_speed:.1f} w."),
-            (460, "Zanurzenie", f"{self.data.depth:.0f} m"),
-            (425, "Czas misji", f"{elapsed_hours:02d}:{elapsed_minutes:02d}"),
-            (390, "Torpedy", f"{self.data.torpedos_in_magazine}/{self.data.max_torpedo_in_magazine}"),
-            (355, "Paliwo / bateria", f"{self.data.fuel_percent:.0f}% / {self.data.battery_percent:.0f}%"),
-            (320, "Tlen / morale", f"{self.data.oxygen_percent:.0f}% / {self.data.crew_morale:.0f}%"),
-            (285, "Kadłub / balast / zalanie", f"{self.data.hull_integrity:.0f}% / {self.data.ballast_level:.0f}% / {self.data.flooding_percent:.0f}%"),
-            (250, "Załoga", f"{len(self.data.crew)}/{self.data.crew_capacity}"),
-            (215, "Napęd", ("ELEKTRYCZNY" if self.data.electric_motor else "DIESEL") + " | " + self.data.interior_systems["engines"]),
-            (180, "Sonar / kontakty", f"{sonar_status} / {detected_count}"),
+    def draw_contact_markers(self):
+        """Znaczniki wykrytych jednostek nad sceną 3D."""
+        if not self.renderer:
+            return
+        for contact in self.data.sonar_contacts:
+            if not contact.get("detected") or contact.get("sunk"):
+                continue
+            point = self.renderer.project(contact["x_nm"], contact["y_nm"], 3.5)
+            if point is None:
+                continue
+            x, y = point
+            color = (255, 120, 100, 255) if contact["kind"] == "ESCORT" else (130, 235, 180, 255)
+            if contact["id"] == self.data.selected_target_id:
+                color = (255, 220, 125, 255)
+            distance = math.hypot(contact["x_nm"] - self.data.position_x_nm, contact["y_nm"] - self.data.position_y_nm)
+            arcade.draw_triangle_filled(x, y + 4, x - 6, y + 14, x + 6, y + 14, color)
+            self.labels.add(f"{contact['id']}  {distance:.1f} Mm", x, y + 18, color, 11, anchor_x="center", key=contact["id"])
+
+    def draw_hud(self):
+        data = self.data
+        draw_panel(20, 632, 610, 72)
+        self.labels.add(objective_text(data), 38, 674, (255, 220, 145, 255), 16, bold=True)
+        minutes = int(data.game_minutes)
+        self.labels.add(
+            f"{data.boat}   |   {data.captain}   |   {data.starting_port}: {port_distance(data):.1f} Mm   |   {data.money} zł",
+            38, 646, UI_COLORS["muted"], 12
         )
-        for y, label, value in status_rows:
-            arcade.draw_text(label, 850, y, UI_COLORS["muted"], 14)
-            arcade.draw_text(value, 1205, y, UI_COLORS["text"], 15, anchor_x="right")
+        if is_hunted(data):
+            draw_rounded_box(20, 590, 230, 32, (150, 35, 30, 230), 8)
+            self.labels.add("ESKORTA NAS TROPI", 135, 600, (255, 255, 255, 255), 13, anchor_x="center", bold=True)
+        elif port_distance(data) <= PORT_RADIUS_NM:
+            draw_rounded_box(20, 590, 330, 32, (25, 95, 110, 230), 8)
+            self.labels.add("PORT — B: naprawa, paliwo i torpedy", 185, 600, (255, 255, 255, 255), 12, anchor_x="center")
 
-        draw_panel(45, 35, 1190, 85)
-        arcade.draw_text(
-            "W/S: NAPRZÓD / WSTECZ     A/D: STER     G: SILNIKI     V: DIESEL/ELEKTRYCZNY     F5: ZAPIS     1–4: PRĘDKOŚĆ     M: MAPA     P: AUTOPILOT     Q/E: BALAST     H: SONAR     J: PING     T: CEL     SPACJA: TORPEDA     I: WNĘTRZE",
-            WIDTH // 2, 83, UI_COLORS["text"], 12, anchor_x="center", bold=True
+        notice = "SILNIKI SĄ ZATRZYMANE — naciśnij G" if self.engine_warning_timer > 0 else (
+            self.notice if self.notice_timer > 0 else "")
+        if notice:
+            self.labels.add(notice[:100], 640, 128, (255, 220, 145, 255), 14, anchor_x="center", bold=True)
+
+        draw_panel(950, 262, 310, 442)
+        self.labels.add("PARAMETRY OKRĘTU", 970, 672, UI_COLORS["text"], 15, bold=True)
+        speed = self.max_speed * self.speed_level / 4
+        sonar = "PASYWNY" if data.sonar_mode == "PASSIVE" else "WYŁ."
+        if data.self_detectable_timer > 0:
+            sonar += " + PING"
+        rows = (
+            ("Prędkość", f"{speed:.1f} / {self.max_speed:.1f} w.", None),
+            ("Kurs", f"{compass_degrees(data.heading_degrees):05.1f}°", None),
+            ("Zanurzenie / zadane", f"{data.depth:.0f} / {data.ballast_level * 2:.0f} m", None),
+            ("Czas misji", f"{minutes // 60:02d}:{minutes % 60:02d}   x{self.time_scale}", None),
+            ("Torpedy", f"{data.torpedos_in_magazine}/{data.max_torpedo_in_magazine}", None),
+            ("Napęd", ("ELEKTR." if data.electric_motor or data.depth > 1 else "DIESEL") + " " + data.interior_systems["engines"], None),
+            ("Sonar", sonar, None),
+            ("Kadłub", f"{data.hull_integrity:.0f}%", data.hull_integrity),
+            ("Zalanie", f"{data.flooding_percent:.0f}%", 100 - data.flooding_percent),
+            ("Paliwo", f"{data.fuel_percent:.0f}%", data.fuel_percent),
+            ("Bateria", f"{data.battery_percent:.0f}%", data.battery_percent),
+            ("Tlen", f"{data.oxygen_percent:.0f}%", data.oxygen_percent),
         )
-        arcade.draw_text(
-            f"Silniki: {self.data.interior_systems['engines']}   |   Prędkość: {current_speed:.1f} w.   |   Kurs: {compass_degrees(self.data.heading_degrees):05.1f}°   |   Pozycja: {self.data.position_x_nm:+.2f}, {self.data.position_y_nm:+.2f} Mm   |   0 = stop",
-            WIDTH // 2, 55, UI_COLORS["muted"], 12, anchor_x="center"
+        for index, (label, value, health) in enumerate(rows):
+            y = 640 - index * 32
+            self.labels.add(label, 970, y, UI_COLORS["muted"], 12)
+            self.labels.add(value, 1240, y, UI_COLORS["text"], 12, anchor_x="right")
+            if health is not None:
+                color = (95, 200, 150, 255) if health > 50 else (235, 185, 90, 255) if health > 25 else (225, 80, 65, 255)
+                arcade.draw_lrbt_rectangle_filled(970, 1240, y - 9, y - 5, (30, 55, 70, 255))
+                if health > 0:
+                    arcade.draw_lrbt_rectangle_filled(970, 970 + 270 * health / 100, y - 9, y - 5, color)
+
+        draw_panel(20, 16, 1240, 98)
+        for y, line in (
+            (86, "G: silniki     1–4 / 0: prędkość / stop     W/S: naprzód / wstecz     A/D: ster     E/Q: zanurz / wynurz     V: napęd"),
+            (60, "H: sonar     J: ping     T: wybór celu     SPACJA: torpeda     M: mapa     P: autopilot     B: obsługa w porcie"),
+            (34, "X: przyspieszenie czasu     I: wnętrze     Mysz: kamera     R: reset kamery     F5: zapis     ESC: pauza"),
+        ):
+            self.labels.add(line, 640, y, UI_COLORS["text"], 12, anchor_x="center")
+        self.labels.draw()
+
+
+class MenuPanelView(arcade.View):
+    """Prosty ekran z tytułem, tekstem i kolumną przycisków."""
+
+    def __init__(self, title, lines, buttons, color=UI_COLORS["text"]):
+        super().__init__()
+        self.title, self.lines, self.title_color = title, list(lines), color
+        self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")
+        self.manager = arcade.gui.UIManager()
+        self.buttons = []
+        layout = arcade.gui.UIBoxLayout(vertical=True, space_between=14, x=(WIDTH - 300) // 2, y=130)
+        for text, action in buttons:
+            button = make_button(text=text, width=300)
+            button.on_click = lambda event, action=action: action()
+            self.buttons.append(button)
+            layout.add(button)
+        layout.do_layout()
+        self.manager.add(layout)
+
+    def on_show_view(self):
+        self.manager.enable()
+
+    def on_hide_view(self):
+        self.manager.disable()
+
+    def on_draw(self):
+        self.clear()
+        arcade.draw_texture_rect(self.background, arcade.rect.LBWH(0, 0, WIDTH, HEIGHT))
+        draw_panel(290, 95, 700, 540)
+        arcade.draw_text(self.title, WIDTH // 2, 570, self.title_color, 30, anchor_x="center", bold=True)
+        for index, line in enumerate(self.lines):
+            arcade.draw_text(line, WIDTH // 2, 515 - index * 30, UI_COLORS["text"], 15, anchor_x="center")
+        draw_button_group(*self.buttons)
+        self.manager.draw()
+
+
+class PauseView(MenuPanelView):
+    def __init__(self, game_view):
+        self.game_view = game_view
+        super().__init__("PAUZA", [objective_text(game_view.data), ""], (
+            ("WRÓĆ DO GRY", self.resume), ("ZAPISZ", self.save),
+            ("MENU GŁÓWNE", lambda: self.window.show_view(MainMenu())),
+        ))
+
+    def resume(self):
+        self.window.show_view(self.game_view)
+
+    def save(self):
+        try:
+            save_game(self.game_view.data)
+            self.lines[1] = "Zapisano kampanię."
+        except (SaveError, OSError) as error:
+            self.lines[1] = f"Nie udało się zapisać: {error}"
+
+    def on_key_press(self, symbol, modifiers):
+        if symbol == arcade.key.ESCAPE:
+            self.resume()
+
+
+class MissionEndView(MenuPanelView):
+    def __init__(self, data, won):
+        escorts = sum(1 for item in data.sonar_contacts if item["kind"] == "ESCORT" and item.get("sunk"))
+        merchants = sum(1 for item in data.sonar_contacts if item["kind"] == "MERCHANT" and item.get("sunk"))
+        minutes = int(data.game_minutes)
+        super().__init__(
+            "MISJA WYKONANA" if won else "OKRĘT UTRACONY",
+            [f"{data.boat} — {data.captain}",
+             "Okręt wrócił do portu po wykonaniu zadania." if won else "Okręt nie wrócił z patrolu.",
+             f"Zatopione statki handlowe: {merchants}   |   eskorty: {escorts}",
+             f"Czas misji: {minutes // 60:02d}:{minutes % 60:02d}   |   Kadłub: {data.hull_integrity:.0f}%   |   Środki: {data.money} zł"],
+            (("NOWA GRA", lambda: self.window.show_view(GameCreation(GameData()))),
+             ("MENU GŁÓWNE", lambda: self.window.show_view(MainMenu()))),
+            (140, 230, 175, 255) if won else (240, 120, 100, 255),
         )
 
 
-class Settings(arcade.View):
-    def __init__(self):
-        self.volume = 100
-        keybinds = {}
 def main():  # Główna funkcja uruchamiająca aplikację
     window = arcade.Window(WIDTH, HEIGHT, TITLE)
     menu_view = MainMenu()

@@ -2,6 +2,15 @@
 
 A Python/Arcade submarine simulator focused on Polish submarines and their crews.
 
+## Demo mission
+
+Leave port, sink both merchant ships and return to within 0.5 nautical miles of the port on the surface. The boat is lost when hull integrity reaches 0% or flooding reaches 100%.
+
+- **Escorts** spot a surfaced boat from about 5 nm, and a submerged one only at short range; running slow and below 60 m makes you harder to hear. An active ping reveals you from about 10 nm. Escorts use guns against a surfaced boat and depth charges against a submerged one, then search your last known position. Difficulty changes their range and damage.
+- **Merchants** run away when they see you on the surface.
+- **Port** is a safe zone (1.5 nm). Stop on the surface within 0.5 nm and press `B` to refuel, repair and rearm. Repairs and torpedoes cost money; sinking ships earns it.
+- Press `X` to run time at x1, x5 or x20. It returns to x1 when you are detected or attacked.
+
 ## Current prototype
 
 The game contains an experimental 3D exterior renderer and an early 3D interior prototype. The interior has two camera modes built from the same compartment layout:
@@ -25,10 +34,13 @@ The interior is procedural and currently represents a generic early prototype. I
 | `W` / `S` or up / down | Ahead (engages speed 1 from stop) / astern while held |
 | `A` / `D` or left / right | Turn port / starboard |
 | `0` | Stop |
-| `Q` / `E` | Decrease / increase ballast setting; depth changes gradually |
+| `Q` / `E` | Decrease / increase target depth by 10 m |
 | `M` | Open / close tactical map |
 | Map left-click | Place waypoint |
 | `P` | Engage / disengage autopilot |
+| `X` | Time acceleration x1 / x5 / x20 |
+| `B` | Port service |
+| `F5` / `Esc` | Save / pause menu |
 
 The 3D submarine now follows the campaign's map position and turns its bow toward the movement direction. Fixed navigation buoys and a surface wake provide visible motion references. The engine state must be `PRACUJĄ` before selecting a speed level. Pressing `G` starts the engines and engages the first ahead setting; pressing it again stops the engines.
 
@@ -38,13 +50,13 @@ The first resource-simulation layer is integrated into the mission loop. Ballast
 
 - Fuel is consumed by diesel propulsion while surfaced.
 - Batteries are consumed by electric propulsion and whenever the boat moves submerged; surfaced diesel operation charges them slowly.
-- Oxygen decreases over mission time. At zero oxygen, crew morale begins to fall.
-- Hull integrity and flooding are tracked independently. Flooding slowly decreases while pumps have power, but can increase depth.
-- `Q` reduces ballast and `E` increases it. Emptying ballast causes gradual surfacing; filling it causes gradual diving.
+- Oxygen decreases while submerged and recovers on the surface. At zero oxygen, crew morale begins to fall.
+- Hull integrity and flooding are tracked independently. Pumps slowly reduce flooding; flooding above 50% pulls the boat down. Below 100 m the hull takes damage.
+- `Q` reduces ballast and `E` increases it. The boat holds the depth set by the ballast (1% = 2 m).
 - Fuel, battery, oxygen, hull integrity, flooding, morale, ballast setting and propulsion mode are saved with the campaign.
 - Press `V` to select diesel or electric propulsion. This is a prototype-level resource model, not yet a historically calibrated engine-room simulation.
 
-The mission HUD displays fuel, battery, oxygen, morale, hull condition, flooding and propulsion mode. Damage can currently be applied by the simulation API; combat sources, compartment-level leaks, repair teams and detailed ballast tanks remain future integration work.
+The mission HUD displays fuel, battery, oxygen, morale, hull condition, flooding and propulsion mode. Compartment-level leaks, repair teams and detailed ballast tanks remain future integration work.
 
 ## Sonar and contact tracking
 
@@ -56,7 +68,7 @@ The prototype now simulates four moving surface contacts: merchant ships and esc
 - Contact confidence builds while a target is detected and decays when contact is lost.
 - Sonar mode and contact tracks are stored in the campaign save.
 
-This is a gameplay prototype, not a historically calibrated acoustic propagation model. It does not yet include bearing-only tracking, hydrophone operator stations, sea-state effects, thermal layers or enemy AI reactions to a ping.
+This is a gameplay prototype, not a historically calibrated acoustic propagation model. It does not yet include bearing-only tracking, hydrophone operator stations, sea-state effects, or thermal layers.
 
 ## Torpedo attack prototype
 
@@ -65,11 +77,11 @@ Detected sonar contacts can be selected and attacked:
 - Press `T` to cycle through currently detected, unsunk contacts.
 - Press `Space` to launch a torpedo at the selected target.
 - The firing check uses target range, relative bearing and the selected boat's forward/rear launcher availability.
-- The torpedo gyro is set to the target's current bearing inside the selected launcher sector. It then runs straight at 40 knots and does not home onto the target. A hit is registered when it passes within 0.35 nautical miles of the moving contact.
+- The torpedo gyro is set to the intercept point for the target's current course and speed. The torpedo then runs straight at 40 knots for up to 13.3 nm and does not home. A hit is registered within 0.06 nautical miles, so a target that changes course can be missed.
 - Ammunition is deducted at launch. Active torpedoes and the selected target are saved with the campaign.
 - The tactical map shows the selected target with a gold ring and torpedoes as yellow markers.
 
-This is an initial combat loop. It does not yet model torpedo gyroscope settings, depth settings, magnetic/contact fuzes, dud probability, countermeasures, target damage gradations or enemy evasive maneuvers. A straight-running torpedo can miss if the target changes course.
+This is an initial combat loop. It does not yet model depth settings, magnetic/contact fuzes, dud probability, countermeasures, or target damage gradations.
 
 ## Tactical navigation map
 
@@ -81,7 +93,7 @@ The current chart is a local coordinate plotting surface, not a historically geo
 
 | Key / input | Action |
 |---|---|
-| Left mouse drag | Orbit the exterior camera |
+| Mouse | Orbit the exterior camera |
 | Mouse wheel | Zoom in / out |
 | `R` | Reset the active camera |
 
@@ -94,7 +106,7 @@ If a 3D draw call fails, the game logs the error and returns to the 2.5D compati
 | `I` | Enter or leave the interior |
 | `TAB` | Switch first-person / cutaway |
 | `WASD` / arrows | Walk in first-person mode |
-| Left mouse drag | Look around / rotate cutaway |
+| Mouse | Look around / rotate cutaway |
 | Mouse wheel | Zoom in cutaway |
 | `F` | Interact with a nearby station |
 | `R` | Reset the active interior camera |
@@ -111,6 +123,8 @@ The commander selector offers a preliminary list of documented commanders for se
 The project is being separated into independently testable layers:
 
 - `game_core.py`: campaign state, ship specifications, engine state and navigation simulation. It has no Arcade or OpenGL dependency.
+- `combat_ai.py`: enemy behaviour, port service and mission objectives.
+- `ship_models.py`: procedural 3D models of ships and the port.
 - `historical_data.py`: commander reference data.
 - `save_system.py`: versioned JSON saves with validation and atomic file replacement.
 - `main.py`: Arcade window, menus, UI and input handling.

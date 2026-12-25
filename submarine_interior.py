@@ -9,6 +9,8 @@ import math
 import arcade
 from arcade import gl
 
+from ship_models import Mesh
+
 
 VERTEX_SHADER = """#version 330
 uniform WindowBlock {
@@ -17,8 +19,13 @@ uniform WindowBlock {
 } window;
 in vec3 in_position;
 in vec3 in_color;
+in vec3 in_normal;
 out vec3 vertex_color;
+out vec3 normal;
+out vec3 world;
 void main() {
+    world = in_position;
+    normal = in_normal;
     gl_Position = window.projection * window.view * vec4(in_position, 1.0);
     vertex_color = in_color;
 }
@@ -26,16 +33,35 @@ void main() {
 
 FRAGMENT_SHADER = """#version 330
 in vec3 vertex_color;
+in vec3 normal;
+in vec3 world;
 out vec4 fragColor;
+uniform vec3 eye;
+uniform float ambient;
+const float LAMPS[5] = float[5](-8.0, -4.3, -0.2, 3.8, 8.0);
 void main() {
-    fragColor = vec4(vertex_color, 1.0);
+    vec3 n = normalize(normal);
+    if (dot(n, eye - world) < 0.0) n = -n;
+    vec3 light = vec3(ambient) * (0.8 + 0.2 * n.y);
+    for (int i = 0; i < 5; i++) {
+        vec3 to_lamp = vec3(LAMPS[i], 1.45, 0.0) - world;
+        float d = length(to_lamp);
+        float diffuse = max(dot(n, to_lamp / d), 0.0);
+        light += vec3(1.0, 0.86, 0.62) * diffuse * 1.5 / (1.0 + 0.55 * d * d);
+    }
+    // Same klosze lamp świecą.
+    if (world.y > 1.54 && world.y < 1.69 && abs(world.z) < 0.36) light = vec3(1.7);
+    fragColor = vec4(vertex_color * light, 1.0);
 }
 """
 
 
 def _triangle(out, a, b, c, color):
+    u = [b[i] - a[i] for i in range(3)]
+    w = [c[i] - a[i] for i in range(3)]
+    normal = (u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0])
     for point in (a, b, c):
-        out.extend((*point, *color))
+        out.extend((*point, *color, *normal))
 
 
 def _quad(out, a, b, c, d, color):
@@ -65,6 +91,7 @@ def _box(out, x0, y0, z0, x1, y1, z1, color, omit=()):
 
 def _build_interior(cutaway=False, front_launchers=4, back_launchers=0):
     v = []
+    round_parts = Mesh()
     # Główna przestrzeń kadłuba: podłoga i ściana zewnętrzna.
     _box(v, -10, -1.7, -2.0, 10, -1.48, 2.0, (0.25, 0.27, 0.25))
     if not cutaway:
@@ -81,27 +108,31 @@ def _build_interior(cutaway=False, front_launchers=4, back_launchers=0):
     # Wyrzutnie dziobowe zależą od wybranego typu okrętu.
     tube_positions = (-1.25, -0.42, 0.42, 1.25)
     for z in tube_positions[:max(0, min(4, front_launchers))]:
-        _box(v, 6.35, -1.05, z - 0.14, 9.65, -0.78, z + 0.14,
-             (0.43, 0.46, 0.45))
-        _box(v, 9.35, -1.02, z - 0.18, 9.72, -0.76, z + 0.18,
-             (0.62, 0.60, 0.52))
+        _launcher(round_parts, 9.0, 9.95, z)
     # Rufowe wyrzutnie są obecne tylko na jednostkach, które je posiadały.
     for z in tube_positions[:max(0, min(4, back_launchers))]:
-        _box(v, -9.72, -1.05, z - 0.14, -6.35, -0.78, z + 0.14,
-             (0.43, 0.46, 0.45))
-        _box(v, -9.75, -1.02, z - 0.18, -9.38, -0.76, z + 0.18,
-             (0.62, 0.60, 0.52))
-    for z in (-0.85, 0.0, 0.85):
-        _box(v, 7.0, -0.95, z - 0.18, 9.5, -0.72, z + 0.18,
-             (0.55, 0.57, 0.52))
-        _box(v, 7.25, -0.72, z - 0.08, 9.3, -0.58, z + 0.08,
-             (0.68, 0.66, 0.56))
+        _launcher(round_parts, -9.0, -9.95, z)
+    # Zapasowe torpedy na stelażach przy burtach.
+    for z in (-1.45, 1.45):
+        for y in (-1.15, -0.72):
+            round_parts.cylinder((6.5, y, z), (8.3, y, z), 0.17, (0.40, 0.44, 0.42), segments=16)
+            round_parts.cylinder((8.3, y, z), (8.62, y, z), 0.17, (0.62, 0.20, 0.14), 0.05, 16)
+        for x in (6.8, 7.9):
+            _box(v, x, -1.48, z - 0.24, x + 0.08, -0.5, z + 0.24, (0.24, 0.25, 0.24))
     # Stanowiska i aparatura w centrali.
     _box(v, -1.8, -1.45, -1.5, -0.6, -0.65, -0.9, (0.22, 0.29, 0.30))
     _box(v, -1.4, -0.65, -1.48, -1.0, -0.35, -1.0, (0.55, 0.48, 0.30))
     _box(v, -0.2, -1.45, -1.55, 0.9, -0.75, -0.95, (0.26, 0.31, 0.31))
     # Kolumna peryskopu, obudowa przekładni i pulpit sterowy.
-    _box(v, -0.55, -1.45, 0.42, -0.25, 1.35, 0.72, (0.42, 0.44, 0.40))
+    round_parts.cylinder((-0.40, -1.45, 0.57), (-0.40, 1.80, 0.57), 0.13, (0.60, 0.62, 0.58), segments=18)
+    round_parts.cylinder((-0.40, -0.05, 0.57), (-0.40, 0.30, 0.57), 0.19, (0.20, 0.22, 0.22), segments=18)
+    round_parts.cylinder((-0.40, 0.02, 0.20), (-0.40, 0.02, 0.94), 0.025, (0.12, 0.12, 0.12), segments=8)
+    # Zegary na pulpitach i koło sterowe.
+    for x in (-1.6, -1.3, -1.0, 0.0, 0.3, 0.6):
+        round_parts.cylinder((x, 0.05, -1.82), (x, 0.05, -1.76), 0.12, (0.70, 0.58, 0.30), segments=16)
+        round_parts.cylinder((x, 0.05, -1.76), (x, 0.05, -1.75), 0.10, (0.90, 0.89, 0.80), segments=16)
+    round_parts.cylinder((0.75, -0.25, 1.70), (0.75, -0.25, 1.65), 0.24, (0.55, 0.40, 0.18), segments=20)
+    round_parts.cylinder((0.75, -0.25, 1.78), (0.75, -0.25, 1.60), 0.05, (0.75, 0.62, 0.30), segments=10)
     _box(v, -0.85, 1.25, 0.30, -0.05, 1.48, 0.84, (0.62, 0.61, 0.52))
     _box(v, 0.25, -1.45, 0.75, 1.25, -0.85, 1.45, (0.24, 0.29, 0.30))
     _box(v, 0.48, -0.85, 0.86, 1.02, -0.58, 1.34, (0.62, 0.53, 0.36))
@@ -112,7 +143,10 @@ def _build_interior(cutaway=False, front_launchers=4, back_launchers=0):
     # Maszyny w maszynowni.
     for x in (3.0, 4.2, 5.0):
         _box(v, x, -1.45, -1.35, x + 0.65, 0.25, -0.55, (0.32, 0.36, 0.34))
-        _box(v, x + 0.12, 0.25, -1.22, x + 0.5, 0.42, -0.68, (0.58, 0.48, 0.30))
+        for i in range(3):
+            round_parts.cylinder((x + 0.12 + i * 0.2, 0.25, -0.95), (x + 0.12 + i * 0.2, 0.45, -0.95),
+                                 0.08, (0.68, 0.54, 0.28), segments=10)
+        round_parts.cylinder((x + 0.32, -0.55, -0.55), (x + 0.32, -0.55, -0.47), 0.20, (0.62, 0.20, 0.14), segments=14)
     # Radiostacja i regały z wyposażeniem.
     _box(v, -3.35, -1.45, 0.65, -2.55, -0.55, 1.45, (0.20, 0.28, 0.31))
     _box(v, -3.28, -0.55, 0.72, -2.62, -0.28, 1.38, (0.52, 0.48, 0.34))
@@ -120,11 +154,31 @@ def _build_interior(cutaway=False, front_launchers=4, back_launchers=0):
         _box(v, -5.8, -1.45, z - 0.18, -5.35, 0.15, z + 0.18, (0.34, 0.32, 0.27))
     # Rurociągi biegnące pod stropem przedziałów.
     for z in (-1.35, 1.35):
-        _box(v, -9.7, 1.35, z - 0.07, 9.7, 1.48, z + 0.07, (0.48, 0.49, 0.43))
+        for shift, radius, color in ((0.0, 0.07, (0.52, 0.52, 0.46)), (0.18, 0.045, (0.66, 0.40, 0.24)),
+                                     (0.30, 0.035, (0.30, 0.42, 0.48))):
+            side = z + (shift if z > 0 else -shift)
+            round_parts.cylinder((-9.7, 1.42, side), (9.7, 1.42, side), radius, color, segments=10)
     # Lampy sufitowe wzdłuż osi kadłuba.
     for x in (-8.0, -4.3, -0.2, 3.8, 8.0):
         _box(v, x - 0.28, 1.55, -0.35, x + 0.28, 1.68, 0.35, (0.75, 0.65, 0.40))
+    # Wręgi kadłuba co ok. metr oraz grodzie końcowe.
+    if not cutaway:
+        for i in range(20):
+            x = -9.5 + i
+            for z in (-1.80, 1.70):
+                _box(v, x, -1.48, z, x + 0.07, 1.82, z + 0.10, (0.40, 0.43, 0.40))
+    for x in (-10.0, 9.95):
+        _box(v, x, -1.48, -2.0, x + 0.05, 2.0, 2.0, (0.36, 0.39, 0.37))
+    v.extend(round_parts.data)
     return v
+
+
+def _launcher(mesh, inner, outer, z):
+    """Tylna część wyrzutni z mosiężną pokrywą i pokrętłem."""
+    direction = 1 if outer > inner else -1
+    mesh.cylinder((inner, -0.55, z), (outer, -0.55, z), 0.27, (0.45, 0.49, 0.48), segments=20)
+    mesh.cylinder((inner - 0.08 * direction, -0.55, z), (inner, -0.55, z), 0.31, (0.70, 0.56, 0.28), segments=20)
+    mesh.cylinder((inner - 0.18 * direction, -0.55, z), (inner - 0.08 * direction, -0.55, z), 0.06, (0.62, 0.20, 0.14), segments=10)
 
 
 class SubmarineInteriorRenderer:
@@ -148,7 +202,7 @@ class SubmarineInteriorRenderer:
             )
             buffer = self.ctx.buffer(data=array("f", vertices).tobytes())
             geometry = self.ctx.geometry(
-                [gl.BufferDescription(buffer, "3f 3f", ["in_position", "in_color"])],
+                [gl.BufferDescription(buffer, "3f 3f 3f", ["in_position", "in_color", "in_normal"])],
                 mode=self.ctx.TRIANGLES,
             )
             self.geometries[mode] = (buffer, geometry)
@@ -353,6 +407,8 @@ class SubmarineInteriorRenderer:
         projector = arcade.camera.PerspectiveProjector(
             window=self.window, view=camera, projection=projection
         )
+        self.program["eye"] = tuple(cp)
+        self.program["ambient"] = 0.55 if self.mode == "first" else 0.75
         self.ctx.screen.use()
         self.ctx.viewport = (0, 0, *self.ctx.screen.size)
         self.ctx.screen.clear(color_normalized=(0.018, 0.055, 0.075, 1.0), depth=1.0)
