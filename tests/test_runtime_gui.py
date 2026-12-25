@@ -245,5 +245,57 @@ class PeriscopeRuntimeTests(GuiTestCase):
         self.assertFalse(self.view.periscope_active)
 
 
+class TimeControlTests(GuiTestCase):
+    def test_time_skip_advances_the_campaign_exactly(self):
+        minutes = self.data.game_minutes
+        self.press(K.F6)
+        self.run_frames(3.0)
+        self.assertEqual(self.view.time_skip_remaining, 0.0)
+        # 1 h przewinięta + 3 s zwykłej gry
+        self.assertAlmostEqual(self.data.game_minutes - minutes, 60.05, places=3)
+
+    def test_time_skip_is_refused_and_interrupted_when_engines_run(self):
+        self.press(K.G, K.F6)
+        self.assertEqual(self.view.time_skip_remaining, 0.0)
+        self.press(K.G, K.F7)
+        self.assertGreater(self.view.time_skip_remaining, 0.0)
+        self.press(K.G)
+        self.run_frames(0.1)
+        self.assertEqual(self.view.time_skip_remaining, 0.0)
+
+    def test_air_alert_restores_normal_time_and_can_be_evaded(self):
+        self.data.position_x_nm = 9.0
+        self.data.sonar_contacts.clear()
+        self.run_frames(0.1)
+        world = self.data.campaign_state["world"]
+        world["daylight"] = 1.0
+        self.press(K.X, K.X)
+        self.assertEqual(self.view.time_scale, 20)
+        for _ in range(200):
+            world["air_patrol_remaining"] = 0.0
+            self.view.on_update(1 / 30)
+            if world["air_alert"]:
+                break
+        self.assertGreater(world["air_alert"], 15)
+        self.assertEqual(self.view.time_scale, 1)
+        self.draw()
+        self.press(K.E)
+        self.run_frames(20.0)
+        self.assertEqual(self.data.hull_integrity, 100)
+
+    def test_time_acceleration_steps(self):
+        scales = []
+        for _ in range(4):
+            self.press(K.X)
+            scales.append(self.view.time_scale)
+        self.assertEqual(scales, [5, 20, 60, 1])
+
+    def test_journal_opens_in_every_view(self):
+        self.press(K.L)
+        self.draw()
+        self.press(K.L, K.I, K.L)
+        self.draw()
+
+
 if __name__ == "__main__":
     unittest.main()

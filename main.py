@@ -18,7 +18,7 @@ from combat_ai import (PORT_RADIUS_NM, advance_enemies, is_hunted,
 from historical_data import HISTORICAL_COMMANDERS, commander_matches_boat
 from save_system import save_game, load_game, SaveError, MAX_CAPTAIN_LENGTH
 from campaign_management import PortManagementView, ensure_campaign_data, record_mission, advance_crew
-from world_simulation import advance_world, world_report, log_event
+from world_simulation import advance_radio, advance_world, clock_minutes, world_report, log_event
 from periscope import (PeriscopeView, can_use_periscope, compass_bearing, contact_bearing, contact_type_known,
                        measure_range, MAX_FOV_DEGREES)
 from mine_warfare import ensure_mine_inventory, advance_minefields
@@ -851,12 +851,11 @@ class GameView(arcade.View):
         self.map_message = 'Kliknij mapę, aby wyznaczyć punkt trasy.'
         self.time_scale = 1
         self.time_skip_remaining = 0.0
-        self.time_skip_steps_per_frame = 60
+        self.time_skip_steps_per_frame = 40
         self.journal_open = False
         self.help_open = False
         self.help_tab = 0
         self.cheats_open = False
-        self.combat_event_cursor = len(data.combat_events)
         self.labels = TextLayer()
         self.overlay = TextLayer()
         self.notice = "MISJA: zatop oba statki handlowe i wróć do portu. G — uruchom silniki."
@@ -1441,6 +1440,9 @@ class GameView(arcade.View):
                 remaining = 0.0
         # Przewijanie czasu jest dostępne tylko przy zatrzymanym, bezpiecznym okręcie.
         # Większe kroki są dopuszczalne, bo nie ma wtedy aktywnego ruchu ani torped.
+        if self.time_skip_remaining > 0 and self._skip_blocker():
+            self.time_skip_remaining = 0.0
+            self._notify("Przewijanie czasu przerwane.")
         skip_budget = min(self.time_skip_remaining, self.time_skip_steps_per_frame * 5.0)
         while skip_budget > 1e-9:
             step = min(5.0, skip_budget)
@@ -1449,8 +1451,6 @@ class GameView(arcade.View):
             if self._advance_simulation_step(step):
                 self.time_skip_remaining = 0.0
                 break
-        if self.time_skip_remaining <= 0.0:
-            self.time_skip_remaining = 0.0
         messages = (self.data.last_system_warning, self.data.last_torpedo_message)
         for new, old in zip(messages, self._last_messages):
             if new and new != old:
@@ -1466,36 +1466,44 @@ class GameView(arcade.View):
         if status != "ACTIVE":
             self.window.show_view(MissionEndView(self.data, status == "WON"))
 
+    def _skip_blocker(self):
+        """Powód, dla którego nie wolno przewijać czasu, albo None."""
+        if self.speed_level != 0 or self.data.interior_systems.get("engines") != "ZATRZYMANE":
+            return "Zatrzymaj silniki (G) przed przewijaniem czasu."
+        if self.data.active_torpedoes or is_hunted(self.data):
+            return "Przewijanie niemożliwe: bezpośrednie zagrożenie lub torpedy w biegu."
+        if self.data.campaign_state.get("world", {}).get("air_alert", 0) > 0:
+            return "Przewijanie niemożliwe: alarm lotniczy."
+        return None
+
     def _queue_time_skip(self, hours):
-        if self.speed_level != 0 or self.data.active_torpedoes or is_hunted(self.data):
-            self._notify("Przewijanie czasu wymaga zatrzymanego okrętu i braku bezpośredniego zagrożenia.")
+        blocker = self._skip_blocker()
+        if blocker:
+            self._notify(blocker)
             return
-        if self.data.interior_systems.get("engines") != "ZATRZYMANE":
-            self._notify("Zatrzymaj silniki przed przewijaniem czasu.")
-            return
-        self.time_skip_remaining += float(hours) * 3600.0
-        self._notify(f"Przewijanie czasu: {hours} h. F7/F6 nie przerywają symulacji zdarzeń.")
+        self.time_skip_remaining = min(24.0 * 3600.0, self.time_skip_remaining + float(hours) * 3600.0)
+        self._notify(f"Przewijanie czasu: {self.time_skip_remaining / 3600:.0f} h. Zagrożenie lub uruchomienie silników je przerwie.")
 
     def _advance_simulation_step(self, step):
+        """Jeden krok symulacji; zwraca True, gdy zdarzenie wymaga reakcji gracza."""
         hunted = is_hunted(self.data)
+        air_alert = self.data.campaign_state.get("world", {}).get("air_alert", 0) > 0
         self._simulate(step)
-        danger = bool(self.data.combat_events) or (not hunted and is_hunted(self.data))
-        if danger:
-            if not hunted and is_hunted(self.data):
-                self._notify("WYKRYTO NAS! Zanurz się głębiej (E) i zwolnij (1).")
-            self.time_scale = 1
-            for event in self.data.combat_events:
-                if self.renderer:
-                    self.renderer.add_effect(event["kind"], event["x_nm"], event["y_nm"])
-            self.data.combat_events.clear()
-            self.combat_event_cursor = 0
-            return True
+        danger = bool(self.data.combat_events)
+        if not hunted and is_hunted(self.data):
+            danger = True
+            self._notify("WYKRYTO NAS! Zanurz się głębiej (E) i zwolnij (1).")
+        if not air_alert and self.data.campaign_state["world"].get("air_alert", 0) > 0:
+            danger = True
+            self._notify("ALARM LOTNICZY! Zanurz okręt poniżej 2 m w ciągu 18 sekund.")
         for event in self.data.combat_events:
             if self.renderer:
                 self.renderer.add_effect(event["kind"], event["x_nm"], event["y_nm"])
+        # Każde zdarzenie jest obsłużone dokładnie raz, w kroku, w którym powstało.
         self.data.combat_events.clear()
-        self.combat_event_cursor = 0
-        return False
+        if danger:
+            self.time_scale = 1
+        return danger
 
     def _simulate(self, delta_time):
         self.data.game_minutes += delta_time / 60.0
@@ -1512,8 +1520,10 @@ class GameView(arcade.View):
         advance_enemies(self.data, delta_time)
         advance_torpedoes(self.data, delta_time)
         advance_minefields(self.data, delta_time)
-        new_combat_events = self.data.combat_events[self.combat_event_cursor:]
-        for event in new_combat_events:
+        report = advance_radio(self.data, delta_time)
+        if report:
+            self._notify(report)
+        for event in self.data.combat_events:
             kind = event.get("kind")
             if kind == "TORPEDO_HIT":
                 log_event(self.data, "Torpeda trafiła cel nawodny.", "WALKA")
@@ -1525,9 +1535,9 @@ class GameView(arcade.View):
                 log_event(self.data, "Działo pokładowe trafiło cel nawodny.", "WALKA")
             elif kind == "MINE_HIT":
                 log_event(self.data, "Mina morska uszkodziła jednostkę przeciwnika.", "MINOWANIE")
-        self.combat_event_cursor = len(self.data.combat_events)
         self._navigate(delta_time)
-        if port_distance(self.data) > PORT_RADIUS_NM:
+        if port_distance(self.data) > PORT_RADIUS_NM and not self.data.campaign_state.get("has_left_port"):
+            log_event(self.data, f"Okręt wyszedł w morze: {self.data.current_port or 'port'}.", "MISJA")
             self.data.campaign_state["has_left_port"] = True
 
     def _navigate(self, delta_time):
@@ -1915,7 +1925,7 @@ class GameView(arcade.View):
             torpedoes=self.data.active_torpedoes,
             moving=self.data.speed_level > 0,
             weather=world.get("weather", "clear"),
-            day_phase=world.get("day_phase", "day"),
+            daylight=world.get("daylight", 1.0),
             visibility_nm=world.get("visibility_nm", 18.0),
             sea_state=world.get("sea_state", 1),
             **optics,
@@ -2220,11 +2230,14 @@ class GameView(arcade.View):
         sonar = "PASYWNY" if data.sonar_mode == "PASSIVE" else "WYŁ."
         if data.self_detectable_timer > 0:
             sonar += " + PING"
+        clock = clock_minutes(data)
         rows = (
             ("Prędkość", f"{speed:.1f} / {self.max_speed:.1f} w.", None),
             ("Kurs", f"{compass_degrees(data.heading_degrees):05.1f}°", None),
             ("Zanurzenie / zadane", f"{data.depth:.0f} / {data.ballast_level * 2:.0f} m", None),
-            ("Czas misji", f"{minutes // 60:02d}:{minutes % 60:02d}   x{self.time_scale}" + (f"   przewijanie {self.time_skip_remaining / 3600:.1f} h" if self.time_skip_remaining > 0 else ""), None),
+            ("Czas misji", f"{minutes // 60:02d}:{minutes % 60:02d}   "
+             + (f"przewijanie {self.time_skip_remaining / 3600:.1f} h" if self.time_skip_remaining > 0 else f"x{self.time_scale}"), None),
+            ("Zegar okrętowy", f"{int(clock // 60) % 24:02d}:{int(clock % 60):02d}", None),
             ("Torpedy", f"{data.torpedos_in_magazine}/{data.max_torpedo_in_magazine}", None),
             ("Amunicja działa", f"{data.gun_ammo} szt.  |  {data.gun_cooldown:.1f} s", None),
             ("Napęd", ("ELEKTR." if data.electric_motor or data.depth > 1 else "DIESEL") + " " + data.interior_systems["engines"], None),
@@ -2238,7 +2251,7 @@ class GameView(arcade.View):
             ("Temp. silników", f"{data.campaign_state.get('world', {}).get('engine_temperature', 25.0):.0f}°C", None),
         )
         for index, (label, value, health) in enumerate(rows):
-            y = 640 - index * 27
+            y = 644 - index * 25
             self.labels.add(label, 970, y, UI_COLORS["muted"], 12)
             self.labels.add(value, 1240, y, UI_COLORS["text"], 12, anchor_x="right")
             if health is not None:

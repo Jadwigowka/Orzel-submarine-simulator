@@ -47,13 +47,45 @@ def _world(data):
     world.setdefault("air_patrols_detected", 0)
     world.setdefault("journal", [])
     world.setdefault("events", 0)
+    world.setdefault("daylight", 1.0)
+    # Ziarno jest zapisane w kampanii: zdarzenia są różne w każdej kampanii,
+    # ale wczytanie zapisu nie pozwala ich przelosować.
+    world.setdefault("seed", random.randrange(1 << 30))
     return world
+
+
+def _next_rng(world, channel):
+    """Losowanie dla jednego zdarzenia; każdy rodzaj zdarzeń ma własną sekwencję.
+
+    Dzięki temu wynik nie zależy od długości kroku ani od kolejności zdarzeń.
+    """
+    key = f"rolls_{channel}"
+    world[key] = int(world.get(key, 0)) + 1
+    return random.Random(f"{int(world['seed'])}:{channel}:{world[key]}")
+
+
+def clock_minutes(data):
+    """Zegar kampanii w minutach; game_minutes liczy tylko bieżącą misję."""
+    calendar = getattr(data, "campaign_state", {}).get("calendar")
+    if isinstance(calendar, dict) and "elapsed_seconds" in calendar:
+        return float(calendar["elapsed_seconds"]) / 60.0
+    return float(getattr(data, "game_minutes", 0.0))
+
+
+def daylight_factor(minutes):
+    """0 w nocy, 1 w dzień, płynny świt (5–7) i zmierzch (19–21)."""
+    hour = (minutes / 60.0) % 24.0
+    return max(0.0, min(1.0, (hour - 5.0) / 2.0, (21.0 - hour) / 2.0))
 
 
 def log_event(data, message, category="INFO"):
     world = _world(data)
     journal = world["journal"]
+    minutes = clock_minutes(data)
+    day = str(getattr(data, "date", None) or "")
+    clock = f"{int(minutes // 60) % 24:02d}:{int(minutes % 60):02d}"
     journal.append({
+        "stamp": f"{day[8:10]}.{day[5:7]} {clock}" if len(day) == 10 else clock,
         "minute": round(float(getattr(data, "game_minutes", 0.0)), 1),
         "category": str(category)[:16],
         "message": str(message)[:180],
@@ -64,7 +96,7 @@ def log_event(data, message, category="INFO"):
 
 def active_watch(data):
     world = _world(data)
-    hour = int((float(getattr(data, "game_minutes", 0.0)) // 60) % 24)
+    hour = int((clock_minutes(data) // 60) % 24)
     watch = next((name for name, start, end in WATCHES if start <= hour < end), "Wachta VI")
     if watch != world["active_watch"]:
         world["active_watch"] = watch
@@ -88,30 +120,31 @@ def advance_world(data, delta_seconds):
         return
     world = _world(data)
     if not world["journal"]:
-        log_event(data, "Rozpoczęto patrol. Okręt opuścił bazę.", "MISJA")
+        log_event(data, "Rozpoczęto kampanię. Okręt gotowy do wyjścia w morze.", "MISJA")
     hours = delta_seconds / 3600.0
-    rng = random.Random(int(float(data.game_minutes) * 10) + int(data.position_x_nm * 1000))
 
     # Pogoda zmienia się co kilkadziesiąt minut czasu gry.
-    world["weather_remaining"] = max(0.0, float(world["weather_remaining"]) - delta_seconds / 60.0)
+    world["weather_remaining"] = float(world["weather_remaining"]) - delta_seconds / 60.0
     if world["weather_remaining"] <= 0:
         previous = world["weather"]
         choices = ["clear", "cloudy", "rain", "fog", "storm"]
-        weights = weather_weights(int((float(data.game_minutes) // 60) % 24))
+        weights = weather_weights(int((clock_minutes(data) // 60) % 24))
+        rng = _next_rng(world, "weather")
         world["weather"] = rng.choices(choices, weights=weights, k=1)[0]
-        world["weather_remaining"] = rng.uniform(25.0, 55.0)
+        world["weather_remaining"] += rng.uniform(25.0, 55.0)
         if world["weather"] != previous:
             log_event(data, f"Zmiana pogody: {WEATHER[world['weather']]['name']}.", "POGODA")
 
     conditions = WEATHER.get(world["weather"], WEATHER["clear"])
-    hour = int((float(data.game_minutes) // 60) % 24)
-    world["day_phase"] = "day" if 6 <= hour < 20 else "night"
-    night_factor = 1.0 if world["day_phase"] == "day" else 0.65
-    world["visibility_nm"] = conditions["visibility"] * night_factor
+    world["daylight"] = daylight_factor(clock_minutes(data))
+    world["day_phase"] = "day" if world["daylight"] >= 0.5 else "night"
+    world["visibility_nm"] = conditions["visibility"] * (0.65 + 0.35 * world["daylight"])
     world["sea_state"] = conditions["sea"]
 
-    # Wachta i kondycja marynarzy. Obsada czynna regeneruje się wolniej.
+    # Wachta i kondycja marynarzy. To jedyne miejsce, które zmienia zmęczenie na morzu;
+    # doba ma 4 h wachty i 20 h odpoczynku, więc długi patrol męczy powoli.
     watch = active_watch(data)
+    at_sea = not in_port(data)
     for member_index, member in enumerate(getattr(data, "crew", {}).values()):
         if not isinstance(member, dict):
             continue
@@ -121,7 +154,8 @@ def advance_world(data, delta_seconds):
         assigned = member.get("watch", member["assigned_watch"]) == watch
         fatigue = float(member.get("fatigue", 0))
         morale = float(member.get("morale", 75))
-        fatigue += hours * (1.7 if assigned else -1.0)
+        if at_sea:
+            fatigue += hours * (6.0 if assigned else -1.0)
         member["fatigue"] = max(0.0, min(100.0, fatigue))
         if not assigned and morale < 100:
             member["morale"] = min(100.0, morale + hours * 0.35)
@@ -130,14 +164,20 @@ def advance_world(data, delta_seconds):
         if member["fatigue"] >= 98 and ("mechan" in role or "mechan" in specialty):
             world["engine_temperature"] = min(125.0, float(world["engine_temperature"]) + hours * 0.4)
 
-    # Temperatura maszynowni zależy od obciążenia i chłodzenia.
+    # Temperatura dąży do równowagi zależnej od obciążenia (stała czasowa ok. 1,5 h).
     running = data.interior_systems.get("engines") == "PRACUJĄ"
     submerged = data.depth > 1.0
-    temperature = float(world["engine_temperature"])
-    if running and not submerged:
-        temperature += hours * (2.5 + data.speed_level * 1.7)
+    diesel = running and not submerged and not data.electric_motor
+    if diesel:
+        wear = 100.0 - float(data.campaign_state.get("maintenance", {}).get("Silniki diesla", 100))
+        # Sprawny silnik wytrzymuje pełną moc; zużyty przegrzewa się przy 4/4.
+        target = 45.0 + 13.0 * int(data.speed_level) + wear * 0.5
+    elif running:
+        target = 35.0 + 4.0 * int(data.speed_level)
     else:
-        temperature -= hours * (5.0 if submerged else 3.5)
+        target = 20.0
+    temperature = float(world["engine_temperature"])
+    temperature = target + (temperature - target) * math.exp(-hours / 1.5)
     world["engine_temperature"] = max(15.0, min(130.0, temperature))
     if world["engine_temperature"] > 100.0:
         excess = world["engine_temperature"] - 100.0
@@ -160,7 +200,8 @@ def advance_world(data, delta_seconds):
     world["incident_remaining"] = float(world["incident_remaining"]) - delta_seconds / 60.0
     crew = [member for member in getattr(data, "crew", {}).values() if isinstance(member, dict)]
     if world["incident_remaining"] <= 0:
-        world["incident_remaining"] = rng.uniform(45.0, 95.0)
+        rng = _next_rng(world, "incident")
+        world["incident_remaining"] += rng.uniform(45.0, 95.0)
         if crew:
             incident = rng.choice(("argument", "injury", "illness"))
             first = rng.choice(crew)
@@ -181,9 +222,10 @@ def advance_world(data, delta_seconds):
     # Lotnictwo patrolowe stanowi zagrożenie głównie dla jednostki na powierzchni.
     world["air_patrol_remaining"] = float(world["air_patrol_remaining"]) - delta_seconds / 60.0
     if world["air_patrol_remaining"] <= 0:
-        world["air_patrol_remaining"] = rng.uniform(70.0, 130.0)
+        rng = _next_rng(world, "air")
+        world["air_patrol_remaining"] += rng.uniform(70.0, 130.0)
         detection_chance = min(0.95, 0.35 + data.speed_level * 0.12 + world["visibility_nm"] / 80.0)
-        if data.depth <= 2.0 and data.position_x_nm**2 + data.position_y_nm**2 > 0.25 and rng.random() < detection_chance:
+        if data.depth <= 2.0 and at_sea and world["daylight"] > 0.2 and rng.random() < detection_chance:
             world["air_patrols_detected"] = int(world["air_patrols_detected"]) + 1
             world["air_alert"] = 18.0
             log_event(data, "Samolot patrolowy zauważył okręt — alarm! Zanurzyć się.", "ZAGROŻENIE")
@@ -194,9 +236,51 @@ def advance_world(data, delta_seconds):
     if world["air_alert"] > 0:
         world["air_alert"] = max(0.0, float(world["air_alert"]) - delta_seconds)
         if world["air_alert"] <= 0 and data.depth <= 2.0:
-            apply_damage(data, hull=2.0, flooding=1.0)
+            apply_damage(data, hull=8.0, flooding=5.0)
+            data.combat_events.append({"kind": "AIR_ATTACK", "x_nm": data.position_x_nm, "y_nm": data.position_y_nm})
             log_event(data, "Atak lotniczy uszkodził okręt.", "USZKODZENIA")
             world["air_alert"] = 0.0
+
+
+def in_port(data):
+    """Okręt przy nabrzeżu (0,5 Mm od portu, który jest początkiem układu)."""
+    return math.hypot(data.position_x_nm, data.position_y_nm) <= 0.5
+
+
+RADIO_REPORT_MINUTES = 20.0
+
+
+def advance_radio(data, delta_seconds):
+    """Meldunki wywiadu: przybliżona pozycja statku handlowego.
+
+    Radiostacja musi być włączona i sprawna, a antena wystawać z wody (do 12 m).
+    """
+    state = data.campaign_state
+    if (data.interior_systems.get("radio") != "WŁĄCZONE" or data.depth > 12.0
+            or float(state.get("maintenance", {}).get("Radiostacja", 100)) < 10):
+        return None
+    world = _world(data)
+    world["radio_remaining"] = float(world.get("radio_remaining", 0.0)) - delta_seconds / 60.0
+    if world["radio_remaining"] > 0:
+        return None
+    world["radio_remaining"] = RADIO_REPORT_MINUTES
+    hidden = [item for item in data.sonar_contacts
+              if item.get("kind") == "MERCHANT" and not item.get("sunk") and not item.get("detected")]
+    if not hidden:
+        return None
+    contact = min(hidden, key=lambda item: math.hypot(item["x_nm"] - data.position_x_nm, item["y_nm"] - data.position_y_nm))
+    rng = _next_rng(world, "radio")
+    # Meldunek jest nieprecyzyjny: błąd do ok. 1 Mm.
+    x, y = contact["x_nm"] + rng.uniform(-0.7, 0.7), contact["y_nm"] + rng.uniform(-0.7, 0.7)
+    dx, dy = x - data.position_x_nm, y - data.position_y_nm
+    bearing = math.degrees(math.atan2(dx, dy)) % 360.0
+    text = (f"Radio: statek handlowy ok. {math.hypot(dx, dy):.0f} Mm na namiarze {bearing:03.0f}°, "
+            f"kurs {(contact['course'] + 90.0) % 360.0:03.0f}°, {contact['speed']:.0f} w.")
+    reports = state.setdefault("intel_reports", [])
+    reports.append({"x_nm": x, "y_nm": y, "minute": float(data.game_minutes), "text": text})
+    del reports[:-5]
+    log_event(data, text, "RADIO")
+    return text
 
 
 def world_report(data):

@@ -280,7 +280,7 @@ class Submarine3DRenderer:
 
     def draw(self, depth_m=0.0, position=(0.0, 0.0), heading=0.0, contacts=(), torpedoes=(), moving=True,
              periscope=False, periscope_yaw=0.0, periscope_pitch=0.0, periscope_fov=18.0,
-             weather="clear", day_phase="day", visibility_nm=18.0, sea_state=1):
+             weather="clear", daylight=1.0, visibility_nm=18.0, sea_state=1):
         """position w Mm na mapie, heading w stopniach świata mapy."""
         x, z = self.to_scene(*position)
         angle = -math.radians(heading)
@@ -324,7 +324,7 @@ class Submarine3DRenderer:
         under = 1.0 if eye[1] < 0 else 0.0
         weather_codes = {"clear": 0.0, "cloudy": 1.0, "rain": 2.0, "fog": 3.0, "storm": 4.0}
         weather_mode = weather_codes.get(str(weather).lower(), 0.0)
-        daylight = 1.0 if str(day_phase).lower() == "day" else 0.12
+        daylight = 0.12 + 0.88 * max(0.0, min(1.0, float(daylight)))
         visibility_nm = max(0.5, min(30.0, float(visibility_nm)))
         for program in (self.program, self.sea_program, self.sky_program):
             program["underwater"] = under

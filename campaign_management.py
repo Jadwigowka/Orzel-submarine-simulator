@@ -10,6 +10,7 @@ import math
 import arcade
 
 from ship_inventory import add_item, consume_item, ensure_inventory
+from world_map import port_position
 
 WIDTH, HEIGHT = 1280, 720
 BG = (7, 22, 34, 255)
@@ -474,17 +475,23 @@ def choose_mission(data, mission_id: str) -> tuple[bool, str]:
 
 
 def advance_crew(data, delta_time: float) -> None:
-    """Zużycie żywności, zmęczenie i morale w czasie symulacji."""
-    ensure_campaign_data(data)
+    """Zużycie żywności i systemów, odpoczynek w porcie oraz morale."""
     if delta_time <= 0:
         return
     state = data.campaign_state
+    # Pełna walidacja całej załogi w każdym kroku pochłaniała większość czasu symulacji.
+    if not data.crew or "maintenance" not in state or "supplies" not in state:
+        ensure_campaign_data(data)
+        state = data.campaign_state
     members = [member for member in data.crew.values()
                if isinstance(member, dict) and "role" in member]
     if not members:
         data.crew_morale = max(0, data.crew_morale - delta_time * 0.01)
         return
-    at_sea = (abs(data.position_x_nm) + abs(data.position_y_nm)) > 0.5
+    at_sea = math.hypot(data.position_x_nm, data.position_y_nm) > 0.5
+    if at_sea:
+        state["sea_seconds"] = float(state.get("sea_seconds", 0.0)) + delta_time
+        state["days_at_sea"] = int(state["sea_seconds"] // 86400)
     if at_sea:
         maintenance = state["maintenance"]
         if data.interior_systems.get("engines") == "PRACUJĄ":
@@ -512,8 +519,9 @@ def advance_crew(data, delta_time: float) -> None:
                 member["morale"] = max(5, int(member.get("morale", 70)) - 3)
     state["food_clock"] = food_clock
     for member in members:
+        # Zmęczenie na morzu liczy wyłącznie system wacht (advance_world).
         fatigue = float(member.get("fatigue", 0))
-        member["fatigue"] = max(0, min(100, fatigue + delta_time * (0.0007 if at_sea else -0.002)))
+        member["fatigue"] = fatigue if at_sea else max(0.0, fatigue - delta_time * 0.002)
         if member["fatigue"] > 70:
             member["morale"] = max(5, float(member.get("morale", 70)) - delta_time * 0.0003)
         elif not at_sea and member.get("morale", 100) < 100:
@@ -540,6 +548,8 @@ def record_mission(data, outcome: str) -> None:
         if outcome == "WON":
             member["skill"] = min(100, float(member.get("skill", 45)) + 1.5)
             member["morale"] = min(100, float(member.get("morale", 75)) + 4)
+    elapsed = float(state.get("calendar", {}).get("elapsed_seconds", 0.0))
+    state["campaign_day"] = int(elapsed // 86400) + 1
     state["mission_history"].append({
         "day": state.get("campaign_day", 1),
         "mission": mission["name"],
@@ -548,7 +558,6 @@ def record_mission(data, outcome: str) -> None:
         "hull": round(float(data.hull_integrity), 1),
         "crew": len(crew_members(data)),
     })
-    state["campaign_day"] += 1
     state["mission_selected"] = False
 
 
@@ -641,7 +650,13 @@ class PortManagementView(arcade.View):
         if hasattr(self.return_view, "time_scale"):
             self.return_view.time_scale = 1
         self.data.interior_systems["engines"] = "ZATRZYMANE"
-        self.data.campaign_state["has_left_port"] = False
+        # Nowy patrol: pozycja geograficzna wraca do nabrzeża, stare pola minowe zostają w poprzednim akwenie.
+        port = self.data.current_port or self.data.starting_port or "Gdynia"
+        self.data.world_latitude, self.data.world_longitude = port_position(port)
+        self.data.campaign_state.update(minefields=[], intel_reports=[], navigation_route=[],
+                                        navigation_route_index=0, has_left_port=False)
+        self.data.world_waypoint_port = None
+        self.data.ballast_level = 0.0
         self.data.campaign_state["mission_selected"] = True
         self._notify(True, wage_message)
         self.window.show_view(self.return_view)

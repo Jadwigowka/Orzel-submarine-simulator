@@ -320,11 +320,17 @@ def advance_systems(data: GameData, delta_time: float) -> None:
                 data.speed_level = 0
                 data.last_system_warning = "BATERIE ROZŁADOWANE — NAPĘD ZATRZYMANY"
         else:
-            data.fuel_percent = _clamp_percent(data.fuel_percent - delta_time * (0.0005 + load * 0.0018))
+            # Zasięg ok. 7000 Mm przy 10 węzłach, jak na prawdziwym Orle;
+            # dawne zużycie wystarczało na 200 Mm i wykluczało rejs do innego portu.
+            data.fuel_percent = _clamp_percent(data.fuel_percent - delta_time * (0.000006 + load * load * 0.000136))
             data.battery_percent = _clamp_percent(data.battery_percent + delta_time * 0.002)
             if data.fuel_percent <= 0:
                 data.speed_level = 0
                 data.last_system_warning = "BRAK PALIWA — SILNIKI ZATRZYMANE"
+    elif engines_running and not submerged and not data.electric_motor and data.fuel_percent > 0:
+        # Diesel na postoju ładuje akumulatory.
+        data.fuel_percent = _clamp_percent(data.fuel_percent - delta_time * 0.000006)
+        data.battery_percent = _clamp_percent(data.battery_percent + delta_time * 0.002)
     crew_factor = max(1, len(data.crew))
     if submerged:
         data.oxygen_percent = _clamp_percent(data.oxygen_percent - delta_time * (0.00015 + min(crew_factor, 60) * 0.000003))
@@ -468,6 +474,9 @@ def advance_sonar(data: GameData, delta_time: float) -> None:
         else:
             contact["confidence"] = max(0.0, float(contact["confidence"]) - scan_step * 2.5)
         contact["detected"] = contact["confidence"] >= 25.0
+        if contact["detected"]:
+            # Rozpoznanie zostaje zapamiętane także po utracie kontaktu.
+            contact["discovered"] = True
 
 
 def set_sonar_mode(data: GameData, mode: str) -> None:

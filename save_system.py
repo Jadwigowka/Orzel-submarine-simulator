@@ -93,6 +93,11 @@ def _clean_campaign_state(raw: dict) -> dict:
                 state[key] = max(0, int(state[key]))
             else:
                 del state[key]
+    reports = state.get("intel_reports", [])
+    state["intel_reports"] = [item for item in reports if isinstance(item, dict)
+                              and _is_number(item.get("x_nm")) and _is_number(item.get("y_nm"))
+                              and _is_number(item.get("minute")) and isinstance(item.get("text"), str)
+                              ] if isinstance(reports, list) else []
     history = state.get("mission_history", [])
     state["mission_history"] = [item for item in history if isinstance(item, dict)
                                 ] if isinstance(history, list) else []
@@ -307,6 +312,7 @@ def from_dict(payload: Any) -> GameData:
         if not isinstance(sunk, bool):
             raise SaveError("Nieprawidłowy stan zatopienia kontaktu.")
         clean["identified"] = contact.get("identified") is True
+        clean["discovered"] = contact.get("discovered") is True or detected
         for field in ("range_nm", "bearing"):
             if field in contact:
                 clean[field] = max(0.0, _finite_number(contact[field], f"sonar_contacts.{field}"))

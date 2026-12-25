@@ -120,6 +120,11 @@ def merchants_left(data: GameData) -> int:
     return sum(1 for item in data.sonar_contacts if item["kind"] == "MERCHANT" and not item.get("sunk"))
 
 
+def contacts_discovered(data: GameData) -> int:
+    """Kontakty wykryte kiedykolwiek w tej misji; do portu wraca się już bez kontaktu."""
+    return sum(1 for item in data.sonar_contacts if item.get("discovered") or item.get("detected"))
+
+
 def mission_status(data: GameData) -> str:
     """Zwraca ACTIVE, WON albo LOST dla aktualnego kontraktu kampanii."""
     if data.hull_integrity <= 0 or data.flooding_percent >= 100:
@@ -139,7 +144,7 @@ def mission_status(data: GameData) -> str:
             return "WON"
         return "ACTIVE"
     if mission_id == "recon":
-        discovered = sum(1 for item in data.sonar_contacts if item.get("detected"))
+        discovered = contacts_discovered(data)
         if state.get("has_left_port") and discovered >= 2 and at_port:
             return "WON"
         return "ACTIVE"
@@ -160,7 +165,7 @@ def objective_text(data: GameData) -> str:
             return f"CEL: patroluj akwen ({remaining} min) — wróć do portu"
         return f"CEL: wróć do portu ({distance:.1f} Mm)"
     if mission_id == "recon":
-        discovered = sum(1 for item in data.sonar_contacts if item.get("detected"))
+        discovered = contacts_discovered(data)
         if discovered < 2:
             return f"CEL: rozpoznaj kontakty ({discovered}/2)"
         return f"CEL: wróć do portu ({distance:.1f} Mm)"

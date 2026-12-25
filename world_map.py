@@ -125,7 +125,10 @@ def ensure_campaign_calendar(data):
     calendar.setdefault("start_date", start.isoformat())
     calendar["date"] = current.isoformat()
     try:
-        calendar["elapsed_seconds"] = max(0.0, float(calendar.get("elapsed_seconds", 0.0)))
+        # Nowa kampania zaczyna się o 6:00; starszy zapis zachowuje swoją godzinę.
+        minutes = float(getattr(data, "game_minutes", 0.0))
+        default = minutes * 60.0 if minutes > 0 else 6 * 3600.0
+        calendar["elapsed_seconds"] = max(0.0, float(calendar.get("elapsed_seconds", default)))
     except (TypeError, ValueError):
         calendar["elapsed_seconds"] = 0.0
     calendar.setdefault("last_month", current.strftime("%Y-%m"))
