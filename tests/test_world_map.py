@@ -1,5 +1,6 @@
 import unittest
 
+from game_core import GameData
 from world_map import PORTS, advance_position, distance_and_bearing, port_position
 
 
