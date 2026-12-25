@@ -1045,6 +1045,8 @@ class GameView(arcade.View):
         elif symbol == arcade.key.I:
             if self.interior_renderer:
                 self.interior_active = not self.interior_active
+                if not self.interior_active:
+                    self.interior_renderer.helm_control = False
                 self.pressed_keys.clear()
                 if self.map_active:
                     self.map_active = False
