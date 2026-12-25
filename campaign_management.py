@@ -500,7 +500,8 @@ class PortManagementView(arcade.View):
         self.return_view = return_view
         ensure_campaign_data(data)
         self.tab = "crew"
-        self.selected_member_id = None
+        members = crew_members(data)
+        self.selected_member_id = members[0]["id"] if members else None
         self.message = "Baza gotowa. Wybierz sekcję."
         self.message_color = GOLD
         self.scroll = 0
@@ -508,6 +509,13 @@ class PortManagementView(arcade.View):
     def _notify(self, success: bool, message: str):
         self.message = message
         self.message_color = GREEN if success else RED
+
+    def _dismiss_selected(self):
+        success, message = dismiss_member(self.data, self.selected_member_id)
+        if success:
+            members = crew_members(self.data)
+            self.selected_member_id = members[0]["id"] if members else None
+        self._notify(success, message)
 
     def _start_mission(self):
         ensure_campaign_data(self.data)
@@ -566,7 +574,7 @@ class PortManagementView(arcade.View):
                 (30, 82, 205, 42, "ZACIĄG: MARYNARZ", lambda: self._notify(*hire_member(self.data, False))),
                 (245, 82, 205, 42, "ZACIĄG: OFICER", lambda: self._notify(*hire_member(self.data, True))),
                 (460, 82, 175, 42, "AWANSUJ", lambda: self._notify(*promote_member(self.data, self.selected_member_id))),
-                (645, 82, 175, 42, "ZWOLNIJ", lambda: self._notify(*dismiss_member(self.data, self.selected_member_id))),
+                (645, 82, 175, 42, "ZWOLNIJ", self._dismiss_selected),
                 (830, 82, 220, 42, "ZMIEN STANOWISKO", lambda: self._notify(*assign_role(self.data, self.selected_member_id))),
             ]
         if self.tab == "supplies":
@@ -603,9 +611,9 @@ class PortManagementView(arcade.View):
                     self.tab = key
                     self.scroll = 0
                     return
-        if self.tab == "crew" and 35 <= x <= 1225 and 150 <= y <= 450:
+        if self.tab == "crew" and 35 <= x <= 660 and 185 <= y <= 440:
             members = crew_members(self.data)
-            row = round((410 - y) / 43)
+            row = round((410 - y) / 34)
             index = row + self.scroll
             if 0 <= index < len(members):
                 self.selected_member_id = members[index]["id"]
@@ -672,22 +680,58 @@ class PortManagementView(arcade.View):
                 f"Stan osobowy: {total}/{data.crew_capacity}    Oficerowie: {officers}/{data.officer_capacity}"
                 f"    Średnie morale: {morale:.0f}%",
                 42, 485, MUTED, 12)
-            arcade.draw_text("ZAZNACZ WIERSZ, ABY AWANSOWAĆ LUB ZWOLNIĆ", 42, 455, GOLD, 10)
-            selected = self.selected_member_id
+            arcade.draw_text("WYBIERZ OSOBĘ, ABY OTWORZYĆ KARTĘ PERSONALNĄ", 42, 455, GOLD, 10)
+            arcade.draw_lrbt_rectangle_filled(35, 660, 185, 440, (8, 28, 41, 255))
             for row, member in enumerate(members[self.scroll:self.scroll + 7]):
-                y = 410 - row * 43
-                active = member["id"] == selected
-                arcade.draw_lrbt_rectangle_filled(35, 1225, y - 8, y + 25,
-                                                    PANEL_ALT if active else (9, 30, 43, 255))
-                kind = "OFICER" if member.get("officer") else "MARYNARZ"
+                y = 410 - row * 34
+                active = member["id"] == self.selected_member_id
+                arcade.draw_lrbt_rectangle_filled(
+                    42, 653, y - 7, y + 23, PANEL_ALT if active else (9, 30, 43, 255))
+                kind = "OF." if member.get("officer") else "MAR."
                 arcade.draw_text(
-                    f"{member.get('rank', '—')}  {member.get('name', '—')}", 50, y + 3,
-                    GOLD if member.get("officer") else TEXT, 12, bold=bool(member.get("officer")))
+                    f"{kind}  {member.get('rank', '—')} {member.get('name', '—')}",
+                    54, y + 2, GOLD if member.get("officer") else TEXT,
+                    10, bold=bool(member.get("officer")))
+                arcade.draw_text(str(member.get("role", "—")), 640, y + 2,
+                                 MUTED, 10, anchor_x="right")
+            selected = next(
+                (member for member in members if member["id"] == self.selected_member_id),
+                None,
+            )
+            arcade.draw_lrbt_rectangle_filled(680, 1225, 185, 440, PANEL_ALT)
+            if selected:
+                initials = "".join(part[0] for part in str(selected.get("name", "?")).split()[:2]).upper()
+                avatar_color = GOLD if selected.get("officer") else BUTTON
+                arcade.draw_circle_filled(745, 365, 43, avatar_color)
+                arcade.draw_text(initials, 745, 355, BG, 22, bold=True, anchor_x="center")
+                arcade.draw_text(str(selected.get("name", "Nieznany")), 810, 405,
+                                 TEXT, 18, bold=True)
                 arcade.draw_text(
-                    f"{member.get('role', '—')}  •  {kind}  •  Dośw. {member.get('experience', 0)}"
-                    f"  •  Umiej. {member.get('skill', 0)}%  •  Morale {member.get('morale', 0)}%"
-                    f"  •  Pensja {member.get('salary', 0)} zł",
-                    520, y + 3, MUTED, 11)
+                    f"{selected.get('rank', '—')}  •  {selected.get('role', '—')}",
+                    810, 378, GOLD if selected.get("officer") else MUTED, 12)
+                arcade.draw_text(
+                    "OFICER" if selected.get("officer") else "MARYNARZ",
+                    810, 353, GOLD if selected.get("officer") else MUTED, 10, bold=True)
+                arcade.draw_lrbt_rectangle_filled(710, 1195, 325, 327, (75, 105, 118, 255))
+                stats = (
+                    ("Specjalizacja", selected.get("specialty", "ogólna")),
+                    ("Doświadczenie", str(selected.get("experience", 0))),
+                    ("Umiejętności", f"{selected.get('skill', 0):.0f}%"),
+                    ("Morale", f"{selected.get('morale', 0):.0f}%"),
+                    ("Zmęczenie", f"{selected.get('fatigue', 0):.0f}%"),
+                    ("Zdrowie", f"{selected.get('health', 100):.0f}%"),
+                    ("Żołd / rejs", f"{selected.get('salary', 0)} zł"),
+                )
+                for index, (label, value) in enumerate(stats):
+                    column = index % 2
+                    row = index // 2
+                    x = 715 + column * 245
+                    y = 295 - row * 34
+                    arcade.draw_text(label, x, y, MUTED, 10)
+                    arcade.draw_text(str(value), x, y - 15, TEXT, 12, bold=True)
+            else:
+                arcade.draw_text("BRAK WYBRANEGO CZŁONKA ZAŁOGI", 952, 315,
+                                 MUTED, 13, anchor_x="center")
             arcade.draw_text("Żołd jest rozliczany przy rozpoczęciu kolejnego rejsu.",
                              42, 170, MUTED, 11)
         elif self.tab == "supplies":
