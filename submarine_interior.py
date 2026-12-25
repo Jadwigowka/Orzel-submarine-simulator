@@ -266,8 +266,10 @@ class SubmarineInteriorRenderer:
             ("MASZYNOWNIA", 4.0, -0.95, "engines"),
             ("RADIOSTACJA", -2.9, 1.05, "radio"),
             ("PRZEDZIAŁ TORPEDOWY", 8.1, 0.0, "torpedoes"),
+            ("MINY MORSKIE", 7.0, 0.9, "mines"),
         )
         self.helm_control = False
+        self.move_target = None
         self.crew_walkers = []
         crew = list(getattr(game_data, "crew", {}).values()) if game_data is not None else []
         crew = [member for member in crew if isinstance(member, dict)]
@@ -387,13 +389,56 @@ class SubmarineInteriorRenderer:
             for name, sx, sz, key in self.stations
         ]
         distance, name, key = min(nearby)
-        return (name, key) if distance < 1.8 else (None, None)
+        return (name, key) if distance < 0.95 else (None, None)
 
     def select_station(self, index):
         if 0 <= index < len(self.stations):
             self.selected_station_index = index
             self.message = f"Wybrano: {self.stations[index][0]}. Naciśnij F, aby użyć."
             self.message_timer = 3.0
+
+    def click_station(self, index):
+        if not 0 <= index < len(self.stations):
+            return
+        _, sx, sz, _ = self.stations[index]
+        distance = math.hypot(self.position[0] - sx, self.position[2] - sz)
+        if distance <= 1.05:
+            self.selected_station_index = index
+            self.interact_station(index)
+            return
+        # Podejście kończy się przed samym urządzeniem, bez wchodzenia w model.
+        dx, dz = self.position[0] - sx, self.position[2] - sz
+        length = max(0.001, math.hypot(dx, dz))
+        self.move_target = (sx + dx / length * 0.78, sz + dz / length * 0.78)
+        self.selected_station_index = index
+        self.message = f"Podejście do stanowiska: {self.stations[index][0]}."
+        self.message_timer = 2.5
+
+    def walk_toward_screen_point(self, x, y, width, height):
+        # Kliknięcie w lewą/prawą część obrazu wybiera najbliższe stanowisko
+        # w tym kierunku; środek korytarza prowadzi do centrali.
+        if x < width * 0.34:
+            candidates = (0, 3, 4)
+        elif x > width * 0.66:
+            candidates = (2, 4)
+        else:
+            candidates = (1, 0, 2)
+        index = min(candidates, key=lambda i: math.hypot(
+            self.position[0] - self.stations[i][1],
+            self.position[2] - self.stations[i][2]))
+        self.click_station(index)
+
+    def interact_station(self, index):
+        self.selected_station_index = index
+        if self.mode == "cutaway":
+            self.interact()
+            return
+        name, key = self.stations[index][0], self.stations[index][3]
+        if math.hypot(self.position[0] - self.stations[index][1],
+                      self.position[2] - self.stations[index][2]) > 1.05:
+            self.click_station(index)
+            return
+        self.interact()
 
     def interact(self):
         if self.mode == "cutaway":
@@ -403,6 +448,12 @@ class SubmarineInteriorRenderer:
         if key is None:
             self.message = "Brak urządzenia w zasięgu. Podejdź bliżej stanowiska."
             self.message_timer = 3.5
+            return
+        if key == "mines":
+            from mine_warfare import deploy_minefield
+            success, message = deploy_minefield(self.game_data)
+            self.message = message
+            self.message_timer = 5.0
             return
         labels = {
             "navigation": ("GOTOWA", "WYŁĄCZONA"),
@@ -438,6 +489,18 @@ class SubmarineInteriorRenderer:
         advance_crew_walkers(self.crew_walkers, delta_time)
         self._update_crew_geometry()
         if self.mode != "first" or self.helm_control:
+            return
+        if self.move_target is not None:
+            tx, tz = self.move_target
+            dx, dz = tx - self.position[0], tz - self.position[2]
+            distance = math.hypot(dx, dz)
+            if distance <= 0.12:
+                self.position[0], self.position[2] = tx, tz
+                self.move_target = None
+            else:
+                step = min(distance, 2.4 * delta_time)
+                self.position[0] += dx / distance * step
+                self.position[2] += dz / distance * step
             return
         forward = (math.cos(self.yaw), math.sin(self.yaw))
         right = (-forward[1], forward[0])
