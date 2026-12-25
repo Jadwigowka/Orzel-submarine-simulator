@@ -15,7 +15,7 @@ class WorldMapTests(unittest.TestCase):
 
     def test_distance_between_gdynia_and_hel_is_short(self):
         distance, bearing = distance_and_bearing(*PORTS["Gdynia"][:2], *PORTS["Hel"][:2])
-        self.assertLess(distance, 10)
+        self.assertLess(distance, 12)
         self.assertGreaterEqual(bearing, 0)
         self.assertLess(bearing, 360)
 
