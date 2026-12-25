@@ -58,6 +58,11 @@ NAVAL_BASES = {
     "Konstanca": (44.1598, 28.6348, "Rumunia", "AXIS", "Baza na Morzu Czarnym"),
 }
 
+# Każda baza wojskowa jest również osiągalnym portem docelowym kampanii.
+for _base_name, (_latitude, _longitude, _country, _faction, _role) in NAVAL_BASES.items():
+    PORTS.setdefault(_base_name, (_latitude, _longitude, _country))
+del _base_name, _latitude, _longitude, _country, _faction, _role
+
 # Uproszczone obrysy kontynentów w stopniach długości i szerokości.
 LAND_POLYGONS = (
     ((-168,72),(-145,70),(-130,55),(-124,48),(-117,32),(-105,23),(-97,18),(-83,9),(-78,25),(-80,31),(-75,40),(-67,47),(-58,52),(-60,60),(-78,70),(-105,74),(-135,72)),
