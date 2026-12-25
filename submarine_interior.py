@@ -384,6 +384,8 @@ class SubmarineInteriorRenderer:
         }
         if key == "navigation" and self.mode == "first":
             self.helm_control = not self.helm_control
+            if self.helm_control:
+                self.game_data.autopilot = False
             self.message = (
                 "STEROWANIE OKRĘTEM: A/D — kurs, W/S — prędkość, Q/E — zanurzenie. F — wyjście."
                 if self.helm_control else "Opuszczono stanowisko sterowe."
