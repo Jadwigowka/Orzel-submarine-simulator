@@ -17,7 +17,8 @@ from combat_ai import (log_combat_event, PORT_RADIUS_NM, advance_enemies, is_hun
                        mission_status, objective_text, port_distance)
 from historical_data import HISTORICAL_COMMANDERS, commander_matches_boat
 from save_system import save_game, load_game, SaveError, MAX_CAPTAIN_LENGTH
-from campaign_management import PortManagementView, ensure_campaign_data, record_mission, advance_crew
+from campaign_management import (PortManagementView, ensure_campaign_data, record_mission, advance_crew,
+                                 advance_side_mission, side_objective_text)
 from world_simulation import advance_radio, advance_world, clock_minutes, world_report, log_event
 from periscope import (PeriscopeView, can_use_periscope, compass_bearing, contact_bearing, contact_type_known,
                        measure_range, MAX_FOV_DEGREES)
@@ -1520,6 +1521,7 @@ class GameView(arcade.View):
         advance_world(self.data, delta_time)
         self.data.gun_cooldown = max(0.0, self.data.gun_cooldown - delta_time)
         advance_crew(self.data, delta_time)
+        advance_side_mission(self.data, delta_time)
         advance_systems(self.data, delta_time)
         advance_sonar(self.data, delta_time)
         advance_enemies(self.data, delta_time)
@@ -2170,8 +2172,11 @@ class GameView(arcade.View):
 
     def draw_hud(self):
         data = self.data
-        draw_panel(20, 632, 720, 72)
-        self.labels.add(objective_text(data), 38, 674, (255, 220, 145, 255), 16, bold=True)
+        draw_panel(20, 610, 720, 94)
+        self.labels.add(objective_text(data), 38, 680, (255, 220, 145, 255), 15, bold=True)
+        side_text = side_objective_text(data)
+        if side_text:
+            self.labels.add(side_text, 38, 656, (105, 220, 195, 255), 12, bold=True, key="side-objective")
         minutes = int(data.game_minutes)
         captain, _ = fit_text(data.captain or "—", 12, 180)
         self.labels.add(
