@@ -881,6 +881,7 @@ class GameView(arcade.View):
         self.map_message = 'Kliknij mapę, aby wyznaczyć punkt trasy.'
         self.time_scale = 1
         self.journal_open = False
+        self.combat_event_cursor = len(data.combat_events)
         self.labels = TextLayer()
         self.notice = "MISJA: zatop oba statki handlowe i wróć do portu. G — uruchom silniki."
         self.notice_timer = 12.0
@@ -1148,9 +1149,11 @@ class GameView(arcade.View):
         advance_sonar(self.data, delta_time)
         advance_enemies(self.data, delta_time)
         advance_torpedoes(self.data, delta_time)
-        for event in self.data.combat_events:
+        new_combat_events = self.data.combat_events[self.combat_event_cursor:]
+        for event in new_combat_events:
             if event.get("kind") == "TORPEDO_HIT":
                 log_event(self.data, "Torpeda trafiła cel nawodny.", "WALKA")
+        self.combat_event_cursor = len(self.data.combat_events)
         self._navigate(delta_time)
         if port_distance(self.data) > PORT_RADIUS_NM:
             self.data.campaign_state["has_left_port"] = True
