@@ -12,6 +12,7 @@ except ModuleNotFoundError:
 from game_core import GameData, current_max_speed
 from combat_ai import mission_status, objective_text
 from save_system import from_dict, to_dict
+from ship_commands import execute
 from campaign_management import (
     advance_crew,
     buy_supply,
@@ -37,6 +38,17 @@ class CampaignManagementTests(unittest.TestCase):
         data.captain = "Jan Grudziński"
         ensure_campaign_data(data)
         return data
+
+    def test_depth_command_changes_target_in_one_metre_steps(self):
+        data = self.make_game()
+        data.ballast_level = 0.0
+        ok, message = execute(data, "depth_step", 1)
+        self.assertTrue(ok)
+        self.assertAlmostEqual(data.ballast_level * 2.0, 1.0)
+        self.assertIn("krok 1 m", message)
+        ok, _ = execute(data, "depth_step", -1)
+        self.assertTrue(ok)
+        self.assertAlmostEqual(data.ballast_level * 2.0, 0.0)
 
     def test_initial_roster_respects_ship_complement(self):
         data = self.make_game()
