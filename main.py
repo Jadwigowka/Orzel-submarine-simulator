@@ -14,6 +14,7 @@ from historical_data import HISTORICAL_COMMANDERS, commander_matches_boat
 from save_system import save_game, load_game, SaveError, MAX_CAPTAIN_LENGTH
 from campaign_management import PortManagementView, ensure_campaign_data, record_mission, advance_crew
 from world_simulation import advance_world, world_report, log_event
+from periscope import PeriscopeView, can_use_periscope
 from world_map import (PORTS, NAVAL_BASES, LAND_POLYGONS, ensure_world_position, port_position, distance_and_bearing,
                        ensure_campaign_calendar, advance_campaign_calendar, naval_bases_for_campaign)
 
@@ -823,6 +824,8 @@ class GameView(arcade.View):
         self.interior_error = None
         self.interior_active = False
         self.interior_mode = "first"
+        self.periscope_active = False
+        self.periscope_view = PeriscopeView()
         self.engine_warning_timer = 0.0
         self.map_active = False
         self.mouse_captured = False
@@ -890,7 +893,9 @@ class GameView(arcade.View):
     def on_mouse_motion(self, x, y, dx, dy):
         if self.map_active:
             return
-        if self.interior_active and self.interior_renderer:
+        if self.periscope_active:
+            self.periscope_view.rotate(dx, dy)
+        elif self.interior_active and self.interior_renderer:
             self.interior_renderer.on_mouse_motion(x, y, dx, dy)
         elif self.renderer:
             self.renderer.on_mouse_motion(x, y, dx, dy)
@@ -898,7 +903,9 @@ class GameView(arcade.View):
     def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
         if self.map_active:
             return
-        if self.interior_active and self.interior_renderer:
+        if self.periscope_active:
+            self.periscope_view.rotate(dx, dy)
+        elif self.interior_active and self.interior_renderer:
             self.interior_renderer.on_mouse_drag(x, y, dx, dy, buttons, modifiers)
         elif self.renderer:
             self.renderer.on_mouse_drag(x, y, dx, dy, buttons, modifiers)
@@ -906,7 +913,9 @@ class GameView(arcade.View):
     def on_mouse_scroll(self, x, y, scroll_x, scroll_y):
         if self.map_active:
             return
-        if self.interior_active and self.interior_renderer:
+        if self.periscope_active:
+            self.periscope_view.zoom(scroll_y)
+        elif self.interior_active and self.interior_renderer:
             self.interior_renderer.on_mouse_scroll(x, y, scroll_x, scroll_y)
         elif self.renderer:
             self.renderer.on_mouse_scroll(x, y, scroll_x, scroll_y)
@@ -971,6 +980,23 @@ class GameView(arcade.View):
         if symbol == arcade.key.F1:
             self.help_open = True
             return
+        if self.interior_active and symbol == arcade.key.P:
+            if self.periscope_active:
+                self.periscope_active = False
+                self._notify("Powrót do wnętrza okrętu.")
+            elif not can_use_periscope(self.data):
+                if self.data.interior_systems.get("periscope") != "PODNIESIONY":
+                    self._notify("Podejdź do peryskopu i podnieś go klawiszem F.")
+                else:
+                    self._notify("Peryskop wymaga zanurzenia nie większego niż 12 metrów.")
+            elif self.renderer is None:
+                self._notify("Widok optyczny niedostępny: renderer 3D nie działa.")
+            else:
+                self.periscope_view.reset()
+                self.periscope_active = True
+                self.pressed_keys.clear()
+                self._notify("PERYSKOP: mysz — obrót, kółko — powiększenie, P — powrót.")
+            return
         movement_keys = (
             arcade.key.UP, arcade.key.DOWN, arcade.key.LEFT, arcade.key.RIGHT,
             arcade.key.W, arcade.key.A, arcade.key.S, arcade.key.D
@@ -1002,7 +1028,11 @@ class GameView(arcade.View):
             return
 
         if symbol == arcade.key.ESCAPE:
-            if self.map_active:
+            if self.periscope_active:
+                self.periscope_active = False
+                self.pressed_keys.clear()
+                self._notify("Powrót do wnętrza okrętu.")
+            elif self.map_active:
                 self.map_active = False
                 self._set_mouse_capture(True)
             elif self.interior_active:
@@ -1071,6 +1101,7 @@ class GameView(arcade.View):
             else:
                 self.interior_error = self.interior_error or "Renderer wnętrza nie został uruchomiony."
         elif symbol == arcade.key.K and self.interior_renderer:
+            self.periscope_active = False
             self.interior_active = True
             self.interior_mode = "first"
             self.interior_renderer.set_mode("first")
@@ -1082,6 +1113,7 @@ class GameView(arcade.View):
             self.interior_renderer.message = "WEJŚCIE DO KIOSKU — centrala nawigacyjna."
             self.interior_renderer.message_timer = 5.0
         elif symbol == arcade.key.O and self.interior_active:
+            self.periscope_active = False
             self.interior_active = False
             self.interior_renderer.helm_control = False
             self.pressed_keys.clear()
@@ -1575,8 +1607,62 @@ class GameView(arcade.View):
         arcade.draw_text("F2 lub ESC — zamknij menu", WIDTH // 2, 205,
                          UI_COLORS["muted"], 12, anchor_x="center")
 
+    def draw_periscope_overlay(self):
+        """Optyczna ramka peryskopu, podziałka namiaru i celownik."""
+        cx, cy = WIDTH // 2, HEIGHT // 2
+        radius = 302
+        arcade.draw_circle_outline(cx, cy, radius, (8, 13, 16, 255), 20)
+        arcade.draw_circle_outline(cx, cy, radius - 13, (190, 205, 190, 210), 2)
+        for degrees in range(0, 360, 10):
+            angle = math.radians(degrees - 90)
+            inner = radius - (35 if degrees % 30 == 0 else 23)
+            outer = radius - 8
+            x1, y1 = cx + math.cos(angle) * inner, cy + math.sin(angle) * inner
+            x2, y2 = cx + math.cos(angle) * outer, cy + math.sin(angle) * outer
+            arcade.draw_line(x1, y1, x2, y2, (210, 220, 205, 220), 2 if degrees % 30 == 0 else 1)
+        arcade.draw_line(cx - 72, cy, cx - 18, cy, (225, 225, 205, 230), 2)
+        arcade.draw_line(cx + 18, cy, cx + 72, cy, (225, 225, 205, 230), 2)
+        arcade.draw_line(cx, cy - 72, cx, cy - 18, (225, 225, 205, 230), 2)
+        arcade.draw_line(cx, cy + 18, cx, cy + 72, (225, 225, 205, 230), 2)
+        arcade.draw_circle_outline(cx, cy, 9, (225, 225, 205, 230), 2)
+        bearing = (self.data.heading_degrees + self.periscope_view.yaw_degrees) % 360.0
+        draw_panel(390, 654, 500, 42)
+        arcade.draw_text(
+            f"PERYSKOP OPTYCZNY  |  NAMIAR {bearing:03.0f}°  |  POWIĘKSZENIE {18.0 / self.periscope_view.fov_degrees:.1f}x",
+            cx, 668, UI_COLORS["text"], 12, anchor_x="center", bold=True
+        )
+        draw_panel(360, 12, 560, 38)
+        arcade.draw_text(
+            "MYSZ: OBRÓT  |  KÓŁKO: ZOOM  |  P / ESC: POWRÓT DO WNĘTRZA",
+            cx, 25, UI_COLORS["muted"], 10, anchor_x="center"
+        )
+
     def on_draw(self):
         self.clear()
+        if self.periscope_active:
+            try:
+                self.renderer.draw(
+                    self.data.depth,
+                    position=(self.data.position_x_nm, self.data.position_y_nm),
+                    heading=self.data.heading_degrees,
+                    contacts=self.data.sonar_contacts,
+                    torpedoes=self.data.active_torpedoes,
+                    moving=self.data.speed_level > 0,
+                    periscope=True,
+                    periscope_yaw=self.periscope_view.yaw_degrees,
+                    periscope_pitch=self.periscope_view.pitch_degrees,
+                    periscope_fov=self.periscope_view.fov_degrees,
+                )
+                self.draw_periscope_overlay()
+            except Exception as error:
+                self.periscope_active = False
+                self.renderer_error = f"Widok peryskopu: {error}"
+                self._notify("Błąd widoku peryskopu — wrócono do wnętrza.")
+            if self.cheats_open:
+                self.draw_cheats_overlay()
+            if self.help_open:
+                self.draw_help_overlay()
+            return
         if self.cheats_open:
             if self.map_active and not self.interior_active:
                 self.draw_tactical_map()
@@ -1764,6 +1850,7 @@ class GameView(arcade.View):
                 "I — wejście do wnętrza; K — szybkie wejście do kiosku",
                 "O — wyjście z wnętrza na pokład / widok zewnętrzny; WASD — ruch",
                 "Mysz — rozglądanie; F — obsługa urządzenia w zasięgu",
+                "P — widok optyczny podniesionego peryskopu; kółko — zoom",
                 "Podejdź do centrali nawigacyjnej i naciśnij F, aby przejąć stery",
                 "Przy sterach: A/D — kurs, W/S — prędkość, Q/E — zanurzenie",
                 "F — opuszczenie stanowiska; TAB — przekrój okrętu",
