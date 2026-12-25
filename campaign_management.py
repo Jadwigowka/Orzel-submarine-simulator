@@ -55,6 +55,16 @@ SAILOR_ROLES = (
     ("Sonarzysta", "Mat", 36, "sonar"),
     ("Marynarz", "Marynarz", 25, "ogólne"),
 )
+SIDE_MISSIONS = {
+    "convoy": {"id": "destroy_escort", "name": "Zniszcz eskortę",
+               "brief": "Zatop co najmniej jeden okręt eskorty i wróć do portu.", "reward": 500},
+    "patrol": {"id": "deep_patrol", "name": "Cichy patrol głębinowy",
+               "brief": "Spędź 10 minut na głębokości 20–80 m bez aktywnego pościgu i wróć do portu.", "reward": 400},
+    "recon": {"id": "extended_recon", "name": "Rozpoznanie rozszerzone",
+              "brief": "Wykryj co najmniej 3 kontakty i wróć do portu.", "reward": 450},
+}
+
+
 MISSIONS = {
     "convoy": {
         "name": "Atak na konwój",
@@ -470,8 +480,10 @@ def choose_mission(data, mission_id: str) -> tuple[bool, str]:
     if mission_id not in MISSIONS:
         return False, "Nieznany rozkaz."
     data.campaign_state["mission_id"] = mission_id
+    side = SIDE_MISSIONS[mission_id]
+    data.campaign_state["side_mission"] = {**side, "progress_seconds": 0.0, "completed": False}
     data.campaign_state["mission_selected"] = False
-    return True, f"Wybrano rozkaz: {MISSIONS[mission_id]['name']}."
+    return True, f"Wybrano rozkaz: {MISSIONS[mission_id]['name']} + zadanie poboczne: {side['name']}."
 
 
 def advance_crew(data, delta_time: float) -> None:
@@ -533,12 +545,66 @@ def advance_crew(data, delta_time: float) -> None:
     data.crew_morale = sum(float(member.get("morale", 0)) for member in members) / len(members)
 
 
+def advance_side_mission(data, delta_time: float) -> None:
+    """Aktualizuje opcjonalne zadanie poboczne; zaliczenie wymaga powrotu do bazy."""
+    if delta_time <= 0:
+        return
+    state = getattr(data, "campaign_state", {})
+    side = state.get("side_mission")
+    if not isinstance(side, dict) or side.get("completed"):
+        return
+    mission_id = side.get("id")
+    at_port = (
+        math.hypot(data.position_x_nm, data.position_y_nm) <= 0.5
+        and data.depth <= 1.0 and data.speed_level == 0
+        and data.interior_systems.get("engines") == "ZATRZYMANE"
+    )
+    if mission_id == "deep_patrol":
+        hunted = any(item.get("kind") == "ESCORT" and not item.get("sunk")
+                     and item.get("alert_seconds", 0) > 0 for item in data.sonar_contacts)
+        if not at_port and 20.0 <= data.depth <= 80.0 and not hunted:
+            side["progress_seconds"] = min(600.0, float(side.get("progress_seconds", 0.0)) + delta_time)
+        if at_port and float(side.get("progress_seconds", 0.0)) >= 600.0:
+            side["completed"] = True
+    elif mission_id == "extended_recon":
+        discovered = sum(1 for item in data.sonar_contacts
+                         if item.get("discovered") or item.get("detected"))
+        side["progress"] = min(3, discovered)
+        if at_port and discovered >= 3:
+            side["completed"] = True
+    elif mission_id == "destroy_escort":
+        sunk = any(item.get("kind") == "ESCORT" and item.get("sunk")
+                   for item in data.sonar_contacts)
+        side["progress"] = 1 if sunk else 0
+        if at_port and sunk:
+            side["completed"] = True
+
+
+def side_objective_text(data) -> str:
+    side = getattr(data, "campaign_state", {}).get("side_mission")
+    if not isinstance(side, dict):
+        return ""
+    if side.get("completed"):
+        return f"ZADANIE POBOCZNE: {side.get('name', 'ukończone')} — ZALICZONE"
+    mission_id = side.get("id")
+    if mission_id == "deep_patrol":
+        remaining = max(0, math.ceil((600.0 - float(side.get("progress_seconds", 0.0))) / 60.0))
+        return f"POBOCZNE: cichy patrol 20–80 m ({remaining} min) + powrót do portu"
+    if mission_id == "extended_recon":
+        return f"POBOCZNE: rozpoznanie kontaktów ({int(side.get('progress', 0))}/3) + powrót"
+    if mission_id == "destroy_escort":
+        return f"POBOCZNE: zatop eskortę ({int(side.get('progress', 0))}/1) + powrót"
+    return ""
+
+
 def record_mission(data, outcome: str) -> None:
     ensure_campaign_data(data)
     state = data.campaign_state
     mission_id = state.get("mission_id", "convoy")
     mission = MISSIONS.get(mission_id, MISSIONS["convoy"])
-    reward = mission["reward"] if outcome == "WON" else 0
+    side = state.get("side_mission", {})
+    side_reward = int(side.get("reward", 0)) if outcome == "WON" and isinstance(side, dict) and side.get("completed") else 0
+    reward = (mission["reward"] if outcome == "WON" else 0) + side_reward
     data.money += reward
     state["total_earned"] += reward
     if outcome == "WON":
@@ -555,6 +621,8 @@ def record_mission(data, outcome: str) -> None:
         "mission": mission["name"],
         "outcome": outcome,
         "reward": reward,
+        "side_mission": side.get("name") if isinstance(side, dict) and side.get("completed") else None,
+        "side_reward": side_reward,
         "hull": round(float(data.hull_integrity), 1),
         "crew": len(crew_members(data)),
     })
