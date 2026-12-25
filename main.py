@@ -13,7 +13,7 @@ from combat_ai import (PORT_RADIUS_NM, PORT_SAFE_ZONE_NM, advance_enemies, is_hu
 from historical_data import HISTORICAL_COMMANDERS, commander_matches_boat
 from save_system import save_game, load_game, SaveError, MAX_CAPTAIN_LENGTH
 from campaign_management import PortManagementView, ensure_campaign_data, record_mission, advance_crew
-from world_simulation import advance_world, world_report
+from world_simulation import advance_world, world_report, log_event
 
 # Importy
 
@@ -1148,6 +1148,9 @@ class GameView(arcade.View):
         advance_sonar(self.data, delta_time)
         advance_enemies(self.data, delta_time)
         advance_torpedoes(self.data, delta_time)
+        for event in self.data.combat_events:
+            if event.get("kind") == "TORPEDO_HIT":
+                log_event(self.data, "Torpeda trafiła cel nawodny.", "WALKA")
         self._navigate(delta_time)
         if port_distance(self.data) > PORT_RADIUS_NM:
             self.data.campaign_state["has_left_port"] = True
