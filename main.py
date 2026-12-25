@@ -102,6 +102,36 @@ def draw_button_group(*buttons):
         color = UI_COLORS["hover"] if button.hovered else UI_COLORS["button"]
         draw_rounded_box(rect.left, rect.bottom, rect.width, rect.height, color)
 
+_fit_cache = {}
+
+def fit_text(text, size, max_width, bold=False):
+    """Zmniejsza czcionkę, a w ostateczności skraca napis, by zmieścił się w szerokości."""
+    key = (text, size, max_width, bold)
+    if key not in _fit_cache:
+        if len(_fit_cache) > 500:
+            _fit_cache.clear()
+        smallest = max(9, int(size * 0.65))
+        fitted, font = text, size
+        probe = arcade.Text(fitted, 0, 0, font_size=font, bold=bold)
+        while probe.content_width > max_width and font > smallest:
+            font -= 1
+            probe.font_size = font
+        while probe.content_width > max_width and len(fitted) > 1:
+            fitted = fitted[:-2].rstrip("… ") + "…"
+            probe.text = fitted
+        _fit_cache[key] = fitted, font
+    return _fit_cache[key]
+
+def draw_fitted(text, x, y, color, size, max_width, anchor_x="left", bold=False):
+    text, size = fit_text(text, size, max_width, bold)
+    arcade.draw_text(text, x, y, color, size, anchor_x=anchor_x, bold=bold)
+
+def draw_message(text, y, color=(255, 205, 120, 255), x=WIDTH // 2, max_width=1160):
+    """Wyśrodkowany komunikat na ciemnym tle, czytelny na każdym zdjęciu."""
+    text, size = fit_text(text, 15, max_width)
+    draw_rounded_box(x - max_width / 2 - 20, y - 13, max_width + 40, 38, UI_COLORS["panel"], 10)
+    arcade.draw_text(text, x, y, color, size, anchor_x="center")
+
 def draw_panel(x, y, width, height):
     draw_rounded_box(x, y, width, height, UI_COLORS["panel"], 16)
 
@@ -153,6 +183,7 @@ class MainMenu(arcade.View):  # główne menu
     def on_show_view(self):  # Włączenie widoku menu
         arcade.set_background_color(arcade.color.NAVY_BLUE)
         self.manager.enable()
+        self.manager.execute_layout()
 
     def on_hide_view(self):  # Wyłączenie widoku menu
         self.manager.disable()
@@ -167,6 +198,7 @@ class MainMenu(arcade.View):  # główne menu
 
         draw_button_group(self.new_game_button, self.load_game_button, self.exit_button)
         self.manager.draw()
+        draw_panel(240, 630, 800, 66)
         arcade.draw_text(
             TITLE,
             WIDTH // 2,
@@ -177,7 +209,7 @@ class MainMenu(arcade.View):  # główne menu
             bold=True
         )
         if self.message:
-            arcade.draw_text(self.message[:110], WIDTH // 2, 160, (255, 205, 120, 255), 14, anchor_x="center")
+            draw_message(self.message, 150)
 
 
 class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
@@ -250,6 +282,7 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
     def on_show_view(self):  # Włączenie menedżera UI
         arcade.set_background_color(arcade.color.NAVY_BLUE)
         self.manager.enable()
+        self.manager.execute_layout()
 
     def on_hide_view(self):  # Wyłączenie menedżera UI
         self.manager.disable()
@@ -264,21 +297,19 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
         wybrany_okret = self.game_data.boat if self.game_data.boat else "Brak"
         port = self.game_data.starting_port or "Brak"
         captain = self.game_data.captain or "Brak"
-        arcade.draw_text(
+        draw_panel(190, 602, 900, 98)
+        draw_fitted(
             f"Konfiguracja misji | Okręt: {wybrany_okret}",
-            WIDTH // 2, 660, UI_COLORS["text"], 25, anchor_x="center", bold=True
+            WIDTH // 2, 660, UI_COLORS["text"], 25, 860, anchor_x="center", bold=True
         )
-        arcade.draw_text(
-            f"Port: {port}   Kapitan: {captain}   Trudność: {self.game_data.difficulty}",
-            WIDTH // 2, 620, UI_COLORS["muted"], 16, anchor_x="center"
+        draw_fitted(
+            f"Trudność: {self.game_data.difficulty}   Port: {port}   Kapitan: {captain}",
+            WIDTH // 2, 622, UI_COLORS["muted"], 16, 860, anchor_x="center"
         )
         draw_button_group(self.select_boat, self.select_starting_port, self.select_difficulty, self.Captain_selection, self.start_mission_button, self.back_button)
         self.manager.draw()
         if self.message:
-            arcade.draw_text(
-                self.message, WIDTH // 2, 90, arcade.color.RED,
-                18, anchor_x="center"
-            )
+            draw_message(self.message, 50, (255, 150, 130, 255), max_width=700)
 
 
 class BoatSelection(arcade.View):
@@ -335,20 +366,20 @@ class BoatSelection(arcade.View):
         # Układ przycisków
         self.button_layout = arcade.gui.UIBoxLayout(
             vertical=False,
-            space_between=8,
-            x=38,
+            space_between=6,
+            x=23,
             y=85
         )
 
         # Przyciski okrętów
-        self.orzel = make_button(text="ORP Orzeł", width=130, height=50)
-        self.sep = make_button(text="ORP Sęp", width=130)
-        self.wilk = make_button(text="ORP Wilk", width=130)
-        self.sokol = make_button(text="ORP Sokół", width=130)
-        self.dzik = make_button(text="ORP Dzik", width=130)
-        self.jastrzab = make_button(text="ORP Jastrząb", width=130)
-        self.rys = make_button(text="ORP Ryś", width=130)
-        self.back = make_button(text="Back", width=130)
+        self.orzel = make_button(text="ORP Orzeł", width=149)
+        self.sep = make_button(text="ORP Sęp", width=149)
+        self.wilk = make_button(text="ORP Wilk", width=149)
+        self.sokol = make_button(text="ORP Sokół", width=149)
+        self.dzik = make_button(text="ORP Dzik", width=149)
+        self.jastrzab = make_button(text="ORP Jastrząb", width=149)
+        self.rys = make_button(text="ORP Ryś", width=149)
+        self.back = make_button(text="Back", width=149)
 
         # Wybór ORP Orzeł
         @self.orzel.event("on_click")
@@ -412,6 +443,7 @@ class BoatSelection(arcade.View):
 
     def on_show_view(self):
         self.manager.enable()
+        self.manager.execute_layout()
 
     def on_hide_view(self):
         self.manager.disable()
@@ -451,6 +483,7 @@ class BoatSelection(arcade.View):
             arcade.rect.LBWH(0, 0, WIDTH, HEIGHT)
         )
 
+        draw_panel(390, 632, 500, 62)
         arcade.draw_text(
             "Wybierz okręt podwodny",
             WIDTH // 2,
@@ -474,13 +507,13 @@ class BoatSelection(arcade.View):
             # Podgląd korzysta z danych przygotowanych przy tworzeniu ekranu.
             preview_data = self.boat_preview_data[self.preview_key]
 
-            draw_panel(28, 300, 390, 285)
+            draw_panel(28, 300, 438, 285)
             arcade.draw_text(preview_data.boat, 52, 545, UI_COLORS["text"], 23, bold=True)
             arcade.draw_text(f"Typ: {preview_data.type}", 52, 505, UI_COLORS["muted"], 17)
-            arcade.draw_text(
-                f"Wyporność: {preview_data.water_displacement[0]} t naw./ "
+            draw_fitted(
+                f"Wyporność: {preview_data.water_displacement[0]} t naw. / "
                 f"{preview_data.water_displacement[1]} t pod wodą",
-                52, 465, UI_COLORS["text"], 15
+                52, 465, UI_COLORS["text"], 15, 390
             )
             arcade.draw_text(f"Załoga: {preview_data.crew_capacity}", 52, 430, UI_COLORS["text"], 16)
             arcade.draw_text(
@@ -568,6 +601,7 @@ class Starting_port_selection(arcade.View):
     def on_show_view(self):
         arcade.set_background_color(arcade.color.NAVY_BLUE)
         self.manager.enable()
+        self.manager.execute_layout()
 
     def on_hide_view(self):
         self.manager.disable()
@@ -589,6 +623,7 @@ class Starting_port_selection(arcade.View):
             self.background,
             arcade.rect.LBWH(0, 0, WIDTH, HEIGHT)
         )
+        draw_panel(330, 640, 620, 60)
         arcade.draw_text(
             "WYBIERZ PORT STARTOWY",
             WIDTH // 2,
@@ -602,10 +637,10 @@ class Starting_port_selection(arcade.View):
         # Ilustrowany podglad portu, zmieniany po najechaniu na przycisk.
         draw_panel(390, 125, 835, 465)
         port_scenes = {
-            "Gdynia": ("POLSKA", "Port handlowy i wojenny nad Baltykiem", (75, 135, 165, 255)),
-            "Hel": ("POLSKA", "Polwysep, latarnia morska i baza morska", (55, 125, 155, 255)),
-            "Rosyth": ("SZKOCJA", "Baza morska nad zatoka Forth", (95, 125, 145, 255)),
-            "Malta": ("MORZE SRODZIEMNE", "Skalisty port i fortyfikacje", (80, 155, 175, 255)),
+            "Gdynia": ("POLSKA", "Port handlowy i wojenny nad Bałtykiem", (75, 135, 165, 255)),
+            "Hel": ("POLSKA", "Półwysep, latarnia morska i baza morska", (55, 125, 155, 255)),
+            "Rosyth": ("SZKOCJA", "Baza morska nad zatoką Forth", (95, 125, 145, 255)),
+            "Malta": ("MORZE ŚRÓDZIEMNE", "Skalisty port i fortyfikacje", (80, 155, 175, 255)),
         }
         region, description, sea_color = port_scenes[self.preview_port]
         arcade.draw_lrbt_rectangle_filled(415, 1200, 155, 515, sea_color)
@@ -711,6 +746,7 @@ class CaptainSelection(arcade.View):
 
     def on_show_view(self):
         self.manager.enable()
+        self.manager.execute_layout()
 
     def on_hide_view(self):
         self.manager.disable()
@@ -757,13 +793,13 @@ class CaptainSelection(arcade.View):
 
         selected_name = self.name_input.text.strip() or "NIE WYBRANO"
         arcade.draw_text("NAZWISKO I IMIĘ", 455, 475, UI_COLORS["muted"], 11)
-        arcade.draw_text(
-            selected_name.upper(), 455, 438, UI_COLORS["text"], 25, bold=True
+        draw_fitted(
+            selected_name.upper(), 455, 438, UI_COLORS["text"], 25, 310, bold=True
         )
         arcade.draw_text("STOPIEŃ / FUNKCJA", 455, 385, UI_COLORS["muted"], 11)
-        arcade.draw_text(
+        draw_fitted(
             "OFICER MARYNARKI WOJENNEJ  •  DOWÓDCA",
-            455, 357, UI_COLORS["text"], 15
+            455, 357, UI_COLORS["text"], 15, 310
         )
         arcade.draw_text("PRZYDZIAŁ", 455, 310, UI_COLORS["muted"], 11)
         arcade.draw_text(
@@ -771,11 +807,14 @@ class CaptainSelection(arcade.View):
             UI_COLORS["text"], 16
         )
         arcade.draw_text("STATUS AKT", 455, 235, UI_COLORS["muted"], 11)
-        arcade.draw_text(
+        draw_fitted(
             "DANE HISTORYCZNE — WERYFIKACJA W TOKU",
-            455, 208, (222, 194, 126, 255), 12
+            455, 208, (222, 194, 126, 255), 12, 310
         )
 
+        # Jasne tło pola, bo wpisywany tekst jest czarny.
+        field = self.name_input.rect
+        arcade.draw_lrbt_rectangle_filled(field.left, field.right, field.bottom, field.top, (235, 238, 235, 255))
         draw_button_group(
             self.historical_button, self.test_button,
             self.save_button, self.back_button
@@ -783,13 +822,10 @@ class CaptainSelection(arcade.View):
         self.manager.draw()
         arcade.draw_text(
             "DANE BIOGRAFICZNE I FOTOGRAFIE BĘDĄ DODAWANE WYŁĄCZNIE ZE ŹRÓDEŁ ARCHIWALNYCH",
-            WIDTH // 2, 75, UI_COLORS["muted"], 10, anchor_x="center"
+            WIDTH // 2, 130, UI_COLORS["muted"], 10, anchor_x="center"
         )
         if self.message:
-            arcade.draw_text(
-                self.message, WIDTH // 2, 40, (238, 210, 145, 255),
-                12, anchor_x="center"
-            )
+            draw_message(self.message, 60, max_width=1010)
 
 
 class GameView(arcade.View):
@@ -1190,7 +1226,7 @@ class GameView(arcade.View):
         for value in range(-20, 21, 10):
             y = bottom + (value + 24.0) / 48.0 * (top-bottom)
             arcade.draw_text(str(value), 75, y-4, UI_COLORS['muted'], 9, anchor_x='center')
-        arcade.draw_text('X [Mm]', right, 83, UI_COLORS['muted'], 10, anchor_x='right')
+        arcade.draw_text('X [Mm]', right + 10, bottom, UI_COLORS['muted'], 10)
         arcade.draw_text('Y [Mm]', 75, top+8, UI_COLORS['muted'], 10, anchor_x='center')
         current_speed = self.max_speed * self.speed_level / 4
         autopilot_label = 'WŁĄCZONY' if self.data.autopilot else 'WYŁĄCZONY'
@@ -1406,11 +1442,12 @@ class GameView(arcade.View):
 
     def draw_hud(self):
         data = self.data
-        draw_panel(20, 632, 610, 72)
+        draw_panel(20, 632, 720, 72)
         self.labels.add(objective_text(data), 38, 674, (255, 220, 145, 255), 16, bold=True)
         minutes = int(data.game_minutes)
+        captain, _ = fit_text(data.captain or "—", 12, 180)
         self.labels.add(
-            f"{data.boat}   |   {data.captain}   |   {data.starting_port}: {port_distance(data):.1f} Mm   |   {data.money} zł",
+            f"{data.boat}   |   {captain}   |   {data.starting_port}: {port_distance(data):.1f} Mm   |   {data.money} zł",
             38, 646, UI_COLORS["muted"], 12
         )
         if is_hunted(data):
@@ -1423,7 +1460,7 @@ class GameView(arcade.View):
         notice = "SILNIKI SĄ ZATRZYMANE — naciśnij G" if self.engine_warning_timer > 0 else (
             self.notice if self.notice_timer > 0 else "")
         if notice:
-            self.labels.add(notice[:100], 640, 128, (255, 220, 145, 255), 14, anchor_x="center", bold=True)
+            self.labels.add(notice[:90], 640, 128, (255, 220, 145, 255), 14, anchor_x="center", bold=True)
 
         draw_panel(950, 262, 310, 442)
         self.labels.add("PARAMETRY OKRĘTU", 970, 672, UI_COLORS["text"], 15, bold=True)
@@ -1485,6 +1522,7 @@ class MenuPanelView(arcade.View):
 
     def on_show_view(self):
         self.manager.enable()
+        self.manager.execute_layout()
 
     def on_hide_view(self):
         self.manager.disable()
@@ -1495,7 +1533,7 @@ class MenuPanelView(arcade.View):
         draw_panel(290, 95, 700, 540)
         arcade.draw_text(self.title, WIDTH // 2, 570, self.title_color, 30, anchor_x="center", bold=True)
         for index, line in enumerate(self.lines):
-            arcade.draw_text(line, WIDTH // 2, 515 - index * 30, UI_COLORS["text"], 15, anchor_x="center")
+            draw_fitted(line, WIDTH // 2, 515 - index * 30, UI_COLORS["text"], 15, 650, anchor_x="center")
         draw_button_group(*self.buttons)
         self.manager.draw()
 
