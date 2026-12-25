@@ -1,0 +1,82 @@
+"""Geometria i kolizje wnętrza bez okna graficznego."""
+import math
+import random
+import unittest
+
+import interior_layout as layout
+
+
+class LayoutTests(unittest.TestCase):
+    def test_rooms_are_contiguous_and_in_historical_order(self):
+        for left, right in zip(layout.ROOMS, layout.ROOMS[1:]):
+            self.assertEqual(left.x1, right.x0)
+        names = [room.name for room in layout.ROOMS]
+        order = [next(i for i, name in enumerate(names) if word in name)
+                 for word in ("RUFOWY", "MASZYNOWNIA", "CENTRALA", "TORPEDOWY")]
+        self.assertEqual(order, sorted(order))
+
+    def test_equipment_stays_inside_the_hull_and_its_compartment(self):
+        for solid in layout.FURNITURE:
+            with self.subTest(solid=solid.name):
+                if solid.level:
+                    x0, x1, z0, z1 = layout.TOWER_BOUNDS
+                else:
+                    x0, x1 = -layout.HALF_LENGTH, layout.HALF_LENGTH
+                    z0, z1 = -layout.HALF_WIDTH, layout.HALF_WIDTH
+                    self.assertFalse(any(solid.x0 < wall + 0.12 and solid.x1 > wall - 0.12
+                                         for wall in layout.BULKHEADS))
+                self.assertTrue(x0 <= solid.x0 < solid.x1 <= x1 and z0 <= solid.z0 < solid.z1 <= z1)
+
+    def test_equipment_does_not_overlap(self):
+        for index, a in enumerate(layout.FURNITURE):
+            for b in layout.FURNITURE[index + 1:]:
+                if a.level == b.level:
+                    self.assertFalse(a.x0 < b.x1 and b.x0 < a.x1 and a.z0 < b.z1 and b.z0 < a.z1,
+                                     f"{a.name} / {b.name}")
+
+    def test_main_corridor_is_clear_from_tubes_to_tubes(self):
+        x = -13.5
+        while x <= 13.5:
+            for z in (-0.25, 0.0, 0.25):
+                self.assertTrue(layout.is_free(x, z), (x, z))
+            x += 0.05
+
+    def test_every_station_can_be_reached_and_used(self):
+        for station in layout.STATIONS:
+            with self.subTest(station=station.key):
+                x, z = station.stand
+                self.assertTrue(layout.is_free(x, z, station.level))
+                yaw = math.atan2(station.z - z, station.x - x)
+                self.assertIs(layout.station_in_reach(x, z, yaw, station.level), station)
+
+    def test_walls_stop_the_player_outside_doorways(self):
+        x, _ = layout.move(3.0, 0.9, 5.0, 0.0)
+        self.assertLess(x, 4.0)
+        x, _ = layout.move(3.0, 0.0, 5.0, 0.0)
+        self.assertAlmostEqual(x, 8.0)
+
+    def test_player_slides_along_obstacles(self):
+        x, z = layout.move(0.5, -0.6, 0.9, -1.0)
+        self.assertGreater(x, 1.0)
+        self.assertGreaterEqual(z, -1.0 + layout.PLAYER_RADIUS - 1e-6)
+
+    def test_random_walk_never_enters_solids_and_never_gets_stuck(self):
+        rng = random.Random(7)
+        for level in (0, 1):
+            x, z = layout.SPAWN if level == 0 else layout.STATION_BY_KEY["ladder_down"].stand
+            for _ in range(4000):
+                angle = rng.random() * math.tau
+                step = rng.choice((0.04, 0.6))
+                x, z = layout.move(x, z, math.cos(angle) * step, math.sin(angle) * step, level)
+                self.assertTrue(layout.is_free(x, z, level), (x, z))
+            moved = any(layout.move(x, z, dx, dz, level) != (x, z) for dx, dz in ((.1, 0), (-.1, 0), (0, .1), (0, -.1)))
+            self.assertTrue(moved)
+
+    def test_player_inside_an_obstacle_is_released(self):
+        for solid in layout.FURNITURE:
+            x, z = layout.nearest_free((solid.x0 + solid.x1) / 2, (solid.z0 + solid.z1) / 2, solid.level)
+            self.assertTrue(layout.is_free(x, z, solid.level), solid.name)
+
+
+if __name__ == "__main__":
+    unittest.main()

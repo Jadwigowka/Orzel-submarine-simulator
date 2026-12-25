@@ -1,7 +1,7 @@
-"""Wczesny renderer 3D wnętrza polskiego okrętu podwodnego.
+"""Renderer 3D wnętrza okrętu i poruszanie się postaci.
 
-Wersja prototypowa: wspólna geometria przedziałów dla widoku pierwszoosobowego
-i przekrojowego. Geometria jest proceduralna i nie wymaga dodatkowych assetów.
+Model powstaje z interior_layout, czyli z tych samych danych co kolizje.
+Geometria jest proceduralna i nie wymaga dodatkowych assetów.
 """
 from array import array
 import math
@@ -9,9 +9,11 @@ import math
 import arcade
 from arcade import gl
 
+import interior_layout as layout
+import ship_commands
 from ship_models import Mesh
 from crew_movement import advance_crew_walkers
-from ship_inventory import ensure_inventory, inventory_items
+from ship_inventory import ensure_inventory
 
 
 VERTEX_SHADER = """#version 330
@@ -19,6 +21,7 @@ uniform WindowBlock {
     mat4 projection;
     mat4 view;
 } window;
+uniform vec3 offset;
 in vec3 in_position;
 in vec3 in_color;
 in vec3 in_normal;
@@ -26,13 +29,17 @@ out vec3 vertex_color;
 out vec3 normal;
 out vec3 world;
 void main() {
-    world = in_position;
+    world = in_position + offset;
     normal = in_normal;
-    gl_Position = window.projection * window.view * vec4(in_position, 1.0);
+    gl_Position = window.projection * window.view * vec4(world, 1.0);
     vertex_color = in_color;
 }
 """
 
+LAMP_START, LAMP_STEP, LAMP_COUNT = -13.75, 2.5, 12
+
+# Lampy stoją co LAMP_STEP, więc wystarczą dwie najbliższe: koszt na piksel
+# nie rośnie z długością okrętu, co ma znaczenie na starych układach graficznych.
 FRAGMENT_SHADER = """#version 330
 in vec3 vertex_color;
 in vec3 normal;
@@ -40,22 +47,33 @@ in vec3 world;
 out vec4 fragColor;
 uniform vec3 eye;
 uniform float ambient;
-const float LAMPS[5] = float[5](-8.0, -4.3, -0.2, 3.8, 8.0);
+vec3 lamp_light(vec3 n, vec3 lamp) {
+    vec3 to_lamp = lamp - world;
+    float d2 = dot(to_lamp, to_lamp);
+    float diffuse = max(dot(n, to_lamp) * inversesqrt(d2), 0.0);
+    return vec3(1.0, 0.86, 0.62) * diffuse * 1.5 / (1.0 + 0.55 * d2);
+}
 void main() {
+    // Barwa powyżej 1.0 oznacza powierzchnię świecącą (klosz lampy, kontrolka).
+    if (max(vertex_color.r, max(vertex_color.g, vertex_color.b)) > 1.0) {
+        fragColor = vec4(vertex_color, 1.0);
+        return;
+    }
     vec3 n = normalize(normal);
     if (dot(n, eye - world) < 0.0) n = -n;
     vec3 light = vec3(ambient) * (0.8 + 0.2 * n.y);
-    for (int i = 0; i < 5; i++) {
-        vec3 to_lamp = vec3(LAMPS[i], 1.45, 0.0) - world;
-        float d = length(to_lamp);
-        float diffuse = max(dot(n, to_lamp / d), 0.0);
-        light += vec3(1.0, 0.86, 0.62) * diffuse * 1.5 / (1.0 + 0.55 * d * d);
+    if (world.y > %(tower)s) {
+        light += lamp_light(n, vec3(0.2, %(tower_lamp)s, 0.0));
+    } else {
+        float index = clamp(floor((world.x - (%(start)s)) / %(step)s), 0.0, %(last)s);
+        float x = %(start)s + index * %(step)s;
+        light += lamp_light(n, vec3(x, 1.45, 0.0));
+        light += lamp_light(n, vec3(x + %(step)s, 1.45, 0.0));
     }
-    // Same klosze lamp świecą.
-    if (world.y > 1.54 && world.y < 1.69 && abs(world.z) < 0.36) light = vec3(1.7);
     fragColor = vec4(vertex_color * light, 1.0);
 }
-"""
+""" % {"tower": f"{layout.CEILING_Y + 0.1:.2f}", "tower_lamp": f"{layout.TOWER_CEILING_Y - 0.4:.2f}",
+       "start": f"{LAMP_START:.2f}", "step": f"{LAMP_STEP:.2f}", "last": f"{LAMP_COUNT - 2:.1f}"}
 
 
 def _triangle(out, a, b, c, color):
@@ -91,175 +109,263 @@ def _box(out, x0, y0, z0, x1, y1, z1, color, omit=()):
             _quad(out, *(p[key] for key in keys), color)
 
 
+GREEN_LAMP, RED_LAMP = (0.35, 1.25, 0.45), (1.30, 0.30, 0.22)
+BRASS, STEEL, DARK_STEEL = (0.70, 0.56, 0.28), (0.45, 0.49, 0.48), (0.24, 0.25, 0.24)
+WALL, FRAME, DOOR_TRIM = (0.31, 0.34, 0.32), (0.40, 0.43, 0.40), (0.50, 0.49, 0.42)
+
+
+def _gauge(mesh, x, y, z, radius=0.12):
+    """Zegar na ścianie; tarcza zwrócona do środka okrętu."""
+    side = 1 if z < 0 else -1
+    mesh.cylinder((x, y, z), (x, y, z + 0.05 * side), radius, BRASS, segments=14)
+    mesh.cylinder((x, y, z + 0.05 * side), (x, y, z + 0.06 * side), radius * 0.82, (0.90, 0.89, 0.80), segments=14)
+    mesh.cylinder((x, y, z + 0.07 * side), (x + radius * 0.5, y + radius * 0.4, z + 0.07 * side),
+                  0.008, (0.10, 0.10, 0.10), segments=4)
+
+
+def _bunks(v, solid):
+    """Dwupiętrowe koje mieszczące się dokładnie w bryle kolizji."""
+    x0, x1, z0, z1 = solid.x0, solid.x1, solid.z0, solid.z1
+    # Zamykane schowki pod dolną koją.
+    _box(v, x0 + 0.04, layout.FLOOR_Y, z0, x1 - 0.04, -1.00, z1 - 0.04 if z0 < 0 else z1, (0.28, 0.31, 0.30))
+    for base_y in (-0.88, 0.02):
+        _box(v, x0, base_y - 0.08, z0, x1, base_y, z1, (0.25, 0.29, 0.29))
+        _box(v, x0 + 0.05, base_y, z0 + 0.05, x1 - 0.05, base_y + 0.14, z1 - 0.05, (0.42, 0.38, 0.31))
+        _box(v, x0 + 0.10, base_y + 0.14, z0 + 0.09, x0 + 0.48, base_y + 0.22, z1 - 0.09, (0.78, 0.76, 0.68))
+    for x in (x0, x1 - 0.05):
+        for z in (z0, z1 - 0.05):
+            _box(v, x, layout.FLOOR_Y, z, x + 0.05, 0.55, z + 0.05, (0.48, 0.49, 0.45))
+
+
+def _engine(v, mesh, solid, electric):
+    """Blok silnika z osprzętem w obrębie bryły kolizji."""
+    x0, x1, z0, z1, top = solid.x0, solid.x1, solid.z0, solid.z1, solid.y1
+    middle = (z0 + z1) / 2
+    inner = z1 if z0 < 0 else z0
+    side = 1 if z0 < 0 else -1
+    _box(v, x0, layout.FLOOR_Y, z0, x1, layout.FLOOR_Y + 0.25, z1, DARK_STEEL)
+    if electric:
+        mesh.cylinder((x0 + 0.1, -0.85, middle), (x1 - 0.1, -0.85, middle), 0.44, solid.color, segments=20)
+        for x in (x0 + 0.45, x1 - 0.55):
+            mesh.cylinder((x, -0.85, middle), (x + 0.10, -0.85, middle), 0.449, BRASS, segments=20)
+        _box(v, x0 + 0.6, -0.45, z0 + 0.2, x1 - 0.6, top, z1 - 0.2, (0.24, 0.29, 0.32))
+        return
+    _box(v, x0, layout.FLOOR_Y + 0.25, z0, x1, top - 0.35, z1, solid.color)
+    _box(v, x0 + 0.1, top - 0.35, z0 + 0.12, x1 - 0.1, top - 0.10, z1 - 0.12, (0.38, 0.42, 0.39))
+    count = 6
+    for i in range(count):
+        x = x0 + (i + 0.5) * (x1 - x0) / count
+        mesh.cylinder((x, top - 0.10, middle), (x, top + 0.04, middle), 0.13, BRASS, segments=12)
+        # Pokrywy inspekcyjne od strony przejścia.
+        mesh.cylinder((x, -0.75, inner - 0.02 * side), (x, -0.75, inner + 0.03 * side), 0.14, (0.44, 0.47, 0.44), segments=12)
+    mesh.cylinder((x0 + 0.1, top + 0.12, middle + 0.22 * -side), (x1 - 0.1, top + 0.12, middle + 0.22 * -side),
+                  0.08, (0.62, 0.42, 0.26), segments=10)
+
+
+def _ladder(mesh, solid, y0, y1):
+    """Drabinka w płaszczyźnie równoległej do osi okrętu."""
+    z = (solid.z0 + solid.z1) / 2
+    for x in (solid.x0 + 0.05, solid.x1 - 0.05):
+        mesh.cylinder((x, y0, z), (x, y1, z), 0.035, (0.58, 0.58, 0.52), segments=8)
+    count = int((y1 - y0) / 0.32)
+    for i in range(count):
+        y = y0 + 0.25 + i * 0.32
+        mesh.cylinder((solid.x0 + 0.05, y, z), (solid.x1 - 0.05, y, z), 0.025, (0.72, 0.68, 0.55), segments=6)
+
+
+def _hull(v, mesh, cutaway):
+    """Poszycie, wręgi, grodzie i drzwi wodoszczelne."""
+    length, floor, ceiling = layout.HALF_LENGTH, layout.FLOOR_Y, layout.CEILING_Y
+    half, chamfer_y, chamfer_z = layout.HALF_WIDTH, 0.95, 1.20
+    _box(v, -length, floor - 0.2, -2.0, length, floor, 2.0, (0.25, 0.27, 0.25))
+    if not cutaway:
+        for side in (-1, 1):
+            z = half * side
+            _quad(v, (-length, floor, z), (length, floor, z), (length, chamfer_y, z), (-length, chamfer_y, z), WALL)
+            _quad(v, (-length, chamfer_y, z), (length, chamfer_y, z),
+                  (length, ceiling, chamfer_z * side), (-length, ceiling, chamfer_z * side), (0.33, 0.35, 0.32))
+        _quad(v, (-length, ceiling, -chamfer_z), (length, ceiling, -chamfer_z),
+              (length, ceiling, chamfer_z), (-length, ceiling, chamfer_z), (0.34, 0.35, 0.31))
+        for i in range(int(length * 2)):
+            x = -length + 0.5 + i
+            for side in (-1, 1):
+                a, b = sorted((half * side, (half - 0.05) * side))
+                _box(v, x, floor, a, x + 0.06, chamfer_y, b, FRAME)
+    door, top = layout.DOOR_HALF_WIDTH, layout.DOOR_TOP_Y
+    for x in layout.BULKHEADS:
+        a, b = x - layout.WALL_HALF, x + layout.WALL_HALF
+        color = (0.38, 0.40, 0.36)
+        _box(v, a, floor, -half, b, ceiling, -door, color)
+        _box(v, a, floor, door, b, ceiling, half, color)
+        _box(v, a, top, -door, b, ceiling, door, color)
+        # Rama wokół otworu nie zwęża przejścia: leży na licu grodzi.
+        for face0, face1 in ((a - 0.04, a), (b, b + 0.04)):
+            _box(v, face0, floor, -door - 0.10, face1, top + 0.10, -door, DOOR_TRIM)
+            _box(v, face0, floor, door, face1, top + 0.10, door + 0.10, DOOR_TRIM)
+            _box(v, face0, top, -door, face1, top + 0.10, door, DOOR_TRIM)
+        # Otwarte drzwi wodoszczelne przylegają do grodzi obok przejścia.
+        _box(v, b + 0.04, floor + 0.08, door + 0.12, b + 0.10, top, half - 0.10, (0.44, 0.45, 0.39))
+        mesh.cylinder((b + 0.10, -0.45, 1.17), (b + 0.13, -0.45, 1.17), 0.16, BRASS, segments=14)
+        # Próg w kolorze ostrzegawczym, w poziomie podłogi.
+        _box(v, a, floor, -door, b, floor + 0.02, door, (0.62, 0.50, 0.22))
+    for x in (-length, length - 0.05):
+        _box(v, x, floor, -half, x + 0.05, ceiling, half, (0.36, 0.39, 0.37))
+
+
 def _build_interior(cutaway=False, front_launchers=4, back_launchers=0):
     v = []
-    round_parts = Mesh()
-    # Główna przestrzeń kadłuba: podłoga i ściana zewnętrzna.
-    _box(v, -10, -1.7, -2.0, 10, -1.48, 2.0, (0.25, 0.27, 0.25))
+    mesh = Mesh()
+    floor, ceiling = layout.FLOOR_Y, layout.CEILING_Y
+    named = {solid.name: solid for solid in layout.FURNITURE}
+    _hull(v, mesh, cutaway)
+    # Bryły wyposażenia rysujemy z tej samej listy, z której liczymy kolizje.
+    for solid in layout.FURNITURE:
+        if not solid.drawn or solid.name.startswith(("diesel", "silnik")):
+            continue
+        _box(v, solid.x0, solid.y0, solid.z0, solid.x1, solid.y1, solid.z1, solid.color)
+        inner = solid.z1 if solid.z0 < 0 else solid.z0
+        a, b = sorted((inner, inner + (0.015 if solid.z0 < 0 else -0.015)))
+        _box(v, solid.x0 + 0.06, floor + 0.12, a, solid.x1 - 0.06, solid.y1 - 0.10, b,
+             tuple(c * 0.75 for c in solid.color))
+    for name in ("diesel LB", "diesel PB"):
+        _engine(v, mesh, named[name], False)
+    for name in ("silnik elektryczny LB", "silnik elektryczny PB"):
+        _engine(v, mesh, named[name], True)
+    for name in ("koje LB", "koje PB", "koje oficerskie"):
+        _bunks(v, named[name])
+
+    # Wyrzutnie: liczba i strona zależą od typu okrętu.
+    bow, stern = named["wyrzutnie dziobowe"], named["wyrzutnie rufowe"]
+    spots = ((-0.55, -0.95), (0.55, -0.95), (-0.55, -0.15), (0.55, -0.15))
+    for z, y in spots[:max(0, min(4, front_launchers))]:
+        _launcher(mesh, bow.x0 + 0.18, bow.x1, y, z)
+    for z, y in spots[:max(0, min(4, back_launchers))]:
+        _launcher(mesh, stern.x1 - 0.18, stern.x0, y, z)
+    # Kontrolki przy wyrzutniach i trymerownia za nimi.
+    for x0, x1 in ((bow.x0 + 0.35, bow.x1), (stern.x0, stern.x1 - 0.35)):
+        for a, b in ((-1.80, -1.0), (1.0, 1.80)):
+            _box(v, x0, floor, a, x1, 0.4, b, (0.30, 0.33, 0.31))
+
+    # Torpedy zapasowe na stelażach.
+    for name in ("torpedy zapasowe LB", "torpedy zapasowe PB"):
+        rack = named[name]
+        middle = (rack.z0 + rack.z1) / 2
+        for y in (-1.18, -0.62):
+            mesh.cylinder((rack.x0 + 0.1, y, middle), (rack.x1 - 0.55, y, middle), 0.21, (0.40, 0.44, 0.42), segments=16)
+            mesh.cylinder((rack.x1 - 0.55, y, middle), (rack.x1 - 0.1, y, middle), 0.21, (0.62, 0.20, 0.14), 0.05, 16)
+        for x in (rack.x0 + 0.4, rack.x0 + 1.7, rack.x0 + 2.8):
+            _box(v, x, floor, rack.z0, x + 0.08, rack.y1, rack.z0 + 0.10, DARK_STEEL)
+            _box(v, x, floor, rack.z1 - 0.10, x + 0.08, rack.y1, rack.z1, DARK_STEEL)
+            for y in (-1.44, -0.88):
+                _box(v, x, y, rack.z0, x + 0.08, y + 0.05, rack.z1, DARK_STEEL)
+
+    # Centrala: ster, telegraf maszynowy, mapa, hydrofony, pulpit min.
+    helm = named["stanowisko sterowe"]
+    mesh.cylinder((3.15, -0.30, helm.z1 - 0.05), (3.15, -0.30, helm.z1), 0.27, (0.55, 0.40, 0.18), segments=20)
+    mesh.cylinder((3.15, -0.30, helm.z1), (3.15, -0.30, helm.z1 + 0.03), 0.05, BRASS, segments=10)
+    mesh.cylinder((3.48, -0.50, -1.45), (3.48, -0.18, -1.45), 0.10, BRASS, segments=14)
+    for x in (2.80, 3.10, 3.40):
+        _gauge(mesh, x, 0.35, -1.78, 0.13)
+    chart = named["stół nawigacyjny"]
+    _box(v, chart.x0 + 0.08, chart.y1, chart.z0 + 0.06, chart.x1 - 0.08, chart.y1 + 0.02, chart.z1 - 0.06, (0.86, 0.83, 0.70))
+    _box(v, chart.x0 + 0.30, chart.y1 + 0.02, -1.55, chart.x0 + 0.62, chart.y1 + 0.025, -1.20, (0.45, 0.58, 0.62))
+    _box(v, chart.x0 + 0.75, chart.y1 + 0.02, -1.45, chart.x0 + 1.15, chart.y1 + 0.025, -1.42, (0.55, 0.20, 0.14))
+    phones = named["hydrofony"]
+    for x in (2.85, 3.35):
+        mesh.cylinder((x, -0.45, 1.45), (x, -0.30, 1.45), 0.12, BRASS, segments=14)
+    _box(v, phones.x0 + 0.1, -0.45, 1.55, phones.x1 - 0.1, 0.15, 1.72, (0.20, 0.24, 0.27))
+    mesh.cylinder((3.10, -0.13, 1.54), (3.10, -0.13, 1.55), 0.17, (0.25, 0.75, 0.55), segments=18)
+    mines = named["pulpit min"]
+    for i in range(4):
+        x = mines.x0 + 0.15 + i * 0.2
+        mesh.cylinder((x, mines.y1, -1.42), (x, mines.y1 + 0.18, -1.42), 0.025, RED_LAMP, segments=8)
+    column = named["kolumna peryskopu"]
+    px, pz = (column.x0 + column.x1) / 2, (column.z0 + column.z1) / 2
+    mesh.cylinder((px, floor, pz), (px, layout.TOWER_CEILING_Y, pz), 0.14, (0.60, 0.62, 0.58), segments=18)
+    mesh.cylinder((px, -0.12, pz), (px, 0.30, pz), 0.18, (0.20, 0.22, 0.22), segments=18)
+    mesh.cylinder((px, 0.12, pz - 0.18), (px, 0.12, pz - 0.28), 0.05, (0.08, 0.08, 0.08), segments=12)
+    mesh.cylinder((px - 0.34, -0.02, pz), (px + 0.34, -0.02, pz), 0.025, (0.12, 0.12, 0.12), segments=8)
+
+    # Pulpit maszynowy, radiostacja, szafa broni, stół i kuchnia.
+    engine_desk = named["pulpit maszynowy"]
+    for i, color in enumerate((GREEN_LAMP, RED_LAMP)):
+        mesh.cylinder((-5.78 + i * 0.26, engine_desk.y1, -1.32), (-5.78 + i * 0.26, engine_desk.y1 + 0.04, -1.32), 0.04, color, segments=8)
+    for x in (-5.80, -5.50):
+        _gauge(mesh, x, 0.10, -1.78)
+    radio = named["radiostacja"]
+    _box(v, radio.x0 + 0.08, radio.y1, 1.42, radio.x1 - 0.08, 0.30, 1.72, (0.17, 0.22, 0.24))
+    for i in range(4):
+        x = radio.x0 + 0.22 + i * 0.25
+        mesh.cylinder((x, 0.05, 1.42), (x, 0.05, 1.39), 0.07, (0.80, 0.78, 0.66), segments=12)
+        mesh.cylinder((x, -0.25, 1.42), (x, -0.25, 1.38), 0.05, (0.12, 0.12, 0.12), segments=10)
+    armory = named["szafa broni"]
+    for shelf_y in (-0.95, -0.30, 0.35):
+        _box(v, armory.x0 + 0.05, shelf_y, armory.z0 - 0.02, armory.x1 - 0.05, shelf_y + 0.05, armory.z0, (0.53, 0.48, 0.36))
+    for i in range(5):
+        x = armory.x0 + 0.18 + i * 0.21
+        mesh.cylinder((x, -0.88, armory.z0 - 0.02), (x, -0.35, armory.z0 - 0.02), 0.018, (0.30, 0.20, 0.12), segments=6)
+    galley = named["kuchnia"]
+    for x in (galley.x0 + 0.18, galley.x0 + 0.50):
+        mesh.cylinder((x, galley.y1, 1.42), (x, galley.y1 + 0.02, 1.42), 0.12, (0.10, 0.10, 0.10), segments=14)
+
+    # Włazy do przedziałów akumulatorowych pod podłogą (poziomo, nie przeszkadzają).
+    for x in (-3.6, 5.6):
+        _box(v, x - 0.40, floor, -0.35, x + 0.40, floor + 0.012, 0.35, (0.55, 0.47, 0.20))
+        _box(v, x - 0.34, floor, -0.29, x + 0.34, floor + 0.018, 0.29, (0.27, 0.30, 0.30))
+    x = -13.4
+    while x < 13.5:
+        if all(abs(x - wall) > 0.3 for wall in layout.BULKHEADS):
+            _box(v, x, floor, -0.48, x + 0.06, floor + 0.008, 0.48, (0.36, 0.38, 0.35))
+        x += 0.9
+
+    # Rurociągi pod stropem i przewód awaryjny; wszystkie ponad głową gracza.
+    for side in (-1, 1):
+        for z, y, radius, color in ((1.12, 1.60, 0.07, (0.52, 0.52, 0.46)), (1.34, 1.40, 0.05, (0.66, 0.40, 0.24)),
+                                    (1.50, 1.20, 0.04, (0.30, 0.42, 0.48))):
+            if side < 0 and radius == 0.05:
+                color = (0.62, 0.16, 0.12)
+            mesh.cylinder((-14.9, y, z * side), (14.9, y, z * side), radius, color, segments=8)
+    for i in range(LAMP_COUNT):
+        x = LAMP_START + i * LAMP_STEP
+        _box(v, x - 0.17, 1.70, -0.17, x + 0.17, 1.80, 0.17, (1.45, 1.35, 1.10))
+
+    # Kiosk: osobny poziom nad centralą, dostępny drabinką.
+    ladder = named["drabinka kiosku"]
+    _ladder(mesh, ladder, floor, layout.CEILING_Y)
+    x0, x1, z0, z1 = layout.TOWER_BOUNDS
+    _box(v, ladder.x0 - 0.1, ceiling - 0.03, 0.55, ladder.x1 + 0.1, ceiling - 0.01, 1.18, (0.05, 0.06, 0.06))
     if not cutaway:
-        _box(v, -10, -1.48, 1.78, 10, 2.0, 2.0, (0.31, 0.34, 0.32))
-        # Daleka burta i sufit zamykają scenę w widoku pierwszoosobowym.
-        _box(v, -10, -1.48, -2.0, 10, 2.0, -1.82, (0.30, 0.33, 0.31))
-        _box(v, -10, 1.82, -2.0, 10, 2.0, 2.0, (0.34, 0.35, 0.31))
-    # Grodzie dzielące okręt na przedziały.
-    for x in (-6.2, -2.4, 2.0, 6.0):
-        # Trzy fragmenty grodzi pozostawiają rzeczywisty otwór przejściowy.
-        _box(v, x - 0.12, -1.48, -1.82, x + 0.12, 1.82, -0.55, (0.38, 0.40, 0.36))
-        _box(v, x - 0.12, -1.48, 0.55, x + 0.12, 1.82, 1.78, (0.38, 0.40, 0.36))
-        _box(v, x - 0.12, 0.35, -0.55, x + 0.12, 1.82, 0.55, (0.38, 0.40, 0.36))
-    # Wzmocnione ramy przejść przez grodzie, z progami i oznaczeniami.
-    for x in (-6.2, -2.4, 2.0, 6.0):
-        _box(v, x - 0.17, -1.48, -0.68, x + 0.17, 0.42, -0.55, (0.50, 0.49, 0.42))
-        _box(v, x - 0.17, -1.48, 0.55, x + 0.17, 0.42, 0.68, (0.50, 0.49, 0.42))
-        _box(v, x - 0.17, 0.28, -0.68, x + 0.17, 0.42, 0.68, (0.50, 0.49, 0.42))
-        _box(v, x - 0.20, -1.48, -0.55, x + 0.20, -1.38, 0.55, (0.58, 0.48, 0.29))
-        # Uchwyty i blokady grodziowe po obu stronach przejścia.
-        round_parts.cylinder((x - 0.19, -0.32, -0.48), (x + 0.19, -0.32, -0.48),
-                             0.055, (0.68, 0.58, 0.34), segments=12)
-        round_parts.cylinder((x - 0.19, -0.32, 0.48), (x + 0.19, -0.32, 0.48),
-                             0.055, (0.68, 0.58, 0.34), segments=12)
-    # Antypoślizgowe pasy na podłodze i niskie poręcze przy przejściach.
-    for x in (-8.8, -7.8, -5.0, -3.8, -1.2, 0.0, 2.8, 4.0, 5.2, 7.4, 8.6):
-        _box(v, x, -1.465, -0.48, x + 0.10, -1.445, 0.48, (0.38, 0.40, 0.37))
-    for z in (-1.62, 1.62):
-        round_parts.cylinder((-9.4, -0.78, z), (9.4, -0.78, z),
-                             0.045, (0.48, 0.50, 0.45), segments=10)
-        round_parts.cylinder((-9.4, -0.68, z), (9.4, -0.68, z),
-                             0.035, (0.60, 0.42, 0.25), segments=10)
-    # Czerwony przewód awaryjny i zawory odcinające wzdłuż kadłuba.
-    round_parts.cylinder((-9.5, 1.20, -1.48), (9.5, 1.20, -1.48),
-                         0.055, (0.62, 0.16, 0.12), segments=10)
-    for x in (-7.8, -3.8, 0.4, 4.4, 8.2):
-        round_parts.cylinder((x, -0.95, -1.43), (x, -0.35, -1.43),
-                             0.035, (0.70, 0.58, 0.30), segments=10)
-        round_parts.cylinder((x - 0.22, -0.35, -1.43), (x + 0.22, -0.35, -1.43),
-                             0.025, (0.70, 0.58, 0.30), segments=10)
-        round_parts.cylinder((x, -0.35, -1.65), (x, -0.35, -1.21),
-                             0.025, (0.70, 0.58, 0.30), segments=10)
-    # Wyrzutnie dziobowe zależą od wybranego typu okrętu.
-    tube_positions = (-1.25, -0.42, 0.42, 1.25)
-    for z in tube_positions[:max(0, min(4, front_launchers))]:
-        _launcher(round_parts, 9.0, 9.95, z)
-    # Rufowe wyrzutnie są obecne tylko na jednostkach, które je posiadały.
-    for z in tube_positions[:max(0, min(4, back_launchers))]:
-        _launcher(round_parts, -9.0, -9.95, z)
-    # Zapasowe torpedy na stelażach przy burtach.
-    for z in (-1.45, 1.45):
-        for y in (-1.15, -0.72):
-            round_parts.cylinder((6.5, y, z), (8.3, y, z), 0.17, (0.40, 0.44, 0.42), segments=16)
-            round_parts.cylinder((8.3, y, z), (8.62, y, z), 0.17, (0.62, 0.20, 0.14), 0.05, 16)
-        for x in (6.8, 7.9):
-            _box(v, x, -1.48, z - 0.24, x + 0.08, -0.5, z + 0.24, (0.24, 0.25, 0.24))
-    # Stanowiska i aparatura w centrali.
-    _box(v, -1.8, -1.45, -1.5, -0.6, -0.65, -0.9, (0.22, 0.29, 0.30))
-    _box(v, -1.4, -0.65, -1.48, -1.0, -0.35, -1.0, (0.55, 0.48, 0.30))
-    _box(v, -0.2, -1.45, -1.55, 0.9, -0.75, -0.95, (0.26, 0.31, 0.31))
-    # Kolumna peryskopu, obudowa przekładni i pulpit sterowy.
-    round_parts.cylinder((-0.40, -1.45, 0.57), (-0.40, 1.80, 0.57), 0.13, (0.60, 0.62, 0.58), segments=18)
-    round_parts.cylinder((-0.40, -0.05, 0.57), (-0.40, 0.30, 0.57), 0.19, (0.20, 0.22, 0.22), segments=18)
-    round_parts.cylinder((-0.40, 0.02, 0.20), (-0.40, 0.02, 0.94), 0.025, (0.12, 0.12, 0.12), segments=8)
-    # Zegary na pulpitach i koło sterowe.
-    for x in (-1.6, -1.3, -1.0, 0.0, 0.3, 0.6):
-        round_parts.cylinder((x, 0.05, -1.82), (x, 0.05, -1.76), 0.12, (0.70, 0.58, 0.30), segments=16)
-        round_parts.cylinder((x, 0.05, -1.76), (x, 0.05, -1.75), 0.10, (0.90, 0.89, 0.80), segments=16)
-    round_parts.cylinder((0.75, -0.25, 1.70), (0.75, -0.25, 1.65), 0.24, (0.55, 0.40, 0.18), segments=20)
-    round_parts.cylinder((0.75, -0.25, 1.78), (0.75, -0.25, 1.60), 0.05, (0.75, 0.62, 0.30), segments=10)
-    _box(v, -0.85, 1.25, 0.30, -0.05, 1.48, 0.84, (0.62, 0.61, 0.52))
-    _box(v, 0.25, -1.45, 0.75, 1.25, -0.85, 1.45, (0.24, 0.29, 0.30))
-    _box(v, 0.48, -0.85, 0.86, 1.02, -0.58, 1.34, (0.62, 0.53, 0.36))
-    # Dwie piętrowe koje załogi: stelaże, materace, poduszki i drabinki.
-    for x in (-5.55, -4.15):
-        for level, base_y in enumerate((-0.88, 0.02)):
-            top_y = base_y + 0.16
-            _box(v, x, base_y - 0.10, -1.66, x + 1.08, base_y, -0.68, (0.25, 0.29, 0.29))
-            _box(v, x + 0.06, base_y, -1.58, x + 1.02, top_y, -0.78, (0.42, 0.38, 0.31))
-            _box(v, x + 0.12, top_y, -1.54, x + 0.92, top_y + 0.07, -0.82, (0.67, 0.64, 0.55))
-            _box(v, x + 0.14, top_y + 0.07, -1.48, x + 0.40, top_y + 0.13, -1.02, (0.78, 0.76, 0.68))
-            # Ogranicznik zabezpieczający przed wypadnięciem z górnej koi.
-            _box(v, x + 0.05, top_y + 0.08, -0.84, x + 1.03, top_y + 0.15, -0.76, (0.55, 0.57, 0.54))
-        # Pionowe podpory i szczeble drabinki.
-        for post_x in (x + 0.04, x + 1.02):
-            _box(v, post_x, -1.02, -0.82, post_x + 0.06, 0.30, -0.76, (0.48, 0.49, 0.45))
-        for rung_y in (-0.72, -0.35, 0.02, 0.30):
-            _box(v, x + 0.88, rung_y, -0.86, x + 1.18, rung_y + 0.045, -0.72, (0.54, 0.55, 0.50))
-    # Szafki osobiste pod kojami.
-    for x in (-5.45, -4.05):
-        _box(v, x, -1.42, -0.60, x + 0.92, -0.92, 0.05, (0.28, 0.31, 0.30))
-        _box(v, x + 0.08, -1.18, 0.05, x + 0.84, -1.12, 0.10, (0.60, 0.52, 0.36))
-    # Maszyny w maszynowni.
-    for x in (3.0, 4.2, 5.0):
-        _box(v, x, -1.45, -1.35, x + 0.65, 0.25, -0.55, (0.32, 0.36, 0.34))
-        for i in range(3):
-            round_parts.cylinder((x + 0.12 + i * 0.2, 0.25, -0.95), (x + 0.12 + i * 0.2, 0.45, -0.95),
-                                 0.08, (0.68, 0.54, 0.28), segments=10)
-        round_parts.cylinder((x + 0.32, -0.55, -0.55), (x + 0.32, -0.55, -0.47), 0.20, (0.62, 0.20, 0.14), segments=14)
-    # Radiostacja i regały z wyposażeniem.
-    _box(v, -3.35, -1.45, 0.65, -2.55, -0.55, 1.45, (0.20, 0.28, 0.31))
-    _box(v, -3.28, -0.55, 0.72, -2.62, -0.28, 1.38, (0.52, 0.48, 0.34))
-    for z in (-1.35, 1.15):
-        _box(v, -5.8, -1.45, z - 0.18, -5.35, 0.15, z + 0.18, (0.34, 0.32, 0.27))
-    # Rurociągi biegnące pod stropem przedziałów.
-    for z in (-1.35, 1.35):
-        for shift, radius, color in ((0.0, 0.07, (0.52, 0.52, 0.46)), (0.18, 0.045, (0.66, 0.40, 0.24)),
-                                     (0.30, 0.035, (0.30, 0.42, 0.48))):
-            side = z + (shift if z > 0 else -shift)
-            round_parts.cylinder((-9.7, 1.42, side), (9.7, 1.42, side), radius, color, segments=10)
-    # Właz kiosku i stalowa drabinka prowadząca na pokład.
-    # Drabinka jest odsunięta od głównego przejścia, z uchwytami po obu stronach.
-    for z in (-0.30, 0.30):
-        round_parts.cylinder((1.45, -1.32, z), (1.45, 1.78, z),
-                             0.045, (0.58, 0.58, 0.52), segments=10)
-    for rung_y in (-1.12, -0.62, -0.12, 0.38, 0.88, 1.38, 1.68):
-        round_parts.cylinder((1.45, rung_y, -0.30), (1.45, rung_y, 0.30),
-                             0.035, (0.72, 0.68, 0.55), segments=10)
-    _box(v, 1.12, 1.72, -0.46, 1.78, 1.84, 0.46, (0.36, 0.39, 0.36))
-    _box(v, 1.22, 1.84, -0.34, 1.68, 1.91, 0.34, (0.18, 0.22, 0.22))
-    # Szafa broni i zamykane schowki wyposażenia osobistego.
-    _box(v, -7.55, -1.45, 0.92, -6.55, 0.72, 1.48, (0.25, 0.29, 0.28))
-    for shelf_y in (-1.08, -0.35, 0.38):
-        _box(v, -7.48, shelf_y, 0.94, -6.62, shelf_y + 0.07, 1.46, (0.53, 0.48, 0.36))
-    for locker_x in (-7.35, -6.92, -6.62):
-        _box(v, locker_x, -1.32, 1.49, locker_x + 0.035, 0.52, 1.54, (0.62, 0.57, 0.43))
-    # Zestaw manometrów i tablica rozdzielcza w centrali.
-    for gauge_x, gauge_y, gauge_z in ((-1.65, 0.42, -1.78), (-1.12, 0.42, -1.78),
-                                      (0.18, 0.42, -1.78), (0.72, 0.42, -1.78)):
-        round_parts.cylinder((gauge_x, gauge_y, gauge_z), (gauge_x, gauge_y, gauge_z + 0.07),
-                             0.14, (0.68, 0.60, 0.40), segments=16)
-        round_parts.cylinder((gauge_x, gauge_y, gauge_z + 0.07),
-                             (gauge_x, gauge_y, gauge_z + 0.085),
-                             0.105, (0.82, 0.82, 0.73), segments=16)
-    _box(v, -2.05, 0.22, -1.80, 1.05, 0.31, -1.69, (0.23, 0.29, 0.29))
-    # Skrzynki akumulatorowe i przewody w maszynowni.
-    for battery_x in (2.65, 5.85):
-        _box(v, battery_x, -1.43, 0.92, battery_x + 1.0, -0.28, 1.48, (0.22, 0.27, 0.28))
-        for cap_x in (battery_x + 0.2, battery_x + 0.5, battery_x + 0.8):
-            round_parts.cylinder((cap_x, -0.28, 1.18), (cap_x, -0.18, 1.18),
-                                 0.07, (0.64, 0.60, 0.42), segments=10)
-    # Lampy sufitowe wzdłuż osi kadłuba.
-    for x in (-8.0, -4.3, -0.2, 3.8, 8.0):
-        _box(v, x - 0.28, 1.55, -0.35, x + 0.28, 1.68, 0.35, (0.75, 0.65, 0.40))
-    # Wręgi kadłuba co ok. metr oraz grodzie końcowe.
-    if not cutaway:
-        for i in range(20):
-            x = -9.5 + i
-            for z in (-1.80, 1.70):
-                _box(v, x, -1.48, z, x + 0.07, 1.82, z + 0.10, (0.40, 0.43, 0.40))
-    for x in (-10.0, 9.95):
-        _box(v, x, -1.48, -2.0, x + 0.05, 2.0, 2.0, (0.36, 0.39, 0.37))
-    v.extend(round_parts.data)
+        y0, y1 = layout.TOWER_FLOOR_Y, layout.TOWER_CEILING_Y
+        _box(v, x0 - 0.1, y0 - 0.1, z0 - 0.1, x1 + 0.1, y0, z1 + 0.1, (0.25, 0.27, 0.25))
+        _box(v, x0 - 0.1, y1, z0 - 0.1, x1 + 0.1, y1 + 0.1, z1 + 0.1, (0.34, 0.35, 0.31))
+        for a, b in ((x0 - 0.1, x0), (x1, x1 + 0.1)):
+            _box(v, a, y0, z0 - 0.1, b, y1, z1 + 0.1, WALL)
+        for a, b in ((z0 - 0.1, z0), (z1, z1 + 0.1)):
+            _box(v, x0, y0, a, x1, y1, b, WALL)
+        # Zejście do centrali oraz drabinka i właz na pokład.
+        _box(v, -0.72, y0, 0.55, -0.08, y0 + 0.02, 1.02, (0.05, 0.06, 0.06))
+        hatch = named["drabinka włazu"]
+        _ladder(mesh, hatch, y0, y1)
+        mesh.cylinder((0.60, y1 - 0.02, -0.62), (0.60, y1 - 0.10, -0.62), 0.38, (0.44, 0.46, 0.40), segments=22)
+        mesh.cylinder((0.60, y1 - 0.10, -0.62), (0.60, y1 - 0.14, -0.62), 0.14, BRASS, segments=14)
+        _box(v, 0.03, y1 - 0.12, -0.10, 0.37, y1 - 0.02, 0.10, (1.45, 1.35, 1.10))
+        _gauge(mesh, 1.30, y0 + 1.6, z0 + 0.01)
+    v.extend(mesh.data)
     return v
 
 
-def _launcher(mesh, inner, outer, z):
+def _launcher(mesh, inner, outer, y, z):
     """Tylna część wyrzutni z mosiężną pokrywą i pokrętłem."""
     direction = 1 if outer > inner else -1
-    mesh.cylinder((inner, -0.55, z), (outer, -0.55, z), 0.27, (0.45, 0.49, 0.48), segments=20)
-    mesh.cylinder((inner - 0.08 * direction, -0.55, z), (inner, -0.55, z), 0.31, (0.70, 0.56, 0.28), segments=20)
-    mesh.cylinder((inner - 0.18 * direction, -0.55, z), (inner - 0.08 * direction, -0.55, z), 0.06, (0.62, 0.20, 0.14), segments=10)
+    mesh.cylinder((inner, y, z), (outer, y, z), 0.32, STEEL, segments=20)
+    mesh.cylinder((inner - 0.08 * direction, y, z), (inner, y, z), 0.36, BRASS, segments=20)
+    mesh.cylinder((inner - 0.18 * direction, y, z), (inner - 0.08 * direction, y, z), 0.07, (0.62, 0.20, 0.14), segments=10)
 
 
 class SubmarineInteriorRenderer:
-    """Dwa tryby kamery korzystające z jednej sceny 3D wnętrza."""
+    """Postać we wnętrzu, stanowiska i kamera (pierwszoosobowa lub przekrój)."""
+
+    PANELS = ("navigation", "engines", "radio", "torpedoes", "sonar")
 
     def __init__(self, window, game_data=None):
         self.window = window
@@ -269,45 +375,22 @@ class SubmarineInteriorRenderer:
             vertex_shader=VERTEX_SHADER, fragment_shader=FRAGMENT_SHADER
         )
         self.geometries = {}
-        front_launchers = getattr(game_data, "front_torpedo_launchers", 4) or 0
-        back_launchers = getattr(game_data, "back_torpedo_launchers", 0) or 0
-        for mode, cutaway in (("first", False), ("cutaway", True)):
-            vertices = _build_interior(
-                cutaway=cutaway,
-                front_launchers=front_launchers,
-                back_launchers=back_launchers,
-            )
-            buffer = self.ctx.buffer(data=array("f", vertices).tobytes())
-            geometry = self.ctx.geometry(
-                [gl.BufferDescription(buffer, "3f 3f 3f", ["in_position", "in_color", "in_normal"])],
-                mode=self.ctx.TRIANGLES,
-            )
-            self.geometries[mode] = (buffer, geometry)
+        self.stations = layout.STATIONS
         self.mode = "first"
-        # Kamera zaczyna na wysokości oczu, a nie przy samej podłodze.
-        self.position = [-8.5, 0.12, 0.0]
+        self.level = 0
+        self.position = [layout.SPAWN[0], layout.eye_y(0), layout.SPAWN[1]]
         self.yaw = 0.0
         self.pitch = 0.0
         self.distance = 25.0
-        self.message = "Wnętrze okrętu: podejdź do stanowiska i naciśnij F."
+        self.message = "WASD — ruch, mysz — rozglądanie, F lub lewy przycisk — obsługa urządzenia."
         self.message_timer = 8.0
         self.selected_station_index = 0
-        self.stations = (
-            ("CENTRALA NAWIGACYJNA", -1.2, -1.15, "navigation"),
-            ("PERYSKOP", -0.4, 0.58, "periscope"),
-            ("MASZYNOWNIA", 4.0, -0.95, "engines"),
-            ("RADIOSTACJA", -2.9, 1.05, "radio"),
-            ("PRZEDZIAŁ TORPEDOWY", 8.1, 0.0, "torpedoes"),
-            ("MINY MORSKIE", 7.0, 0.9, "mines"),
-            ("MAGAZYN BRONI", -7.0, 0.92, "weapons"),
-            ("DRABINKA / WŁAZ", 1.45, 0.0, "hatch"),
-        )
-        self.helm_control = False
-        self.move_target = None
-        # Flagi muszą istnieć od razu: TAB i interakcja z włazem
-        # odwołują się do nich zanim gracz otworzy ekwipunek lub podejdzie do wyjścia.
+        # Stanowisko, przy którym gracz pracuje; blokuje chodzenie, nie rozglądanie.
+        self.active_station = None
+        self.path = []
         self.inventory_open = False
-        self.exit_requested = False
+        # Prośba do widoku gry: "exit", "map" albo "optics".
+        self.request = None
         if game_data is not None:
             ensure_inventory(game_data)
         self.crew_walkers = []
@@ -316,72 +399,83 @@ class SubmarineInteriorRenderer:
         for index, member in enumerate(crew[:8]):
             self.crew_walkers.append({
                 "name": member.get("name", f"Marynarz {index + 1}"),
-                "x": -8.2 + index * 2.3,
-                "z": -0.20 if index % 2 else 0.20,
+                "x": -12.0 + index * 3.3,
+                "z": -0.26 if index % 2 else 0.26,
                 "direction": 1 if index % 2 == 0 else -1,
                 "speed": 0.42 + (index % 3) * 0.09,
                 "walk_phase": index * 0.7,
             })
-        crew_mesh = Mesh()
-        uniform = (0.12, 0.20, 0.25)
-        skin = (0.64, 0.48, 0.35)
-        boots = (0.08, 0.09, 0.09)
-        crew_mesh.box(-0.15, 0.15, 0.58, 1.20, -0.13, 0.13, uniform)
-        crew_mesh.box(-0.31, -0.16, 0.62, 1.12, -0.09, 0.09, uniform)
-        crew_mesh.box(0.16, 0.31, 0.62, 1.12, -0.09, 0.09, uniform)
-        crew_mesh.box(-0.13, -0.015, 0.08, 0.62, -0.10, 0.10, uniform)
-        crew_mesh.box(0.015, 0.13, 0.08, 0.62, -0.10, 0.10, uniform)
-        crew_mesh.box(-0.14, -0.01, 0.0, 0.10, -0.13, 0.13, boots)
-        crew_mesh.box(0.01, 0.14, 0.0, 0.10, -0.13, 0.13, boots)
-        crew_mesh.cylinder((0.0, 1.19, 0.0), (0.0, 1.55, 0.0), 0.13, skin, segments=12)
-        self.crew_base_vertices = crew_mesh.data
-        self.crew_buffer = None
-        self.crew_geometry = None
-        if self.crew_walkers:
-            initial_vertices = self._crew_vertex_data()
-            self.crew_buffer = self.ctx.buffer(data=array("f", initial_vertices).tobytes())
-            self.crew_geometry = self.ctx.geometry(
-                [gl.BufferDescription(self.crew_buffer, "3f 3f 3f",
-                                      ["in_position", "in_color", "in_normal"])],
-                mode=self.ctx.TRIANGLES,
-            )
-        if self.game_data is not None and not hasattr(self.game_data, "interior_systems"):
-            self.game_data.interior_systems = {
-                "navigation": "GOTOWA",
-                "periscope": "SCHOWANY",
-                "engines": "ZATRZYMANE",
-                "radio": "WYŁĄCZONE",
-                "torpedoes": "ZABEZPIECZONE",
-            }
+        self.crew_geometry = self._geometry(self._crew_model()) if self.crew_walkers else None
 
-    def _crew_vertex_data(self):
-        values = []
-        base = self.crew_base_vertices
-        for walker in self.crew_walkers:
-            x = float(walker["x"])
-            z = float(walker["z"])
-            bob = abs(math.sin(float(walker.get("walk_phase", 0.0)))) * 0.035
-            for index in range(0, len(base), 9):
-                values.extend((
-                    base[index] + x,
-                    base[index + 1] - 1.48 + bob,
-                    base[index + 2] + z,
-                    base[index + 3], base[index + 4], base[index + 5],
-                    base[index + 6], base[index + 7], base[index + 8],
-                ))
-        return values
+    def _geometry(self, vertices):
+        buffer = self.ctx.buffer(data=array("f", vertices).tobytes())
+        return self.ctx.geometry(
+            [gl.BufferDescription(buffer, "3f 3f 3f", ["in_position", "in_color", "in_normal"])],
+            mode=self.ctx.TRIANGLES,
+        )
 
-    def _update_crew_geometry(self):
-        if self.crew_buffer is not None:
-            self.crew_buffer.write(array("f", self._crew_vertex_data()).tobytes())
+    def _scene(self):
+        """Scena powstaje przy pierwszym użyciu danego trybu kamery."""
+        if self.mode not in self.geometries:
+            self.geometries[self.mode] = self._geometry(_build_interior(
+                cutaway=self.mode == "cutaway",
+                front_launchers=getattr(self.game_data, "front_torpedo_launchers", 4) or 0,
+                back_launchers=getattr(self.game_data, "back_torpedo_launchers", 0) or 0,
+            ))
+        return self.geometries[self.mode]
+
+    @staticmethod
+    def _crew_model():
+        mesh = Mesh()
+        uniform, skin, boots = (0.12, 0.20, 0.25), (0.64, 0.48, 0.35), (0.08, 0.09, 0.09)
+        mesh.box(-0.13, 0.13, 0.72, 1.32, -0.19, 0.19, uniform, 0.02)
+        for side in (-1, 1):
+            a, b = sorted((side * 0.20, side * 0.29))
+            mesh.box(-0.07, 0.07, 0.72, 1.28, a, b, uniform)
+            a, b = sorted((side * 0.02, side * 0.16))
+            mesh.box(-0.09, 0.09, 0.08, 0.74, a, b, uniform)
+            mesh.box(-0.11, 0.15, 0.0, 0.10, a, b, boots)
+        mesh.cylinder((0.0, 1.32, 0.0), (0.0, 1.40, 0.0), 0.05, skin, segments=10)
+        mesh.cylinder((0.0, 1.38, 0.0), (0.0, 1.52, 0.0), 0.09, skin, 0.11, 12)
+        mesh.cylinder((0.0, 1.52, 0.0), (0.0, 1.60, 0.0), 0.11, skin, 0.09, 12)
+        # Granatowa czapka marynarska.
+        mesh.cylinder((0.0, 1.58, 0.0), (0.0, 1.64, 0.0), 0.12, (0.05, 0.07, 0.13), 0.13, 12)
+        return mesh.data
+
+    # --- stan stanowiska ---------------------------------------------------
+    @property
+    def helm_control(self):
+        return self.active_station == "navigation"
+
+    def leave_station(self):
+        if self.active_station:
+            self.active_station = None
+            self._say("Opuszczono stanowisko.", 2.5)
+
+    def _say(self, text, seconds=4.0):
+        self.message, self.message_timer = text, seconds
 
     def set_mode(self, mode):
         # Przełączenie kamery nie resetuje pozycji ani kierunku patrzenia.
         self.mode = mode
+        self.path = []
         if mode != "first":
-            self.helm_control = False
+            self.active_station = None
         self._clamp_pitch()
 
+    def place_at(self, key, face=True):
+        """Ustawia postać przy stanowisku, zawsze w wolnym miejscu."""
+        station = layout.STATION_BY_KEY[key]
+        self.level = station.level
+        x, z = layout.nearest_free(*station.stand, station.level)
+        self.position = [x, layout.eye_y(self.level), z]
+        self.path = []
+        self.active_station = None
+        if face:
+            self.yaw = math.atan2(station.z - z, station.x - x)
+            self.pitch = 0.0
+
+    # --- kamera ------------------------------------------------------------
     def reset_camera(self):
         self.yaw = 0.0
         self.pitch = 0.0
@@ -390,14 +484,18 @@ class SubmarineInteriorRenderer:
 
     def _clamp_pitch(self):
         # Przekrój dodaje 0.55 rad; suma musi zostać poniżej pionu (pi/2).
-        low, high = (-0.9, 0.9) if self.mode == "first" else (0.12, 0.95)
+        low, high = (-1.25, 1.25) if self.mode == "first" else (0.12, 0.95)
         self.pitch = max(low, min(high, self.pitch))
 
     def _rotate_camera(self, dx, dy):
         # W pierwszej osobie ruch myszy w prawo obraca wzrok w prawo;
         # w przekroju kamera krąży wokół modelu.
-        self.yaw += dx * 0.006 if self.mode == "first" else -dx * 0.006
-        self.pitch += dy * 0.005
+        if self.mode == "first":
+            self.yaw = (self.yaw + dx * 0.004 + math.pi) % math.tau - math.pi
+            self.pitch += dy * 0.004
+        else:
+            self.yaw -= dx * 0.006
+            self.pitch += dy * 0.005
         self._clamp_pitch()
 
     def on_mouse_motion(self, x, y, dx, dy):
@@ -410,201 +508,122 @@ class SubmarineInteriorRenderer:
         if self.mode == "cutaway":
             self.distance = max(15.0, min(38.0, self.distance - scroll_y * 1.5))
 
+    # --- stanowiska --------------------------------------------------------
     def _room_name(self):
-        x = self.position[0]
-        if x > 6.0:
-            return "PRZEDZIAŁ TORPEDOWY"
-        if x > 2.0:
-            return "MASZYNOWNIA"
-        if x > -2.4:
-            return "CENTRALA DOWODZENIA"
-        if x > -6.2:
-            return "POMIESZCZENIA ZAŁOGI"
-        return "PRZEDZIAŁ RUFOWY"
+        return layout.room_name(self.position[0], self.level)
 
-    def _nearby_station(self):
-        x, z = self.position[0], self.position[2]
-        nearby = [
-            (math.hypot(x - sx, z - sz), name, key)
-            for name, sx, sz, key in self.stations
-        ]
-        distance, name, key = min(nearby)
-        return (name, key) if distance < 0.95 else (None, None)
+    def nearby_station(self):
+        """Stanowisko obsługiwane klawiszem F: to, na które patrzy gracz."""
+        return layout.station_in_reach(self.position[0], self.position[2], self.yaw, self.level)
 
     def select_station(self, index):
         if 0 <= index < len(self.stations):
             self.selected_station_index = index
-            self.message = f"Wybrano: {self.stations[index][0]}. Naciśnij F, aby użyć."
-            self.message_timer = 3.0
+            self._say(f"Wybrano: {self.stations[index].name}. Naciśnij F, aby użyć.", 3.0)
 
-    def click_station(self, index):
-        if not 0 <= index < len(self.stations):
-            return
-        _, sx, sz, _ = self.stations[index]
-        distance = math.hypot(self.position[0] - sx, self.position[2] - sz)
-        if distance <= 1.05:
-            self.selected_station_index = index
-            self.interact_station(index)
-            return
-        # Podejście kończy się przed samym urządzeniem, bez wchodzenia w model.
-        dx, dz = self.position[0] - sx, self.position[2] - sz
-        length = max(0.001, math.hypot(dx, dz))
-        self.move_target = (sx + dx / length * 0.78, sz + dz / length * 0.78)
-        self.selected_station_index = index
-        self.message = f"Podejście do stanowiska: {self.stations[index][0]}."
-        self.message_timer = 2.5
-
-    def walk_toward_screen_point(self, x, y, width, height):
-        # Kliknięcie w lewą/prawą część obrazu wybiera najbliższe stanowisko
-        # w tym kierunku; środek korytarza prowadzi do centrali.
-        if x < width * 0.34:
-            candidates = (0, 3, 4)
-        elif x > width * 0.66:
-            candidates = (2, 4)
+    def go_to(self, key):
+        """Prowadzi postać do stanowiska korytarzem, przez przejścia w grodziach."""
+        station = layout.STATION_BY_KEY[key]
+        self.active_station = None
+        if station.level != self.level:
+            # Najpierw drabinka; dalszą drogę gracz wybiera po zmianie poziomu.
+            station = layout.STATION_BY_KEY["ladder_up" if self.level == 0 else "ladder_down"]
+        self.path = layout.path_to(self.position[0], self.position[2], station)
+        self._path_yaw = math.atan2(station.z - station.stand[1], station.x - station.stand[0])
+        if self.path:
+            self._say(f"Idziesz do: {station.name}. WASD przerywa marsz.", 3.0)
         else:
-            candidates = (1, 0, 2)
-        index = min(candidates, key=lambda i: math.hypot(
-            self.position[0] - self.stations[i][1],
-            self.position[2] - self.stations[i][2]))
-        self.click_station(index)
-
-    def interact_station(self, index):
-        self.selected_station_index = index
-        if self.mode == "cutaway":
-            self.interact()
-            return
-        name, key = self.stations[index][0], self.stations[index][3]
-        if math.hypot(self.position[0] - self.stations[index][1],
-                      self.position[2] - self.stations[index][2]) > 1.05:
-            self.click_station(index)
-            return
-        self.interact()
+            self.yaw = self._path_yaw
 
     def interact(self):
-        if self.mode == "cutaway":
-            name, _, _, key = self.stations[self.selected_station_index]
-        else:
-            name, key = self._nearby_station()
-        if key is None:
-            self.message = "Brak urządzenia w zasięgu. Podejdź bliżej stanowiska."
-            self.message_timer = 3.5
+        """Obsługuje urządzenie w zasięgu; działania na okręcie idą przez ship_commands."""
+        if self.active_station:
+            self.leave_station()
             return
-        if key == "mines":
-            from mine_warfare import deploy_minefield
-            success, message = deploy_minefield(self.game_data)
-            self.message = message
-            self.message_timer = 5.0
+        station = (self.stations[self.selected_station_index] if self.mode == "cutaway"
+                   else self.nearby_station())
+        if station is None:
+            self._say("Brak urządzenia w zasięgu. Podejdź i spójrz na stanowisko.", 3.0)
             return
-        if key == "weapons":
+        key = station.key
+        self.path = []
+        if key in ("ladder_up", "ladder_down"):
+            self._climb(up=key == "ladder_up")
+        elif key == "chart":
+            self.request = "map"
+        elif key == "weapons":
             self.inventory_open = True
-            self.message = "MAGAZYN BRONI I WYPOSAŻENIA — TAB zamyka spis."
-            self.message_timer = 4.0
-            return
-        if key == "hatch":
+        elif key == "hatch":
             if self.game_data.depth > 1.0 or self.game_data.speed_level > 0:
-                self.message = "WŁAZ ZABLOKOWANY: zatrzymaj okręt i wynurz się na powierzchnię."
-                self.message_timer = 5.0
-                return
-            self.exit_requested = True
-            self.message = "Drabinka prowadzi do otwartego włazu kiosku."
-            self.message_timer = 4.0
-            return
-        labels = {
-            "navigation": ("GOTOWA", "WYŁĄCZONA"),
-            "periscope": ("PODNIESIONY", "SCHOWANY"),
-            "engines": ("PRACUJĄ", "ZATRZYMANE"),
-            "radio": ("WŁĄCZONE", "WYŁĄCZONE"),
-            "torpedoes": ("UZBROJONE", "ZABEZPIECZONE"),
-        }
-        if key == "navigation" and self.mode == "first":
-            self.helm_control = not self.helm_control
-            if self.helm_control:
-                self.game_data.autopilot = False
-            self.message = (
-                "STEROWANIE OKRĘTEM: A/D — kurs, W/S — prędkość, Q/E — zanurzenie. F — wyjście."
-                if self.helm_control else "Opuszczono stanowisko sterowe."
-            )
-            self.message_timer = 6.0
-            return
-        systems = self.game_data.interior_systems
-        current = systems.get(key, labels[key][1])
-        if key == "torpedoes" and current == labels[key][1]:
-            if self.game_data.torpedos_in_magazine <= 0:
-                self.message = "Magazyn torped jest pusty. Nie można uzbroić wyrzutni."
-                self.message_timer = 4.0
-                return
-        systems[key] = labels[key][1] if current == labels[key][0] else labels[key][0]
-        self.message = f"{name}: {systems[key]}."
-        self.message_timer = 4.0
+                self._say("WŁAZ ZABLOKOWANY: zatrzymaj okręt i wynurz się na powierzchnię.", 5.0)
+            else:
+                self.request = "exit"
+        elif key == "mines":
+            self._say(ship_commands.execute(self.game_data, "mine_lay")[1], 5.0)
+        elif key == "periscope":
+            self._say(ship_commands.execute(self.game_data, "periscope_toggle")[1], 5.0)
+        elif self.mode == "cutaway":
+            command = {"engines": "engine_toggle", "radio": "radio_toggle", "torpedoes": "tubes_arm"}.get(key)
+            if command:
+                self._say(ship_commands.execute(self.game_data, command)[1])
+            else:
+                self._say("To stanowisko obsłużysz tylko w widoku pierwszoosobowym.")
+        else:
+            self.active_station = key
+            self._say(f"{station.name}: przejęto stanowisko.", 2.5)
 
+    def _climb(self, up):
+        self.level = 1 if up else 0
+        self.place_at("ladder_down" if up else "ladder_up", face=False)
+        self._say("KIOSK — właz wyjściowy na lewej burcie, drabinka prowadzi w dół." if up
+                  else "Zszedłeś do centrali nawigacyjnej.", 4.0)
+
+    # --- ruch --------------------------------------------------------------
     def update(self, delta_time, pressed_keys):
         if self.message_timer > 0:
             self.message_timer = max(0.0, self.message_timer - delta_time)
-        advance_crew_walkers(self.crew_walkers, delta_time)
-        self._update_crew_geometry()
-        if self.mode != "first" or self.helm_control:
-            return
-        if self.move_target is not None:
-            tx, tz = self.move_target
-            dx, dz = tx - self.position[0], tz - self.position[2]
-            distance = math.hypot(dx, dz)
-            if distance <= 0.12:
-                self.position[0], self.position[2] = tx, tz
-                self.move_target = None
-            else:
-                step = min(distance, 2.4 * delta_time)
-                self.position[0] += dx / distance * step
-                self.position[2] += dz / distance * step
+        advance_crew_walkers(self.crew_walkers, delta_time, -13.2, 13.2,
+                             blocked_x=self.position[0] if self.level == 0 else None)
+        if self.mode != "first" or self.active_station or self.inventory_open:
             return
         forward = (math.cos(self.yaw), math.sin(self.yaw))
-        right = (-forward[1], forward[0])
-        dx = dy = 0.0
-        if arcade.key.W in pressed_keys or arcade.key.UP in pressed_keys:
-            dx += forward[0]
-            dy += forward[1]
-        if arcade.key.S in pressed_keys or arcade.key.DOWN in pressed_keys:
-            dx -= forward[0]
-            dy -= forward[1]
-        if arcade.key.D in pressed_keys or arcade.key.RIGHT in pressed_keys:
-            dx += right[0]
-            dy += right[1]
-        if arcade.key.A in pressed_keys or arcade.key.LEFT in pressed_keys:
-            dx -= right[0]
-            dy -= right[1]
-        length = math.hypot(dx, dy)
-        if length:
-            step = 2.4 * delta_time / length
-            old_x, old_z = self.position[0], self.position[2]
-            new_x = max(-9.5, min(9.5, old_x + dx * step))
-            new_z = max(-1.35, min(1.35, old_z + dy * step))
-            # Grodzie mają przejście tylko w środkowej części korytarza.
-            for wall_x in (-6.2, -2.4, 2.0, 6.0):
-                crossed = (old_x < wall_x <= new_x) or (new_x <= wall_x < old_x)
-                if crossed and abs(new_z) > 0.48:
-                    new_x = old_x
-                    break
-            # Wyposażenie zajmuje przestrzeń: nie pozwalamy przechodzić przez
-            # koje, radiostację, konsolę nawigacyjną ani duże maszyny.
-            obstacles = (
-                (-5.0, -1.12, 0.62),
-                (-3.6, -1.12, 0.62),
-                (-2.95, 1.05, 0.58),
-                (-1.2, -1.15, 0.58),
-                (3.32, -0.95, 0.55),
-                (4.52, -0.95, 0.55),
-                (5.32, -0.95, 0.55),
-                (-0.4, 0.58, 0.42),
-                (0.75, 1.10, 0.50),
-            )
-            # Sprawdzamy osie osobno, aby postać mogła ślizgać się wzdłuż przeszkód.
-            if any(math.hypot(new_x - ox, old_z - oz) < radius
-                   for ox, oz, radius in obstacles):
-                new_x = old_x
-            if any(math.hypot(new_x - ox, new_z - oz) < radius
-                   for ox, oz, radius in obstacles):
-                new_z = old_z
-            self.position[0] = new_x
-            self.position[2] = new_z
+        ahead = sum(key in pressed_keys for key in (arcade.key.W, arcade.key.UP)) - sum(
+            key in pressed_keys for key in (arcade.key.S, arcade.key.DOWN))
+        aside = sum(key in pressed_keys for key in (arcade.key.D, arcade.key.RIGHT)) - sum(
+            key in pressed_keys for key in (arcade.key.A, arcade.key.LEFT))
+        dx = forward[0] * ahead - forward[1] * aside
+        dz = forward[1] * ahead + forward[0] * aside
+        length = math.hypot(dx, dz)
+        if length > 1e-6:
+            self.path = []
+            step = layout.WALK_SPEED * delta_time / length
+            self._move(dx * step, dz * step)
+        elif self.path:
+            self._follow_path(layout.WALK_SPEED * delta_time)
+
+    def _move(self, dx, dz):
+        self.position[0], self.position[2] = layout.move(self.position[0], self.position[2], dx, dz, self.level)
+
+    def _follow_path(self, budget):
+        while self.path and budget > 1e-6:
+            dx, dz = self.path[0][0] - self.position[0], self.path[0][1] - self.position[2]
+            distance = math.hypot(dx, dz)
+            if distance < 0.02:
+                self.path.pop(0)
+                continue
+            step = min(budget, distance)
+            before = tuple(self.position)
+            self._move(dx / distance * step, dz / distance * step)
+            if math.dist(before, self.position) < step * 0.2:
+                self.path = []
+                self._say("Droga zablokowana — podejdź samodzielnie.", 3.0)
+                return
+            budget -= step
+        if not self.path:
+            self.yaw, self.pitch = self._path_yaw, 0.0
+            station = self.nearby_station()
+            if station:
+                self._say(f"{station.name}: F — obsługa.", 3.0)
 
     def draw(self):
         # Proporcje liczymy z rozmiaru framebuffer'a, także na ekranach HiDPI.
@@ -619,7 +638,7 @@ class SubmarineInteriorRenderer:
                 math.sin(self.pitch),
                 math.sin(self.yaw) * math.cos(self.pitch),
             )
-            fov, far = 78.0, 40.0
+            fov, far = 72.0, 40.0
         else:
             target = (0.0, 0.0, 0.0)
             horizontal = math.cos(self.pitch + 0.55) * self.distance
@@ -636,11 +655,12 @@ class SubmarineInteriorRenderer:
             position=cp, forward=direction, up=(0.0, 1.0, 0.0)
         )
         projection = arcade.camera.PerspectiveProjectionData(
-            aspect=aspect, fov=fov, near=0.1, far=far
+            aspect=aspect, fov=fov, near=0.05, far=far
         )
         projector = arcade.camera.PerspectiveProjector(
             window=self.window, view=camera, projection=projection
         )
+        scene = self._scene()
         self.program["eye"] = tuple(cp)
         self.program["ambient"] = 0.55 if self.mode == "first" else 0.75
         self.ctx.screen.use()
@@ -649,8 +669,16 @@ class SubmarineInteriorRenderer:
         self.ctx.enable(self.ctx.DEPTH_TEST)
         try:
             with projector.activate():
-                self.geometries[self.mode][1].render(self.program)
-                if self.mode == "first" and self.crew_geometry is not None:
-                    self.crew_geometry.render(self.program)
+                self.program["offset"] = 0.0, 0.0, 0.0
+                scene.render(self.program)
+                if self.crew_geometry is not None and self.level == 0:
+                    for walker in self.crew_walkers:
+                        # Marynarz mijany w korytarzu nie może zasłonić całego obrazu.
+                        if self.mode == "first" and math.hypot(
+                                walker["x"] - self.position[0], walker["z"] - self.position[2]) < 0.55:
+                            continue
+                        bob = abs(math.sin(walker["walk_phase"])) * 0.03
+                        self.program["offset"] = walker["x"], layout.FLOOR_Y + bob, walker["z"]
+                        self.crew_geometry.render(self.program)
         finally:
             self.ctx.disable(self.ctx.DEPTH_TEST)

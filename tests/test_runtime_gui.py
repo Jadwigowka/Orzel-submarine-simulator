@@ -28,5 +28,174 @@ class StabilityTests(GuiTestCase):
         self.assertEqual(self.data.gun_ammo, 29)
 
 
+class FirstPersonTests(GuiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.press(K.I)
+        self.interior = self.view.interior_renderer
+
+    def visit(self, key):
+        """Dojście do stanowiska pieszo, bez teleportacji."""
+        self.interior.go_to(key)
+        self.run_frames(16.0)
+        self.assertEqual(self.interior.path, [])
+        self.assertEqual(self.interior.nearby_station().key, key)
+
+    def test_view_opens_and_cursor_is_captured(self):
+        self.assertTrue(self.view.interior_active)
+        self.assertTrue(self.view.mouse_captured)
+        self.draw()
+
+    def test_wasd_moves_relative_to_the_camera(self):
+        x, _, z = self.interior.position
+        self.hold(K.W, 1.0)
+        self.assertGreater(self.interior.position[0], x + 2.0)
+        self.interior.yaw = 1.5707963
+        self.hold(K.S, 0.1)
+        self.hold(K.D, 0.5)
+        self.assertLess(self.interior.position[0], x + 2.0)
+        still = tuple(self.interior.position)
+        self.run_frames(0.5)
+        self.assertEqual(tuple(self.interior.position), still)
+
+    def test_mouse_turns_the_camera_and_pitch_is_limited(self):
+        self.event("on_mouse_motion", 640, 360, 100, 0)
+        self.assertAlmostEqual(self.interior.yaw, 0.4)
+        self.event("on_mouse_motion", 640, 360, 0, 5000)
+        self.assertLess(self.interior.pitch, 1.5)
+
+    def test_tower_entry_does_not_trap_the_player(self):
+        self.press(K.ESCAPE, K.K)
+        before = tuple(self.interior.position)
+        self.hold(K.W, 0.5)
+        self.assertNotEqual(tuple(self.interior.position), before)
+
+    def test_walking_through_all_compartments(self):
+        rooms = set()
+        self.interior.position[0], self.interior.position[2] = -13.0, 0.0
+        for _ in range(400):
+            self.view.pressed_keys = {K.W}
+            self.view.on_update(1 / 30)
+            rooms.add(self.interior._room_name())
+        self.assertEqual(len(rooms), 6)
+
+    def test_every_station_is_reachable_on_foot(self):
+        for key in ("torpedoes", "engines", "radio", "weapons", "sonar", "mines", "chart", "periscope", "navigation"):
+            with self.subTest(station=key):
+                self.visit(key)
+
+    def test_ship_can_be_sailed_without_leaving_the_interior(self):
+        self.visit("engines")
+        self.press(K.F, K.G, K.F)
+        self.assertEqual(self.data.interior_systems["engines"], "PRACUJĄ")
+        self.visit("navigation")
+        self.press(K.F)
+        self.assertFalse(self.view.mouse_captured)
+        self.draw()
+        self.press(K.W, K.W)
+        self.assertEqual(self.data.speed_level, 3)
+        heading, spot = self.data.heading_degrees, tuple(self.interior.position)
+        self.hold(K.D, 2.0)
+        self.assertGreater(self.data.heading_degrees, heading + 3)
+        self.assertEqual(tuple(self.interior.position), spot)
+        self.press(K.E)
+        self.run_frames(6.0)
+        self.assertGreater(self.data.depth, 4)
+        self.assertGreater(self.data.position_x_nm, 0)
+        self.press(K.F)
+        self.assertTrue(self.view.mouse_captured)
+
+    def test_panel_buttons_do_the_same_as_keys(self):
+        self.interior.place_at("navigation")
+        self.data.interior_systems["engines"] = "PRACUJĄ"
+        self.press(K.F)
+        buttons = {symbol: (left + width / 2, bottom + 5)
+                   for symbol, _label, left, bottom, width, _height in self.view._panel_buttons()}
+        self.event("on_mouse_press", *buttons[K.W], 1, 0)
+        self.event("on_mouse_release", *buttons[K.W], 1, 0)
+        self.assertEqual(self.data.speed_level, 1)
+        self.event("on_mouse_press", *buttons[K.D], 1, 0)
+        self.run_frames(1.0)
+        turned = self.data.heading_degrees
+        self.assertGreater(turned, 0.5)
+        self.event("on_mouse_release", *buttons[K.D], 1, 0)
+        self.run_frames(1.0)
+        self.assertEqual(self.data.heading_degrees, turned)
+        self.event("on_mouse_press", *buttons[K.F], 1, 0)
+        self.assertIsNone(self.interior.active_station)
+
+    def test_sonar_and_torpedo_stations_control_the_real_systems(self):
+        self.interior.place_at("sonar")
+        self.press(K.F, K.H)
+        self.assertEqual(self.data.sonar_mode, "PASSIVE")
+        self.data.sonar_contacts[0].update(x_nm=3.0, y_nm=0.0, detected=True, confidence=100.0)
+        self.press(K.T, K.F)
+        self.draw()
+        self.interior.place_at("torpedoes")
+        self.press(K.F, K.SPACE)
+        self.assertEqual(self.data.active_torpedoes, [])
+        self.press(K.U, K.SPACE)
+        self.draw()
+        self.assertEqual(len(self.data.active_torpedoes), 1)
+
+    def test_cursor_mode_and_station_bar(self):
+        self.event("on_mouse_press", 640, 360, 4, 0)
+        self.assertFalse(self.view.mouse_captured)
+        self.draw()
+        self.event("on_mouse_press", 20 + 103 * 2 + 30, 40, 1, 0)
+        self.assertTrue(self.view.mouse_captured)
+        self.run_frames(8.0)
+        self.assertEqual(self.interior.nearby_station().key, "engines")
+
+    def test_inventory_uses_real_stock(self):
+        next(iter(self.data.crew.values()))["health"] = 30
+        self.press(K.TAB)
+        self.draw()
+        self.press(K.KEY_1, K.TAB)
+        self.assertEqual(dict(self.main.inventory_items(self.data))["apteczki"], 3)
+        self.assertTrue(self.view.mouse_captured)
+
+    def test_hatch_is_locked_under_way_and_open_when_stopped(self):
+        self.visit("ladder_up")
+        self.press(K.F)
+        self.assertEqual(self.interior.level, 1)
+        self.draw()
+        self.visit("hatch")
+        self.data.depth = 20.0
+        self.press(K.F)
+        self.assertTrue(self.view.interior_active)
+        self.data.depth = 0.0
+        self.event("on_mouse_press", 640, 360, 1, 0)
+        self.assertFalse(self.view.interior_active)
+        self.draw()
+
+    def test_cursor_returns_after_every_overlay(self):
+        for key in (K.F1, K.F2, K.M):
+            self.press(key)
+            self.assertFalse(self.view.mouse_captured)
+            self.draw()
+            self.press(K.ESCAPE)
+            self.assertTrue(self.view.mouse_captured)
+        self.assertTrue(self.view.interior_active)
+
+    def test_view_changes_release_and_restore_the_cursor(self):
+        self.press(K.I, K.ESCAPE)
+        self.assertIsInstance(self.window.current_view, self.main.PauseView)
+        self.assertFalse(self.view.mouse_captured)
+        self.draw()
+        self.press(K.ESCAPE)
+        self.assertIs(self.window.current_view, self.view)
+        self.assertTrue(self.view.mouse_captured)
+
+    def test_all_boats_have_a_working_interior(self):
+        for boat in ("orzel", "wilk", "sokol", "jastrzab"):
+            with self.subTest(boat=boat):
+                self.data.set_boat(boat)
+                view = self.main.GameView(self.data)
+                self.window.show_view(view)
+                view._enter_interior()
+                self.draw()
+
+
 if __name__ == "__main__":
     unittest.main()

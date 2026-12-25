@@ -8,15 +8,19 @@ from arcade import shape_list
 from pyglet.graphics import Batch
 from submarine_3d import Submarine3DRenderer
 from submarine_interior import SubmarineInteriorRenderer
-from game_core import GameData, autopilot_goal, compass_degrees, current_max_speed, intercept_solution, advance_navigation, advance_systems, advance_sonar, advance_torpedoes, fire_deck_gun, set_engine_state, set_propulsion_mode, set_sonar_mode, trigger_active_sonar, select_sonar_target, fire_torpedo, teleport_near_nearest_enemy
-from combat_ai import (PORT_RADIUS_NM, PORT_SAFE_ZONE_NM, advance_enemies, is_hunted,
-                       mission_status, objective_text, port_distance, service_in_port)
+from game_core import (GameData, autopilot_goal, compass_degrees, current_max_speed, intercept_solution,
+                       advance_navigation, advance_systems, advance_sonar, advance_torpedoes,
+                       initialize_sonar_contacts, teleport_near_nearest_enemy)
+from ship_commands import execute
+from ship_inventory import inventory_items
+from combat_ai import (PORT_RADIUS_NM, advance_enemies, is_hunted,
+                       mission_status, objective_text, port_distance)
 from historical_data import HISTORICAL_COMMANDERS, commander_matches_boat
 from save_system import save_game, load_game, SaveError, MAX_CAPTAIN_LENGTH
 from campaign_management import PortManagementView, ensure_campaign_data, record_mission, advance_crew
 from world_simulation import advance_world, world_report, log_event
 from periscope import PeriscopeView, can_use_periscope
-from mine_warfare import ensure_mine_inventory, deploy_minefield, advance_minefields
+from mine_warfare import ensure_mine_inventory, advance_minefields
 from world_map import (PORTS, NAVAL_BASES, LAND_POLYGONS, ensure_world_position, port_position, distance_and_bearing,
                        ensure_campaign_calendar, advance_campaign_calendar, naval_bases_for_campaign)
 
@@ -92,6 +96,8 @@ class TextLayer:
         key = key or (x, y, size, anchor_x, bold)
         self.used.add(key)
         item = self.items.get(key)
+        if item is not None and item.font_size != size:
+            item.font_size = size
         if item is None:
             self.items[key] = arcade.Text(text, x, y, color, size, anchor_x=anchor_x, bold=bold, batch=self.batch)
             return
@@ -197,7 +203,6 @@ class MainMenu(arcade.View):  # główne menu
             game_data.difficulty = "Easy"
             ensure_campaign_data(game_data)
             game_data.campaign_state["mission_selected"] = True
-            from game_core import initialize_sonar_contacts
             initialize_sonar_contacts(game_data)
             self.window.show_view(GameView(game_data))
 
@@ -217,8 +222,10 @@ class MainMenu(arcade.View):  # główne menu
         self.manager.enable()
         self.manager.execute_layout()
 
-    def on_hide_view(self):  # Wyłączenie widoku menu
-        self.manager.disable()
+    def on_hide_view(self):
+        self.pressed_keys.clear()
+        self._held_button = None
+        self._set_mouse_capture(False)
 
     def on_draw(self):  # Rysowanie elementów menu
         self.clear()
@@ -823,6 +830,8 @@ class GameView(arcade.View):
         self.engine_warning_timer = 0.0
         self.map_active = False
         self.mouse_captured = False
+        self.cursor_free = False  # we wnętrzu: prawy przycisk zwalnia kursor
+        self._held_button = None
         self.map_message = 'Kliknij mapę, aby wyznaczyć punkt trasy.'
         self.time_scale = 1
         self.time_skip_remaining = 0.0
@@ -833,6 +842,7 @@ class GameView(arcade.View):
         self.cheats_open = False
         self.combat_event_cursor = len(data.combat_events)
         self.labels = TextLayer()
+        self.overlay = TextLayer()
         self.notice = "MISJA: zatop oba statki handlowe i wróć do portu. G — uruchom silniki."
         self.notice_timer = 12.0
         self._last_messages = (data.last_system_warning, data.last_torpedo_message)
@@ -853,6 +863,8 @@ class GameView(arcade.View):
     def _set_mouse_capture(self, captured):
         """Przechwytuje kursor podczas rozgrywki i zwalnia go na mapie/menu."""
         captured = bool(captured)
+        if captured == self.mouse_captured:
+            return
         try:
             self.window.set_exclusive_mouse(captured)
             self.window.set_mouse_visible(not captured)
@@ -860,6 +872,21 @@ class GameView(arcade.View):
         except Exception as error:
             self.mouse_captured = False
             print(f"Nie udało się zmienić trybu myszy: {error}")
+
+    def _sync_mouse(self):
+        """Jedyne miejsce decydujące o kursorze, wywoływane po każdej zmianie stanu."""
+        if self.window.current_view is not self:
+            return  # klawisz właśnie otworzył pauzę lub port
+        needs_cursor = self._overlay_open
+        interior = self.interior_renderer if self.interior_active else None
+        if interior and not self.periscope_active:
+            needs_cursor = (needs_cursor or self.cursor_free or interior.inventory_open
+                            or interior.active_station is not None)
+        self._set_mouse_capture(not needs_cursor)
+
+    @property
+    def _overlay_open(self):
+        return self.map_active or self.cheats_open or self.help_open
 
     def on_show_view(self):
         arcade.set_background_color((5, 22, 35))
@@ -876,7 +903,7 @@ class GameView(arcade.View):
             except Exception as error:
                 self.interior_error = str(error)
                 print(f"Nie udało się uruchomić renderera wnętrza: {error}")
-        self._set_mouse_capture(not self.map_active)
+        self._sync_mouse()
 
     def on_hide_view(self):
         self.pressed_keys.clear()
@@ -885,10 +912,19 @@ class GameView(arcade.View):
     def on_deactivate(self):
         # Po utracie fokusu okno nie dostanie zdarzeń puszczenia klawiszy.
         self.pressed_keys.clear()
+        self._held_button = None
+
+    def on_activate(self):
+        # Menedżer okien mógł odebrać kursor; ustaw go zgodnie ze stanem gry.
+        self.mouse_captured = None
+        self._sync_mouse()
 
     def on_mouse_motion(self, x, y, dx, dy):
-        if self.map_active:
+        if self._overlay_open or not self.mouse_captured:
             return
+        self._look(x, y, dx, dy)
+
+    def _look(self, x, y, dx, dy):
         if self.periscope_active:
             self.periscope_view.rotate(dx, dy)
         elif self.interior_active and self.interior_renderer:
@@ -897,17 +933,14 @@ class GameView(arcade.View):
             self.renderer.on_mouse_motion(x, y, dx, dy)
 
     def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
-        if self.map_active:
+        if self._overlay_open:
             return
-        if self.periscope_active:
-            self.periscope_view.rotate(dx, dy)
-        elif self.interior_active and self.interior_renderer:
-            self.interior_renderer.on_mouse_drag(x, y, dx, dy, buttons, modifiers)
-        elif self.renderer:
-            self.renderer.on_mouse_drag(x, y, dx, dy, buttons, modifiers)
+        # Przy pulpicie kursor służy do klikania; rozglądanie z prawym przyciskiem.
+        if self.mouse_captured or buttons & arcade.MOUSE_BUTTON_RIGHT:
+            self._look(x, y, dx, dy)
 
     def on_mouse_scroll(self, x, y, scroll_x, scroll_y):
-        if self.map_active:
+        if self._overlay_open:
             return
         if self.periscope_active:
             self.periscope_view.zoom(scroll_y)
@@ -916,328 +949,406 @@ class GameView(arcade.View):
         elif self.renderer:
             self.renderer.on_mouse_scroll(x, y, scroll_x, scroll_y)
 
+    def _command(self, name, value=None):
+        """Rozkaz dla okrętu; wynik trafia na ekran niezależnie od widoku."""
+        success, message = execute(self.data, name, value)
+        self._say(message)
+        return success
+
+    def _say(self, text):
+        self.map_message = text
+        self._notify(text)
+        # Komunikat rozkazu już pokazano; nie powtarzaj go z advance_*.
+        self._last_messages = (self.data.last_system_warning, self.data.last_torpedo_message)
+
     def on_key_press(self, symbol, modifiers):
+        self._handle_key(symbol)
+        self._handle_interior_request()
+        self._sync_mouse()
+
+    def _handle_key(self, symbol):
         if self.cheats_open:
-            if symbol in (arcade.key.F2, arcade.key.ESCAPE):
-                self.cheats_open = False
-                return
-            if symbol == arcade.key.KEY_1:
-                self.data.money += 10000
-                self._notify("CHEAT: dodano 10 000 kredytów.")
-            elif symbol == arcade.key.KEY_2:
-                self.data.fuel_percent = self.data.battery_percent = self.data.oxygen_percent = 100.0
-                self.data.torpedos_in_magazine = self.data.max_torpedo_in_magazine
-                self.data.gun_ammo = max(self.data.gun_ammo, 30)
-                self._notify("CHEAT: uzupełniono paliwo, baterie, tlen i uzbrojenie.")
-            elif symbol == arcade.key.KEY_3:
-                self.data.hull_integrity, self.data.flooding_percent = 100.0, 0.0
-                self._notify("CHEAT: kadłub naprawiony, zalanie usunięte.")
-            elif symbol == arcade.key.KEY_4:
-                self.data.crew_morale = 100.0
-                for sailor in self.data.crew.values():
-                    if isinstance(sailor, dict):
-                        sailor["health"], sailor["morale"], sailor["fatigue"] = 100.0, 100.0, 0.0
-                self._notify("CHEAT: załoga wypoczęta.")
-            elif symbol == arcade.key.KEY_5:
-                self.data.torpedos_in_magazine = self.data.max_torpedo_in_magazine
-                self.data.gun_ammo = max(self.data.gun_ammo, 30)
-                self._notify("CHEAT: uzupełniono amunicję.")
-            elif symbol == arcade.key.KEY_6:
-                lat, lon, *_ = NAVAL_BASES["Scapa Flow"]
-                self.data.world_latitude, self.data.world_longitude = lat, lon
-                self.data.current_port = "Scapa Flow"
-                self.data.position_x_nm = self.data.position_y_nm = 0.0
-                self.data.depth = self.data.ballast_level = 0.0
-                self.data.speed_level = 0
-                self.data.autopilot = False
-                self.data.interior_systems["engines"] = "ZATRZYMANE"
-                self.data.campaign_state["navigation_route"] = []
-                self.data.campaign_state["navigation_route_index"] = 0
-                self._notify("CHEAT: przeniesiono okręt do Scapa Flow.")
-            elif symbol == arcade.key.KEY_7:
-                self.data.depth = self.data.ballast_level = 0.0
-                self.data.speed_level = 0
-                self.data.autopilot = False
-                self._notify("CHEAT: awaryjne wynurzenie i zatrzymanie okrętu.")
-            elif symbol == arcade.key.KEY_8:
-                success, message = teleport_near_nearest_enemy(self.data, 75.0)
-                self._notify("CHEAT: " + message)
-            return
-        if symbol == arcade.key.F2:
+            self._cheat_key(symbol)
+        elif symbol == arcade.key.F2:
             self.cheats_open = True
-            self.map_active = False
             self.help_open = False
             self.pressed_keys.clear()
-            self._set_mouse_capture(False)
-            return
-        if self.help_open:
+        elif self.help_open:
             if symbol in (arcade.key.F1, arcade.key.ESCAPE):
                 self.help_open = False
-            elif symbol in (arcade.key.KEY_1, arcade.key.KEY_2, arcade.key.KEY_3):
+            elif arcade.key.KEY_1 <= symbol <= arcade.key.KEY_3:
                 self.help_tab = symbol - arcade.key.KEY_1
-            return
-        if symbol == arcade.key.F1:
+        elif symbol == arcade.key.F1:
             self.help_open = True
-            return
-        if self.interior_active and symbol == arcade.key.P:
-            if self.periscope_active:
-                self.periscope_active = False
-                self._notify("Powrót do wnętrza okrętu.")
-            elif not can_use_periscope(self.data):
-                if self.data.interior_systems.get("periscope") != "PODNIESIONY":
-                    self._notify("Podejdź do peryskopu i podnieś go klawiszem F.")
-                else:
-                    self._notify("Peryskop wymaga zanurzenia nie większego niż 12 metrów.")
-            elif self.renderer is None:
-                self._notify("Widok optyczny niedostępny: renderer 3D nie działa.")
-            else:
-                self.periscope_view.reset()
-                self.periscope_active = True
-                self.pressed_keys.clear()
-                self._notify("PERYSKOP: mysz — obrót, kółko — powiększenie, P — powrót.")
-            return
-        movement_keys = (
-            arcade.key.UP, arcade.key.DOWN, arcade.key.LEFT, arcade.key.RIGHT,
-            arcade.key.W, arcade.key.A, arcade.key.S, arcade.key.D
-        )
-        if symbol in movement_keys:
-            if not self.map_active:
-                helm = self.interior_active and self.interior_renderer and self.interior_renderer.helm_control
-                if helm and symbol in (arcade.key.W, arcade.key.UP):
-                    if self.data.interior_systems["engines"] == "PRACUJĄ":
-                        self.speed_level = min(4, self.speed_level + 1)
-                    else:
-                        self._notify("Najpierw uruchom silniki przy stanowisku maszynowym (F).")
-                elif helm and symbol in (arcade.key.S, arcade.key.DOWN):
-                    self.speed_level = max(0, self.speed_level - 1)
-                else:
-                    self.pressed_keys.add(symbol)
-                    if (symbol in (arcade.key.W, arcade.key.UP) and not self.interior_active
-                            and self.speed_level == 0
-                            and self.data.interior_systems["engines"] == "PRACUJĄ"):
-                        self.speed_level = 1
-            return
+            self.pressed_keys.clear()
+        elif self.journal_open and symbol in (arcade.key.L, arcade.key.ESCAPE):
+            self.journal_open = False
+        elif self._common_key(symbol):
+            pass
+        elif self.map_active:
+            self._map_key(symbol)
+        elif self.periscope_active:
+            self._periscope_key(symbol)
+        elif self.interior_active and self.interior_renderer:
+            self._interior_key(symbol)
+        else:
+            self._exterior_key(symbol)
 
+    def _common_key(self, symbol):
+        """Klawisze działające tak samo w każdym widoku."""
         if symbol == arcade.key.F5:
             try:
                 path = save_game(self.data)
-                self._notify(f"Zapisano kampanię: {path}")
+                self._notify(f"Zapisano kampanię: {path.name}")
             except (SaveError, OSError) as error:
                 self._notify(f"Nie udało się zapisać: {error}")
-            return
-
-        if symbol == arcade.key.ESCAPE:
-            if self.periscope_active:
-                self.periscope_active = False
-                self.pressed_keys.clear()
-                self._notify("Powrót do wnętrza okrętu.")
-            elif self.map_active:
-                self.map_active = False
-                self._set_mouse_capture(True)
-            elif self.interior_active:
-                self.interior_active = False
-                if self.interior_renderer:
-                    self.interior_renderer.helm_control = False
-                self.pressed_keys.clear()
-            else:
-                self._set_mouse_capture(False)
-                self.window.show_view(PauseView(self))
         elif symbol == arcade.key.X:
             self.time_scale = {1: 5, 5: 20, 20: 60}.get(self.time_scale, 1)
             self._notify(f"Tempo symulacji: x{self.time_scale}. X zmienia prędkość.")
-        elif not self.interior_active and symbol == arcade.key.F6:
+        elif symbol == arcade.key.F6:
             self._queue_time_skip(1)
-        elif not self.interior_active and symbol == arcade.key.F7:
+        elif symbol == arcade.key.F7:
             self._queue_time_skip(6)
-        elif not self.interior_active and symbol == arcade.key.L:
-            self.journal_open = not self.journal_open
-        elif not self.interior_active and symbol == arcade.key.B:
-            docked = (port_distance(self.data) <= PORT_RADIUS_NM
-                      and self.data.depth <= 1.0 and self.data.speed_level == 0)
-            if docked and self.data.interior_systems["engines"] == "ZATRZYMANE":
-                self.window.show_view(PortManagementView(self.data, self))
-            elif docked:
-                self._notify("ZATRZYMAJ SILNIKI (G), ABY OTWORZYĆ BAZĘ.")
-            else:
-                service_in_port(self.data)
-                self._notify(self.data.last_system_warning)
-        elif not self.interior_active and symbol == arcade.key.M:
+        elif symbol == arcade.key.L:
+            self.journal_open = True
+        elif symbol == arcade.key.M and not self.periscope_active:
             self.map_active = not self.map_active
             self.pressed_keys.clear()
-            self._set_mouse_capture(not self.map_active)
-        elif not self.interior_active and symbol == arcade.key.P:
-            route = self.data.campaign_state.setdefault("navigation_route", [])
-            if not route and self.data.world_waypoint_port in PORTS:
-                lat, lon, _ = PORTS[self.data.world_waypoint_port]
-                route.append({"latitude": lat, "longitude": lon, "name": self.data.world_waypoint_port})
-            if not route:
-                self.map_message = "Dodaj punkty na mapie świata (M), aby wyznaczyć trasę."
-            elif self.data.interior_systems["engines"] != "PRACUJĄ":
-                self.map_message = "Autopilot wymaga uruchomionych silników (G)."
-            else:
-                self.data.autopilot = not self.data.autopilot
-                self.data.campaign_state["navigation_route_index"] = 0
-                if self.data.autopilot and self.data.speed_level == 0:
-                    self.data.speed_level = 2
-                self.map_message = "AUTOPILOT TRASY WŁĄCZONY" if self.data.autopilot else "AUTOPILOT WYŁĄCZONY"
-        elif not self.interior_active and symbol == arcade.key.BACKSPACE and self.data.campaign_state.get("navigation_route"):
-            route = self.data.campaign_state["navigation_route"]
+        elif symbol == arcade.key.B and not self.periscope_active:
+            self._open_port()
+        else:
+            return False
+        return True
+
+    def _open_port(self):
+        docked = (port_distance(self.data) <= PORT_RADIUS_NM
+                  and self.data.depth <= 1.0 and self.data.speed_level == 0)
+        if docked and self.data.interior_systems["engines"] == "ZATRZYMANE":
+            self.window.show_view(PortManagementView(self.data, self))
+        elif docked:
+            self._notify("ZATRZYMAJ SILNIKI (G), ABY OTWORZYĆ BAZĘ.")
+        else:
+            self._notify("PORT: podejdź na 0,5 Mm, wynurz się i zatrzymaj (0).")
+
+    def _map_key(self, symbol):
+        if symbol == arcade.key.ESCAPE:
+            self.map_active = False
+        elif symbol == arcade.key.P:
+            self._command("autopilot_toggle")
+        elif symbol == arcade.key.BACKSPACE:
+            self._remove_last_waypoint()
+        elif symbol == arcade.key.DELETE:
+            self._clear_route()
+
+    def _remove_last_waypoint(self):
+        route = self.data.campaign_state.get("navigation_route") or []
+        if route:
             route.pop()
-            self.data.campaign_state["navigation_route_index"] = 0
-            self.data.world_waypoint_port = None
+        self.data.campaign_state["navigation_route_index"] = 0
+        self.data.world_waypoint_port = None
+        self.data.autopilot = False
+        self.map_message = f"Usunięto punkt trasy. Pozostało: {len(route)}."
+
+    def _clear_route(self):
+        self.data.campaign_state["navigation_route"] = []
+        self.data.campaign_state["navigation_route_index"] = 0
+        self.data.world_waypoint_port = None
+        self.data.autopilot = False
+        self.map_message = "Wyczyszczono trasę nawigacyjną."
+
+    def _periscope_key(self, symbol):
+        if symbol in (arcade.key.P, arcade.key.ESCAPE):
+            self.periscope_active = False
+            self._notify("Powrót do wnętrza okrętu.")
+        elif symbol == arcade.key.R:
+            self.periscope_view.reset()
+
+    def _enter_periscope(self):
+        station = self.interior_renderer.nearby_station()
+        if station is None or station.key != "periscope":
+            self._notify("Podejdź do peryskopu w centrali nawigacyjnej.")
+        elif self.data.interior_systems.get("periscope") != "PODNIESIONY":
+            self._notify("Najpierw podnieś peryskop klawiszem F.")
+        elif not can_use_periscope(self.data):
+            self._notify("Peryskop wymaga zanurzenia nie większego niż 12 metrów.")
+        elif self.renderer is None:
+            self._notify("Widok optyczny niedostępny: renderer 3D nie działa.")
+        else:
+            self.periscope_view.reset()
+            self.periscope_active = True
+            self.pressed_keys.clear()
+
+    # Klawisze stanowisk: (rozkaz, wartość). A/D na sterze działają jako przytrzymanie.
+    STATION_KEYS = {
+        "navigation": {
+            arcade.key.W: ("telegraph_step", 1), arcade.key.UP: ("telegraph_step", 1),
+            arcade.key.S: ("telegraph_step", -1), arcade.key.DOWN: ("telegraph_step", -1),
+            arcade.key.Q: ("depth_step", -1), arcade.key.E: ("depth_step", 1),
+            arcade.key.P: ("autopilot_toggle", None), arcade.key.KEY_0: ("telegraph", 0),
+        },
+        "engines": {
+            arcade.key.G: ("engine_toggle", None), arcade.key.V: ("propulsion_toggle", None),
+            arcade.key.W: ("telegraph_step", 1), arcade.key.S: ("telegraph_step", -1),
+            arcade.key.KEY_0: ("telegraph", 0),
+        },
+        "sonar": {
+            arcade.key.H: ("sonar_toggle", None), arcade.key.J: ("sonar_ping", None),
+            arcade.key.T: ("target_next", None),
+        },
+        "torpedoes": {
+            arcade.key.U: ("tubes_arm", None), arcade.key.T: ("target_next", None),
+            arcade.key.SPACE: ("torpedo_fire", None),
+        },
+        "radio": {arcade.key.G: ("radio_toggle", None)},
+    }
+    TURN_KEYS = (arcade.key.A, arcade.key.D, arcade.key.LEFT, arcade.key.RIGHT)
+    WALK_KEYS = TURN_KEYS + (arcade.key.W, arcade.key.S, arcade.key.UP, arcade.key.DOWN)
+
+    def _interior_key(self, symbol):
+        interior = self.interior_renderer
+        if interior.inventory_open:
+            if symbol in (arcade.key.TAB, arcade.key.ESCAPE, arcade.key.F):
+                interior.inventory_open = False
+            elif symbol == arcade.key.KEY_1:
+                self._command("use_medkit")
+            elif symbol == arcade.key.KEY_2:
+                self._command("use_repair_kit")
+            return
+        if symbol == arcade.key.F:
+            interior.interact()
+            self.pressed_keys.clear()
+            return
+        if interior.active_station:
+            if symbol == arcade.key.ESCAPE:
+                interior.leave_station()
+                self.pressed_keys.clear()
+            elif interior.active_station == "navigation" and symbol in self.TURN_KEYS:
+                self._steer_by_hand(symbol)
+            elif symbol in self.STATION_KEYS[interior.active_station]:
+                self._command(*self.STATION_KEYS[interior.active_station][symbol])
+            elif interior.active_station in ("navigation", "engines") and arcade.key.KEY_1 <= symbol <= arcade.key.KEY_4:
+                self._command("telegraph", symbol - arcade.key.KEY_0)
+            return
+        if symbol in self.WALK_KEYS:
+            self.pressed_keys.add(symbol)
+        elif symbol in (arcade.key.ESCAPE, arcade.key.I):
+            self._leave_interior("Widok zewnętrzny. I — powrót do wnętrza.")
+        elif symbol == arcade.key.TAB:
+            interior.inventory_open = True
+            self.pressed_keys.clear()
+        elif symbol == arcade.key.P:
+            self._enter_periscope()
+        elif symbol == arcade.key.O:
+            interior.go_to("hatch")
+        elif symbol == arcade.key.K:
+            self._enter_tower()
+        elif symbol == arcade.key.R:
+            interior.reset_camera()
+        elif symbol in (arcade.key.G, arcade.key.V, arcade.key.H, arcade.key.J, arcade.key.T,
+                        arcade.key.U, arcade.key.SPACE, arcade.key.Q, arcade.key.E):
+            interior._say("Tę czynność wykonasz przy odpowiednim stanowisku: podejdź i naciśnij F.", 3.0)
+
+    def _leave_interior(self, text):
+        interior = self.interior_renderer
+        self.interior_active = False
+        self.periscope_active = False
+        self.cursor_free = False
+        self.pressed_keys.clear()
+        if interior:
+            interior.active_station = None
+            interior.inventory_open = False
+            interior.path = []
+        self._notify(text)
+
+    def _enter_interior(self):
+        if not self.interior_renderer:
+            self.interior_error = self.interior_error or "Renderer wnętrza nie został uruchomiony."
+            return False
+        self.interior_active = True
+        self.map_active = False
+        self.cursor_free = False
+        self.pressed_keys.clear()
+        return True
+
+    def _enter_tower(self):
+        if self._enter_interior():
+            self.interior_renderer.place_at("ladder_down", face=False)
+            self.interior_renderer._say("KIOSK — drabinka w dół prowadzi do centrali nawigacyjnej.", 5.0)
+
+    def _handle_interior_request(self):
+        interior = self.interior_renderer
+        if not interior or not interior.request:
+            return
+        request, interior.request = interior.request, None
+        if request == "map":
+            self.map_active = True
+            self.pressed_keys.clear()
+        elif request == "exit":
+            self._leave_interior("Wyszedłeś przez właz kiosku na pokład. Okręt stoi na powierzchni.")
+
+    EXTERIOR_KEYS = {
+        arcade.key.G: ("engine_toggle", None), arcade.key.V: ("propulsion_toggle", None),
+        arcade.key.H: ("sonar_toggle", None), arcade.key.J: ("sonar_ping", None),
+        arcade.key.T: ("target_next", None), arcade.key.U: ("tubes_arm", None),
+        arcade.key.SPACE: ("torpedo_fire", None), arcade.key.C: ("gun_fire", None),
+        arcade.key.P: ("autopilot_toggle", None), arcade.key.KEY_0: ("telegraph", 0),
+        arcade.key.Q: ("depth_step", -1), arcade.key.E: ("depth_step", 1),
+    }
+
+    def _steer_by_hand(self, symbol):
+        self.pressed_keys.add(symbol)
+        if self.data.autopilot:
             self.data.autopilot = False
-            self.map_message = f"Usunięto punkt trasy. Pozostało: {len(route)}."
-        elif not self.interior_active and symbol == arcade.key.DELETE:
+            self._say("AUTOPILOT WYŁĄCZONY — ster ręczny.")
+
+    def _exterior_key(self, symbol):
+        if symbol in self.TURN_KEYS:
+            self._steer_by_hand(symbol)
+        elif symbol in self.WALK_KEYS:
+            self.pressed_keys.add(symbol)
+            if (symbol in (arcade.key.W, arcade.key.UP) and self.speed_level == 0
+                    and self.data.interior_systems["engines"] == "PRACUJĄ"):
+                self.speed_level = 1
+        elif symbol in self.EXTERIOR_KEYS:
+            self._command(*self.EXTERIOR_KEYS[symbol])
+        elif arcade.key.KEY_1 <= symbol <= arcade.key.KEY_4:
+            if not self._command("telegraph", symbol - arcade.key.KEY_0):
+                self.engine_warning_timer = 3.0
+        elif symbol == arcade.key.ESCAPE:
+            self.window.show_view(PauseView(self))
+        elif symbol == arcade.key.I:
+            self._enter_interior()
+        elif symbol == arcade.key.K:
+            self._enter_tower()
+        elif symbol == arcade.key.R and self.renderer:
+            self.renderer.reset_camera()
+
+    def _cheat_key(self, symbol):
+        if symbol in (arcade.key.F2, arcade.key.ESCAPE):
+            self.cheats_open = False
+            return
+        if symbol == arcade.key.KEY_1:
+            self.data.money += 10000
+            self._notify("CHEAT: dodano 10 000 kredytów.")
+        elif symbol == arcade.key.KEY_2:
+            self.data.fuel_percent = self.data.battery_percent = self.data.oxygen_percent = 100.0
+            self.data.torpedos_in_magazine = self.data.max_torpedo_in_magazine
+            self.data.gun_ammo = max(self.data.gun_ammo, 30)
+            self._notify("CHEAT: uzupełniono paliwo, baterie, tlen i uzbrojenie.")
+        elif symbol == arcade.key.KEY_3:
+            self.data.hull_integrity, self.data.flooding_percent = 100.0, 0.0
+            self._notify("CHEAT: kadłub naprawiony, zalanie usunięte.")
+        elif symbol == arcade.key.KEY_4:
+            self.data.crew_morale = 100.0
+            for sailor in self.data.crew.values():
+                if isinstance(sailor, dict):
+                    sailor["health"], sailor["morale"], sailor["fatigue"] = 100.0, 100.0, 0.0
+            self._notify("CHEAT: załoga wypoczęta.")
+        elif symbol == arcade.key.KEY_5:
+            self.data.torpedos_in_magazine = self.data.max_torpedo_in_magazine
+            self.data.gun_ammo = max(self.data.gun_ammo, 30)
+            self._notify("CHEAT: uzupełniono amunicję.")
+        elif symbol == arcade.key.KEY_6:
+            lat, lon, *_ = NAVAL_BASES["Scapa Flow"]
+            self.data.world_latitude, self.data.world_longitude = lat, lon
+            self.data.current_port = "Scapa Flow"
+            self.data.position_x_nm = self.data.position_y_nm = 0.0
+            self.data.depth = self.data.ballast_level = 0.0
+            self.data.speed_level = 0
+            self.data.autopilot = False
+            self.data.interior_systems["engines"] = "ZATRZYMANE"
             self.data.campaign_state["navigation_route"] = []
             self.data.campaign_state["navigation_route_index"] = 0
-            self.data.world_waypoint_port = None
+            self._notify("CHEAT: przeniesiono okręt do Scapa Flow.")
+        elif symbol == arcade.key.KEY_7:
+            self.data.depth = self.data.ballast_level = 0.0
+            self.data.speed_level = 0
             self.data.autopilot = False
-            self.map_message = "Wyczyszczono trasę nawigacyjną."
-        elif symbol == arcade.key.I:
-            if self.interior_renderer:
-                self.interior_active = not self.interior_active
-                if not self.interior_active:
-                    self.interior_renderer.helm_control = False
-                self.pressed_keys.clear()
-                if self.map_active:
-                    self.map_active = False
-                    self._set_mouse_capture(True)
-            else:
-                self.interior_error = self.interior_error or "Renderer wnętrza nie został uruchomiony."
-        elif symbol == arcade.key.K and self.interior_renderer:
-            self.periscope_active = False
-            self.interior_active = True
-            self.interior_mode = "first"
-            self.interior_renderer.set_mode("first")
-            self.interior_renderer.helm_control = False
-            self.interior_renderer.position = [-1.2, 0.12, -0.75]
-            self.pressed_keys.clear()
-            self.map_active = False
-            self._set_mouse_capture(True)
-            self.interior_renderer.message = "WEJŚCIE DO KIOSKU — centrala nawigacyjna."
-            self.interior_renderer.message_timer = 5.0
-        elif symbol == arcade.key.TAB and self.interior_active and self.interior_renderer:
-            self.interior_renderer.inventory_open = not self.interior_renderer.inventory_open
-            self.pressed_keys.clear()
-        elif symbol == arcade.key.O and self.interior_active and self.interior_renderer:
-            # O kieruje do fizycznego włazu; wyjście następuje dopiero po interakcji.
-            self.interior_renderer.click_station(7)
-            self.pressed_keys.clear()
-
-        elif symbol == arcade.key.R:
-            if self.interior_active and self.interior_renderer:
-                self.interior_renderer.reset_camera()
-            elif self.renderer:
-                self.renderer.reset_camera()
-        elif not self.interior_active and symbol == arcade.key.G:
-            set_engine_state(self.data, self.data.interior_systems["engines"] != "PRACUJĄ")
-            self.speed_level = self.data.speed_level
-        elif not self.interior_active and symbol == arcade.key.V:
-            set_propulsion_mode(self.data, not self.data.electric_motor)
-        elif not self.interior_active and symbol == arcade.key.H:
-            mode = "OFF" if self.data.sonar_mode == "PASSIVE" else "PASSIVE"
-            set_sonar_mode(self.data, mode)
-            self.map_message = "SONAR PASYWNY WŁĄCZONY" if mode == "PASSIVE" else "SONAR WYŁĄCZONY"
-        elif not self.interior_active and symbol == arcade.key.J:
-            if trigger_active_sonar(self.data):
-                self.map_message = "IMPULS AKTYWNEGO SONARU — OKRĘT MOŻE ZOSTAĆ WYKRYTY"
-            else:
-                self.map_message = self.data.last_system_warning
-        elif not self.interior_active and symbol == arcade.key.T:
-            select_sonar_target(self.data)
-            self.map_message = self.data.last_torpedo_message
-        elif not self.interior_active and symbol == arcade.key.SPACE:
-            fire_torpedo(self.data)
-            self.map_message = self.data.last_torpedo_message
-        elif not self.interior_active and symbol == arcade.key.C:
-            fire_deck_gun(self.data)
-            self.map_message = self.data.last_torpedo_message
-
-        elif symbol == arcade.key.F and self.interior_active and self.interior_renderer:
-            previous_engine_state = self.data.interior_systems["engines"]
-            self.interior_renderer.interact()
-            self.speed_level = self.data.speed_level
-            if self.data.interior_systems["engines"] == "ZATRZYMANE":
-                self.speed_level = 0
-            elif previous_engine_state != "PRACUJĄ":
-                self.speed_level = 1
-            self.data.speed_level = self.speed_level
-            if self.interior_renderer.exit_requested:
-                self.interior_renderer.exit_requested = False
-                self.interior_active = False
-                self.interior_renderer.helm_control = False
-                self.pressed_keys.clear()
-                self._set_mouse_capture(True)
-                self._notify("Wyszedłeś drabinką przez właz kiosku. Okręt jest na powierzchni i stoi.")
-        elif (self.interior_active and self.interior_mode == "cutaway"
-              and self.interior_renderer and symbol in (
-                  arcade.key.KEY_1, arcade.key.KEY_2, arcade.key.KEY_3,
-                  arcade.key.KEY_4, arcade.key.KEY_5
-              )):
-            self.interior_renderer.select_station(symbol - arcade.key.KEY_1)
-        elif not self.interior_active and symbol == arcade.key.KEY_0:
-            self.speed_level = 0
-        elif (not self.interior_active and symbol in (
-              arcade.key.KEY_1, arcade.key.KEY_2, arcade.key.KEY_3, arcade.key.KEY_4
-        )):
-            if self.data.interior_systems["engines"] != "PRACUJĄ":
-                self.speed_level = 0
-                self.engine_warning_timer = 3.0
-            else:
-                self.speed_level = symbol - arcade.key.KEY_0
-        elif symbol == arcade.key.Q and (not self.interior_active or
-                (self.interior_renderer and self.interior_renderer.helm_control)):
-            self.data.ballast_level = max(0.0, self.data.ballast_level - 5.0)
-        elif symbol == arcade.key.E and (not self.interior_active or
-                (self.interior_renderer and self.interior_renderer.helm_control)):
-            self.data.ballast_level = min(100.0, self.data.ballast_level + 5.0)
+            self._notify("CHEAT: awaryjne wynurzenie i zatrzymanie okrętu.")
+        elif symbol == arcade.key.KEY_8:
+            success, message = teleport_near_nearest_enemy(self.data, 75.0)
+            self._notify("CHEAT: " + message)
 
     def on_key_release(self, symbol, modifiers):
         self.pressed_keys.discard(symbol)
 
+    def on_mouse_release(self, x, y, button, modifiers):
+        if self._held_button is not None:
+            self.pressed_keys.discard(self._held_button)
+            self._held_button = None
+
     def on_mouse_press(self, x, y, button, modifiers):
+        self._handle_click(x, y, button)
+        self._handle_interior_request()
+        self._sync_mouse()
+
+    def _handle_click(self, x, y, button):
+        if self.cheats_open:
+            return
+        interior = self.interior_renderer if self.interior_active and not self.periscope_active else None
+        if button == arcade.MOUSE_BUTTON_RIGHT:
+            if interior and not self._overlay_open and not interior.active_station and not interior.inventory_open:
+                self.cursor_free = not self.cursor_free
+            return
         if button != arcade.MOUSE_BUTTON_LEFT:
             return
         if self.help_open:
             if 492 <= y <= 535:
-                if 250 <= x <= 480:
-                    self.help_tab = 0
-                elif 515 <= x <= 745:
-                    self.help_tab = 1
-                elif 780 <= x <= 1010:
-                    self.help_tab = 2
-            return
-        if self.interior_active and self.interior_renderer and self.interior_mode == "first" and not self.periscope_active:
-            if self.interior_renderer.helm_control and 155 <= y <= 245:
-                if 790 <= x <= 900 and 205 <= y <= 245:
-                    self.data.heading_degrees = (self.data.heading_degrees - 5.0) % 360.0
-                elif 905 <= x <= 1015 and 205 <= y <= 245:
-                    self.data.heading_degrees = (self.data.heading_degrees + 5.0) % 360.0
-                elif 1020 <= x <= 1110 and 205 <= y <= 245:
-                    self.speed_level = max(0, self.speed_level - 1)
-                    self.data.speed_level = self.speed_level
-                elif 1115 <= x <= 1225 and 205 <= y <= 245:
-                    self.speed_level = min(4, self.speed_level + 1)
-                    self.data.speed_level = self.speed_level
-                elif 790 <= x <= 900 and 155 <= y <= 195:
-                    self.data.ballast_level = max(0.0, self.data.ballast_level - 5.0)
-                elif 905 <= x <= 1015 and 155 <= y <= 195:
-                    self.data.ballast_level = min(100.0, self.data.ballast_level + 5.0)
-                elif 1020 <= x <= 1225 and 155 <= y <= 195:
-                    self.interior_renderer.helm_control = False
+                for index, left in enumerate((250, 515, 780)):
+                    if left <= x <= left + 230:
+                        self.help_tab = index
+        elif self.map_active:
+            self._map_click(x, y)
+        elif interior and interior.inventory_open:
+            for left, command in ((395, "use_medkit"), (645, "use_repair_kit")):
+                if left <= x <= left + 240 and 200 <= y <= 236:
+                    self._command(command)
+        elif interior and interior.active_station:
+            self._panel_click(x, y)
+        elif interior and self.cursor_free:
+            index = int((x - self.STATION_BAR[0]) // self.STATION_BAR[1])
+            if 18 <= y <= 62 and 0 <= index < len(interior.stations):
+                interior.go_to(interior.stations[index].key)
+                self.cursor_free = False
+        elif interior:
+            interior.interact()
+
+    # Pasek stanowisk: lewa krawędź i szerokość jednego przycisku.
+    STATION_BAR = (20, 103)
+    BAR_LABELS = {"navigation": "STER", "periscope": "PERYSKOP", "engines": "SILNIKI", "radio": "RADIO",
+                  "torpedoes": "WYRZUTNIE", "mines": "MINY", "weapons": "MAGAZYN", "chart": "MAPA",
+                  "sonar": "HYDROFONY", "ladder_up": "KIOSK", "ladder_down": "CENTRALA", "hatch": "WŁAZ"}
+    PANEL_BUTTONS = {
+        "navigation": ((arcade.key.A, "A  LEWO"), (arcade.key.D, "D  PRAWO"), (arcade.key.W, "W  SZYBCIEJ"),
+                       (arcade.key.S, "S  WOLNIEJ"), (arcade.key.Q, "Q  WYNURZ"), (arcade.key.E, "E  ZANURZ"),
+                       (arcade.key.P, "P  AUTO"), (arcade.key.M, "M  MAPA"), (arcade.key.F, "F  ODEJDŹ")),
+        "engines": ((arcade.key.G, "G  START/STOP"), (arcade.key.V, "V  DIESEL/ELEKTR."), (arcade.key.W, "W  SZYBCIEJ"),
+                    (arcade.key.S, "S  WOLNIEJ"), (arcade.key.F, "F  ODEJDŹ")),
+        "sonar": ((arcade.key.H, "H  NASŁUCH"), (arcade.key.J, "J  IMPULS"), (arcade.key.T, "T  NASTĘPNY CEL"),
+                  (arcade.key.F, "F  ODEJDŹ")),
+        "torpedoes": ((arcade.key.U, "U  UZBRÓJ"), (arcade.key.T, "T  NASTĘPNY CEL"), (arcade.key.SPACE, "SPACJA  OGNIA"),
+                      (arcade.key.F, "F  ODEJDŹ")),
+        "radio": ((arcade.key.G, "G  WŁĄCZ/WYŁĄCZ"), (arcade.key.F, "F  ODEJDŹ")),
+    }
+
+    def _panel_buttons(self):
+        """Prostokąty przycisków aktywnego pulpitu: (klawisz, napis, x, y, szer., wys.)."""
+        buttons = self.PANEL_BUTTONS[self.interior_renderer.active_station]
+        width = min(200, (1080 - 8 * (len(buttons) - 1)) // len(buttons))
+        left = (WIDTH - (width + 8) * len(buttons) + 8) // 2
+        return [(symbol, label, left + index * (width + 8), 34, width, 40)
+                for index, (symbol, label) in enumerate(buttons)]
+
+    def _panel_click(self, x, y):
+        for symbol, _label, left, bottom, width, height in self._panel_buttons():
+            if left <= x <= left + width and bottom <= y <= bottom + height:
+                # Przycisk ekranowy robi dokładnie to samo co klawisz.
+                self._handle_key(symbol)
+                if symbol in self.pressed_keys:
+                    self._held_button = symbol
                 return
-            if 18 <= y <= 78:
-                station_index = int((x - 20) // 155)
-                if 0 <= station_index < len(self.interior_renderer.stations) and x < 20 + len(self.interior_renderer.stations) * 155:
-                    self.interior_renderer.click_station(station_index)
-                return
-            # Kliknięcie w przestrzeń korytarza wybiera najbliższe stanowisko
-            # po stronie, w którą wskazuje kursor; ruch wykonuje się automatycznie.
-            if y > 125:
-                self.interior_renderer.walk_toward_screen_point(x, y, WIDTH, HEIGHT)
-                return
-        if not self.map_active:
-            return
+
+    def _map_click(self, x, y):
         left, right, bottom, top = 55, 1225, 105, 615
         if not (left <= x <= right and bottom <= y <= top):
             return
@@ -1280,7 +1391,8 @@ class GameView(arcade.View):
         self.engine_warning_timer = max(0.0, self.engine_warning_timer - delta_time)
         self.notice_timer = max(0.0, self.notice_timer - delta_time)
         if self.interior_active and self.interior_renderer:
-            self.interior_renderer.update(delta_time, self.pressed_keys)
+            self.interior_renderer.update(delta_time, () if self._overlay_open or self.periscope_active
+                                          else self.pressed_keys)
 
         # Normalna symulacja używa krótkich kroków, by torpedy nie przeskakiwały celów.
         remaining = delta_time * self.time_scale
@@ -1308,6 +1420,10 @@ class GameView(arcade.View):
         self._last_messages = messages
         if self.renderer:
             self.renderer.update(delta_time)
+        if self.periscope_active and not can_use_periscope(self.data):
+            self.periscope_active = False
+            self._notify("Peryskop pod wodą — powrót do centrali.")
+            self._sync_mouse()
         status = mission_status(self.data)
         if status != "ACTIVE":
             self.window.show_view(MissionEndView(self.data, status == "WON"))
@@ -1664,8 +1780,8 @@ class GameView(arcade.View):
 
     def draw_cheats_overlay(self):
         draw_rounded_box(300, 170, 680, 390, (5, 17, 29, 245), 18)
-        arcade.draw_text("MENU CHEATÓW  |  TRYB TESTOWY", WIDTH // 2, 515,
-                         (255, 215, 125, 255), 22, anchor_x="center", bold=True)
+        add = self.overlay.add
+        add("MENU CHEATÓW  |  TRYB TESTOWY", WIDTH // 2, 515, (255, 215, 125, 255), 22, anchor_x="center", bold=True)
         options = (
             "1  +10 000 kredytów",
             "2  Uzupełnij paliwo, baterie, tlen i uzbrojenie",
@@ -1677,9 +1793,8 @@ class GameView(arcade.View):
             "8  Teleportuj 75 m od najbliższej wrogiej eskorty (limit 100 m)",
         )
         for index, label in enumerate(options):
-            arcade.draw_text(label, 365, 465 - index * 39, UI_COLORS["text"], 14)
-        arcade.draw_text("F2 lub ESC — zamknij menu", WIDTH // 2, 205,
-                         UI_COLORS["muted"], 12, anchor_x="center")
+            add(label, 365, 465 - index * 33, UI_COLORS["text"], 14)
+        add("F2 lub ESC — zamknij menu", WIDTH // 2, 190, UI_COLORS["muted"], 12, anchor_x="center")
 
     def draw_periscope_overlay(self):
         """Optyczna ramka peryskopu, podziałka namiaru i celownik."""
@@ -1711,225 +1826,244 @@ class GameView(arcade.View):
             cx, 25, UI_COLORS["muted"], 10, anchor_x="center"
         )
 
+    def _render_sea(self, periscope=False):
+        """Scena zewnętrzna 3D; ten sam stan pogody dla kamery i peryskopu."""
+        world = self.data.campaign_state.get("world", {})
+        optics = {}
+        if periscope:
+            optics = {"periscope": True, "periscope_yaw": self.periscope_view.yaw_degrees,
+                      "periscope_pitch": self.periscope_view.pitch_degrees,
+                      "periscope_fov": self.periscope_view.fov_degrees}
+        self.renderer.draw(
+            self.data.depth,
+            position=(self.data.position_x_nm, self.data.position_y_nm),
+            heading=self.data.heading_degrees,
+            contacts=self.data.sonar_contacts,
+            torpedoes=self.data.active_torpedoes,
+            moving=self.data.speed_level > 0,
+            weather=world.get("weather", "clear"),
+            day_phase=world.get("day_phase", "day"),
+            visibility_nm=world.get("visibility_nm", 18.0),
+            sea_state=world.get("sea_state", 1),
+            **optics,
+        )
+
     def on_draw(self):
         self.clear()
-        if self.periscope_active:
-            try:
-                world_visuals = self.data.campaign_state.get("world", {})
-                self.renderer.draw(
-                    self.data.depth,
-                    position=(self.data.position_x_nm, self.data.position_y_nm),
-                    heading=self.data.heading_degrees,
-                    contacts=self.data.sonar_contacts,
-                    torpedoes=self.data.active_torpedoes,
-                    moving=self.data.speed_level > 0,
-                    periscope=True,
-                    periscope_yaw=self.periscope_view.yaw_degrees,
-                    periscope_pitch=self.periscope_view.pitch_degrees,
-                    periscope_fov=self.periscope_view.fov_degrees,
-                    weather=world_visuals.get("weather", "clear"),
-                    day_phase=world_visuals.get("day_phase", "day"),
-                    visibility_nm=world_visuals.get("visibility_nm", 18.0),
-                    sea_state=world_visuals.get("sea_state", 1),
-                )
-                self.draw_periscope_overlay()
-            except Exception as error:
-                self.periscope_active = False
-                self.renderer_error = f"Widok peryskopu: {error}"
-                self._notify("Błąd widoku peryskopu — wrócono do wnętrza.")
-            if self.cheats_open:
-                self.draw_cheats_overlay()
-            if self.help_open:
-                self.draw_help_overlay()
-            return
-        if self.cheats_open:
-            if self.map_active and not self.interior_active:
-                self.draw_tactical_map()
-            elif self.interior_active and self.interior_renderer:
-                self.interior_renderer.draw()
-            elif self.renderer:
-                self.renderer.draw(self.data.depth, position=(self.data.position_x_nm, self.data.position_y_nm),
-                                   heading=self.data.heading_degrees, contacts=self.data.sonar_contacts,
-                                   torpedoes=self.data.active_torpedoes, moving=self.data.speed_level > 0)
-            else:
-                self.draw_stylized_3d_scene()
-            self.draw_cheats_overlay()
-            return
-        if self.map_active and not self.interior_active:
+        if self.map_active:
             self.draw_tactical_map()
-            if self.help_open:
-                self.draw_help_overlay()
+        elif self.periscope_active and self.renderer:
+            self._draw_periscope()
+        elif self.interior_active and self.interior_renderer:
+            self._draw_interior()
+        else:
+            self._draw_exterior()
+        if self.journal_open:
+            self.draw_journal()
+        if self.cheats_open:
+            self.draw_cheats_overlay()
+        if self.help_open:
+            self.draw_help_overlay()
+        self.overlay.draw()
+
+    def _draw_periscope(self):
+        try:
+            self._render_sea(periscope=True)
+        except Exception as error:
+            print(f"Błąd widoku peryskopu: {error}")
+            self.periscope_active = False
+            self._sync_mouse()
+            self._notify("Błąd widoku peryskopu — wrócono do wnętrza.")
             return
-        if self.interior_active and self.interior_renderer:
-            try:
-                self.interior_renderer.draw()
-            except Exception as error:
-                print(f"Błąd renderowania wnętrza 3D: {error}")
-                self.interior_active = False
-                self.interior_renderer = None
-                self.interior_error = str(error)
-                self.renderer_error = f"Wnętrze 3D: {error}"
-                self.draw_stylized_3d_scene()
-                arcade.draw_text(
-                    "WIDOK WNĘTRZA 3D NIEDOSTĘPNY — przywrócono widok awaryjny",
-                    WIDTH // 2, 600, (255, 205, 120, 255), 13,
-                    anchor_x="center"
-                )
-                return
-            draw_panel(25, 25, 1230, 100)
-            mode_title = "WNĘTRZE OKRĘTU — WIDOK PIERWSZOOSOBOWY" if self.interior_mode == "first" else "WNĘTRZE OKRĘTU — PRZEKRÓJ KADŁUBA"
-            arcade.draw_text(mode_title, 50, 97, UI_COLORS["text"], 14, bold=True)
-            if self.interior_mode == "first":
-                room = self.interior_renderer._room_name()
-                arcade.draw_text(f"{room}   |   Kliknij stanowisko lub korytarz, aby się przemieścić   |   TAB: ekwipunek   |   Mysz: rozglądanie",
-                                 50, 63, UI_COLORS["muted"], 11)
-                systems = self.data.interior_systems
-                status_text = (
-                    f"NAWIGACJA: {systems['navigation']}   |   PERYSKOP: {systems['periscope']}   |   "
-                    f"SILNIKI: {systems['engines']}   |   RADIO: {systems['radio']}   |   TORPEDY: {systems['torpedoes']}"
-                )
-                arcade.draw_text(status_text, 50, 42, UI_COLORS["text"], 10)
-                for station_index, (station_name, sx, sz, station_key) in enumerate(self.interior_renderer.stations):
-                    x0 = 20 + station_index * 155
-                    label = station_name[:17]
-                    if station_key == "mines":
-                        label = f"MINY: {self.data.campaign_state.get('mine_inventory', 0)}"
-                    elif station_key == "weapons":
-                        label = "MAGAZYN BRONI"
-                    elif station_key == "hatch":
-                        label = "DRABINKA / WŁAZ"
-                    arcade.draw_lrbt_rectangle_filled(x0, x0 + 148, 18, 78, (16, 57, 72, 235))
-                    arcade.draw_lrbt_rectangle_outline(x0, x0 + 148, 18, 78, (95, 155, 165, 255), 1)
-                    arcade.draw_text(label, x0 + 74, 43, UI_COLORS["text"], 9,
-                                     anchor_x="center", bold=True)
-                if self.interior_renderer.move_target is not None:
-                    arcade.draw_text("PRZEMIESZCZANIE DO STANOWISKA…", WIDTH // 2, 150,
-                                     (255, 220, 145, 255), 12, anchor_x="center")
-                nearby_name, _ = self.interior_renderer._nearby_station()
-                if nearby_name:
-                    arcade.draw_text(f"Kliknij ponownie, aby obsłużyć: {nearby_name}", WIDTH // 2, 150,
-                                     (255, 220, 145, 255), 13, anchor_x="center", bold=True)
-                if self.interior_renderer.message_timer > 0:
-                    arcade.draw_text(self.interior_renderer.message, WIDTH // 2, 175,
-                                     (255, 220, 145, 255), 14, anchor_x="center", bold=True)
-                if self.interior_renderer.inventory_open:
-                    from ship_inventory import inventory_items
-                    arcade.draw_lrbt_rectangle_filled(365, 915, 185, 555, (5, 20, 31, 245))
-                    arcade.draw_lrbt_rectangle_outline(365, 915, 185, 555, (125, 180, 185, 255), 2)
-                    arcade.draw_text("MAGAZYN OKRĘTOWY", 395, 515, UI_COLORS["text"], 18, bold=True)
-                    arcade.draw_text("WYPOSAŻENIE I BROŃ", 395, 484, UI_COLORS["muted"], 11)
-                    for item_index, (item_name, quantity) in enumerate(inventory_items(self.data)):
-                        y = 445 - item_index * 32
-                        arcade.draw_text(item_name.upper(), 400, y, UI_COLORS["text"], 12)
-                        arcade.draw_text(str(quantity), 865, y, (255, 220, 145, 255), 13,
-                                         anchor_x="right", bold=True)
-                    arcade.draw_text(f"TORPEDY W MAGAZYNIE: {self.data.torpedos_in_magazine}   |   AMUNICJA DZIAŁA: {self.data.gun_ammo}",
-                                     395, 210, UI_COLORS["text"], 11)
-                    arcade.draw_text("TAB — zamknij ekwipunek", 640, 165, UI_COLORS["muted"], 11,
-                                     anchor_x="center")
-            else:
-                arcade.draw_text("Przekrój: dziób — torpedy | maszynownia | centrala | koje i zapasy | rufa",
-                                 50, 63, UI_COLORS["muted"], 13)
-                systems = self.data.interior_systems
-                arcade.draw_text(
-                    f"NAWIGACJA: {systems['navigation']}   |   PERYSKOP: {systems['periscope']}   |   "
-                    f"SILNIKI: {systems['engines']}   |   RADIO: {systems['radio']}   |   TORPEDY: {systems['torpedoes']}",
-                    50, 42, UI_COLORS["text"], 10
-                )
-                arcade.draw_text(
-                    "1: centrala   2: peryskop   3: silniki   4: radio   5: torpedy   |   F: obsługa",
-                    WIDTH // 2, 150, UI_COLORS["text"], 13, anchor_x="center"
-                )
-                if self.interior_renderer.message_timer > 0:
-                    arcade.draw_text(self.interior_renderer.message, WIDTH // 2, 175,
-                                     (255, 220, 145, 255), 14, anchor_x="center", bold=True)
-            if self.interior_renderer.helm_control and self.interior_mode == "first":
-                arcade.draw_text(
-                    f"STANOWISKO STEROWE  |  {self.speed_level}/4  |  KURS {self.data.heading_degrees:05.1f}°",
-                    WIDTH // 2, 285, (255, 220, 145, 255), 14,
-                    anchor_x="center", bold=True
-                )
-                for x0, x1, y0, y1, label in (
-                    (790, 900, 205, 245, "KURS −"),
-                    (905, 1015, 205, 245, "KURS +"),
-                    (1020, 1110, 205, 245, "WOLNIEJ"),
-                    (1115, 1225, 205, 245, "SZYBCIEJ"),
-                    (790, 900, 155, 195, "WYNURZ"),
-                    (905, 1015, 155, 195, "ZANURZ"),
-                    (1020, 1225, 155, 195, "OPUŚĆ STER"),
-                ):
-                    arcade.draw_lrbt_rectangle_filled(x0, x1, y0, y1, (20, 72, 85, 245))
-                    arcade.draw_lrbt_rectangle_outline(x0, x1, y0, y1, (125, 180, 185, 255), 1)
-                    arcade.draw_text(label, (x0 + x1) / 2, y0 + 14, UI_COLORS["text"],
-                                     10, anchor_x="center", bold=True)
-            arcade.draw_text("Klikaj stanowiska i elementy pulpitu   |   I: wnętrze   |   F1: instrukcja   |   ESC: powrót",
-                             1225, 97, UI_COLORS["text"], 11, anchor_x="right")
-            if self.help_open:
-                self.draw_help_overlay()
+        self.draw_periscope_overlay()
+
+    def _draw_interior(self):
+        try:
+            self.interior_renderer.draw()
+        except Exception as error:
+            print(f"Błąd renderowania wnętrza 3D: {error}")
+            self.interior_active = False
+            self.interior_renderer = None
+            self.interior_error = str(error)
+            self._sync_mouse()
+            self._draw_exterior()
             return
+        self.draw_interior_hud()
+
+    def _draw_exterior(self):
         if self.renderer:
-            world_visuals = self.data.campaign_state.get("world", {})
             try:
-                self.renderer.draw(
-                    self.data.depth,
-                    position=(self.data.position_x_nm, self.data.position_y_nm),
-                    heading=self.data.heading_degrees,
-                    contacts=self.data.sonar_contacts,
-                    torpedoes=self.data.active_torpedoes,
-                    moving=self.data.speed_level > 0,
-                    weather=world_visuals.get("weather", "clear"),
-                    day_phase=world_visuals.get("day_phase", "day"),
-                    visibility_nm=world_visuals.get("visibility_nm", 18.0),
-                    sea_state=world_visuals.get("sea_state", 1),
-                )
+                self._render_sea()
             except Exception as error:
                 print(f"Błąd renderowania zewnętrznego 3D: {error}")
                 self.renderer_error = str(error)
                 self.renderer = None
-                self.draw_stylized_3d_scene()
-                arcade.draw_text(
-                    "RENDERER 3D ZATRZYMANY — uruchomiono widok awaryjny",
-                    WIDTH // 2, 600, (255, 205, 120, 255), 13,
-                    anchor_x="center"
-                )
-        else:
+        if not self.renderer:
             self.draw_stylized_3d_scene()
-            if self.renderer_error:
-                arcade.draw_text(
-                    "3D niedostępne — uruchomiono tryb zgodności",
-                    WIDTH // 2, 600, (255, 205, 120, 255), 13,
-                    anchor_x="center"
-                )
-
+            self.labels.add("3D niedostępne — uruchomiono tryb zgodności", WIDTH // 2, 600,
+                            (255, 205, 120, 255), 13, anchor_x="center")
         if self.interior_error:
-            arcade.draw_text(
-                f"Wnętrze 3D niedostępne: {self.interior_error[:110]}",
-                WIDTH // 2, 600, (255, 190, 120, 255), 11,
-                anchor_x="center"
-            )
+            self.labels.add(f"Wnętrze 3D niedostępne: {self.interior_error[:110]}", WIDTH // 2, 580,
+                            (255, 190, 120, 255), 11, anchor_x="center")
 
         world = self.data.campaign_state.get("world", {})
-        if world.get("day_phase") == "night":
-            arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (5, 14, 38, 48))
         weather = world.get("weather", "clear")
-        if weather == "fog":
-            arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (190, 205, 205, 28))
-        elif weather in ("rain", "storm"):
-            rain_alpha = 90 if weather == "rain" else 145
-            for index in range(34 if weather == "rain" else 58):
-                x = (index * 83 + int(self.scene_time * 115)) % WIDTH
-                y = (index * 47 - int(self.scene_time * 260)) % HEIGHT
-                arcade.draw_line(x, y, x - 8, y - 18, (175, 205, 220, rain_alpha), 1)
-        if world.get("air_alert", 0) > 0:
-            arcade.draw_lrbt_rectangle_outline(8, WIDTH - 8, 8, HEIGHT - 8,
-                                               (220, 65, 50, 210), 4)
-            arcade.draw_text("ALARM LOTNICZY — NATYCHMIASTOWE ZANURZENIE",
-                             WIDTH // 2, HEIGHT - 48, (255, 115, 95, 255),
-                             15, anchor_x="center", bold=True)
+        if weather in ("rain", "storm") and self.data.depth <= 1.0:
+            count, alpha = (34, 90) if weather == "rain" else (58, 145)
+            drops = []
+            for index in range(count):
+                # Różne długości dróg rozbijają krople na całym ekranie.
+                x = (index * 197 + int(self.scene_time * 115)) % WIDTH
+                y = (index * 311 - int(self.scene_time * (240 + index % 5 * 30))) % HEIGHT
+                drops += [(x, y), (x - 8, y - 18)]
+            arcade.draw_lines(drops, (175, 205, 220, alpha), 1)
         self.draw_contact_markers()
         self.draw_hud()
-        if self.help_open:
-            self.draw_help_overlay()
+
+    def draw_journal(self):
+        world = self.data.campaign_state.get("world", {})
+        journal = world.get("journal", [])
+        draw_panel(250, 145, 780, 430)
+        add = self.overlay.add
+        add("DZIENNIK POKŁADOWY  |  L: ZAMKNIJ", 280, 540, UI_COLORS["text"], 18, bold=True)
+        if not journal:
+            add("Brak wpisów w dzienniku.", 280, 500, UI_COLORS["muted"], 13)
+        for index, entry in enumerate(reversed(journal[-12:])):
+            minute = float(entry.get("minute", 0))
+            stamp = entry.get("stamp") or f"{int(minute // 60):02d}:{int(minute % 60):02d}"
+            text, size = fit_text(f"{stamp}  [{entry.get('category', 'INFO')}]  {entry.get('message', '')}", 11, 720)
+            add(text, 280, 505 - index * 26, UI_COLORS["muted"], size, key=("journal", index))
+        report = world_report(self.data)
+        add(f"Patrole lotnicze: wykryły okręt {report['air_patrols_detected']} | "
+            f"ominęły {report['air_patrols_evaded']} | Zdarzenia: {report['events']}",
+            280, 165, UI_COLORS["text"], 11)
+
+    def _panel_rows(self, station):
+        """Bieżące wskazania pulpitu: wyłącznie stan symulacji, bez atrap."""
+        data = self.data
+        systems = data.interior_systems
+        speed = f"{self.max_speed * self.speed_level / 4:.1f} w."
+        if station == "navigation":
+            return (f"KURS {compass_degrees(data.heading_degrees):05.1f}°   |   PRĘDKOŚĆ {speed} (telegraf {self.speed_level}/4)   |   "
+                    f"ZANURZENIE {data.depth:.0f} m, zadane {data.ballast_level * 2:.0f} m",
+                    f"SILNIKI: {systems['engines']}   |   AUTOPILOT: {'WŁĄCZONY' if data.autopilot else 'WYŁĄCZONY'}")
+        if station == "engines":
+            maintenance = data.campaign_state.get("maintenance", {})
+            temperature = data.campaign_state.get("world", {}).get("engine_temperature", 25.0)
+            return (f"SILNIKI: {systems['engines']}   |   NAPĘD: {'ELEKTRYCZNY' if data.electric_motor or data.depth > 1 else 'DIESEL'}"
+                    f"   |   TELEGRAF {self.speed_level}/4 ({speed})   |   TEMPERATURA {temperature:.0f}°C",
+                    f"PALIWO {data.fuel_percent:.0f}%   |   AKUMULATORY {data.battery_percent:.0f}%   |   STAN: diesle "
+                    f"{maintenance.get('Silniki diesla', 100):.0f}%, elektryczne {maintenance.get('Silniki elektryczne', 100):.0f}%")
+        if station == "sonar":
+            contacts = [item for item in data.sonar_contacts if item.get("detected") and not item.get("sunk")]
+            heard = "   |   ".join(self._contact_line(item) for item in contacts[:4]) or "brak kontaktów"
+            return (f"NASŁUCH: {'WŁĄCZONY' if data.sonar_mode == 'PASSIVE' else 'WYŁĄCZONY'}   |   "
+                    f"IMPULS: {'W TOKU' if data.active_ping_timer > 0 else 'GOTOWY'}   |   CEL: {data.selected_target_id or 'brak'}",
+                    heard)
+        if station == "torpedoes":
+            target = next((item for item in data.sonar_contacts if item["id"] == data.selected_target_id), None)
+            aim = "brak celu — T wybiera wykryty kontakt"
+            if target:
+                aim = self._contact_line(target)
+                solution = intercept_solution(data, target)
+                if solution:
+                    aim += f"   |   KURS TORPEDY {compass_degrees(solution[0]):03.0f}°, BIEG {solution[1] / 60:.1f} min"
+            return (f"WYRZUTNIE: {systems['torpedoes']}   |   TORPEDY {data.torpedos_in_magazine}/{data.max_torpedo_in_magazine}"
+                    f"   |   W BIEGU: {len(data.active_torpedoes)}", aim)
+        reports = data.campaign_state.get("intel_reports", [])
+        return (f"RADIOSTACJA: {systems['radio']}   |   antena działa do 12 m zanurzenia",
+                reports[-1]["text"] if reports else "Brak meldunków wywiadu.")
+
+    def _contact_line(self, contact):
+        dx = contact["x_nm"] - self.data.position_x_nm
+        dy = contact["y_nm"] - self.data.position_y_nm
+        bearing = math.degrees(math.atan2(dx, dy)) % 360.0
+        kind = {"MERCHANT": "statek", "ESCORT": "eskorta"}[contact["kind"]]
+        return f"{contact['id']} {kind} {bearing:03.0f}° {math.hypot(dx, dy):.1f} Mm"
+
+    def draw_interior_hud(self):
+        interior, data = self.interior_renderer, self.data
+        add, text, muted, gold = self.labels.add, UI_COLORS["text"], UI_COLORS["muted"], (255, 220, 145, 255)
+        draw_panel(20, 652, 640, 54)
+        add(interior._room_name(), 38, 682, text, 14, bold=True)
+        add(f"{self.max_speed * self.speed_level / 4:.1f} w.   KURS {compass_degrees(data.heading_degrees):03.0f}°   "
+            f"{data.depth:.0f} m   KADŁUB {data.hull_integrity:.0f}%   ZALANIE {data.flooding_percent:.0f}%   "
+            f"TLEN {data.oxygen_percent:.0f}%   CZAS x{self.time_scale}", 38, 662, muted, 11)
+        self._draw_alerts(590)
+        station = interior.nearby_station() if interior.mode == "first" else None
+        if interior.active_station:
+            title = next(item.name for item in interior.stations if item.key == interior.active_station)
+            draw_panel(90, 22, 1100, 128)
+            add(title, WIDTH // 2, 126, gold, 13, anchor_x="center", bold=True, key="panel-title")
+            for index, row in enumerate(self._panel_rows(interior.active_station)):
+                fitted, size = fit_text(row, 12, 1060)
+                add(fitted, WIDTH // 2, 104 - index * 20, text, size, anchor_x="center", key=("panel-row", index))
+            for symbol, label, left, bottom, width, height in self._panel_buttons():
+                draw_rounded_box(left, bottom, width, height,
+                                 UI_COLORS["hover"] if symbol in self.pressed_keys else UI_COLORS["button"], 8)
+                add(label, left + width / 2, bottom + 14, text, 11, anchor_x="center", bold=True)
+        elif not interior.inventory_open:
+            # Celownik pokazuje, na co patrzy gracz.
+            arcade.draw_circle_filled(WIDTH // 2, HEIGHT // 2, 2.5, (240, 240, 225, 200) if station else (240, 240, 225, 90))
+            if station:
+                name = f"F — {station.name}"
+                if station.key == "periscope":
+                    state = data.interior_systems["periscope"]
+                    name = "F — PODNIEŚ PERYSKOP" if state != "PODNIESIONY" else "P — SPÓJRZ PRZEZ OKULAR   |   F — OPUŚĆ PERYSKOP"
+                elif station.key == "mines":
+                    name += f" (zapas: {data.campaign_state.get('mine_inventory', 0)})"
+                add(name, WIDTH // 2, 300, gold, 15, anchor_x="center", bold=True, key="prompt")
+            if self.cursor_free:
+                left, step = self.STATION_BAR
+                for index, item in enumerate(interior.stations):
+                    draw_rounded_box(left + index * step, 18, step - 5, 44, UI_COLORS["button"], 8)
+                    add(self.BAR_LABELS[item.key], left + index * step + (step - 5) / 2, 34, text, 10,
+                        anchor_x="center", bold=True, key=("bar", index))
+                add("Kliknij stanowisko, aby do niego podejść   |   PPM — powrót do rozglądania", WIDTH // 2, 74, muted, 11,
+                    anchor_x="center", key="bar-hint")
+            else:
+                add("WASD — ruch   |   F / LPM — obsługa   |   PPM — lista stanowisk   |   TAB — ekwipunek   |   "
+                    "M — mapa   |   L — dziennik   |   F1 — pomoc   |   I — widok zewnętrzny", WIDTH // 2, 16, muted, 11,
+                    anchor_x="center", key="interior-hint")
+        message = interior.message if interior.message_timer > 0 else self.notice if self.notice_timer > 0 else ""
+        if message:
+            fitted, size = fit_text(message, 14, 1100)
+            add(fitted, WIDTH // 2, 172, gold, size, anchor_x="center", bold=True, key="interior-message")
+        self.labels.draw()
+        if interior.inventory_open:
+            self._draw_inventory()
+
+    def _draw_inventory(self):
+        add, text, muted, gold = self.overlay.add, UI_COLORS["text"], UI_COLORS["muted"], (255, 220, 145, 255)
+        draw_rounded_box(365, 185, 550, 385, (5, 20, 31, 245), 14)
+        add("MAGAZYN OKRĘTOWY", 395, 532, text, 18, bold=True)
+        rows = [*inventory_items(self.data),
+                ("torpedy", f"{self.data.torpedos_in_magazine} / {self.data.max_torpedo_in_magazine}"),
+                ("naboje do działa", self.data.gun_ammo),
+                ("żywność (racje)", self.data.campaign_state.get("supplies", {}).get("food", 0))]
+        for index, (name, quantity) in enumerate(rows):
+            y = 502 - index * 25
+            add(str(name).upper(), 400, y, text, 12, key=("item", index))
+            add(str(quantity), 880, y, gold, 13, anchor_x="right", bold=True, key=("quantity", index))
+        for left, label in ((395, "1  UŻYJ APTECZKI"), (645, "2  UŻYJ ZESTAWU NAPR.")):
+            draw_rounded_box(left, 200, 240, 36, UI_COLORS["button"], 8)
+            add(label, left + 120, 212, text, 12, anchor_x="center", bold=True)
+        add("TAB / ESC — zamknij", 885, 535, muted, 11, anchor_x="right")
+
+    def _draw_alerts(self, y):
+        """Ostrzeżenia bojowe widoczne w każdym widoku, także we wnętrzu."""
+        if self.data.campaign_state.get("world", {}).get("air_alert", 0) > 0:
+            arcade.draw_lrbt_rectangle_outline(8, WIDTH - 8, 8, HEIGHT - 8, (220, 65, 50, 210), 4)
+            self.labels.add("ALARM LOTNICZY — NATYCHMIAST SIĘ ZANURZ", WIDTH // 2, 560, (255, 115, 95, 255),
+                            17, anchor_x="center", bold=True, key="air-alert")
+        if is_hunted(self.data):
+            draw_rounded_box(20, y, 230, 32, (150, 35, 30, 230), 8)
+            self.labels.add("ESKORTA NAS TROPI", 135, y + 10, (255, 255, 255, 255), 13, anchor_x="center",
+                            bold=True, key="hunted")
+        elif port_distance(self.data) <= PORT_RADIUS_NM:
+            draw_rounded_box(20, y, 330, 32, (25, 95, 110, 230), 8)
+            self.labels.add("PORT — B: OTWÓRZ BAZĘ MORSKĄ", 185, y + 10, (255, 255, 255, 255), 12,
+                            anchor_x="center", key="in-port")
 
     def draw_contact_markers(self):
         """Znaczniki wykrytych jednostek nad sceną 3D."""
@@ -1949,54 +2083,50 @@ class GameView(arcade.View):
             arcade.draw_triangle_filled(x, y + 4, x - 6, y + 14, x + 6, y + 14, color)
             self.labels.add(f"{contact['id']}  {distance:.1f} Mm", x, y + 18, color, 11, anchor_x="center", key=contact["id"])
 
+    HELP_PAGES = (
+        (
+            "G — silniki; W lub 1–4 — naprzód; S — wstecz (przytrzymaj); 0 — stop",
+            "A/D — ster; Q/E — wynurzenie / zanurzenie; V — diesel / elektryczny",
+            "H — sonar pasywny; J — impuls aktywny; T — wybór celu",
+            "U — uzbrojenie wyrzutni; SPACJA — torpeda; C — działo (na powierzchni)",
+            "M — mapa; P — autopilot; B — baza w porcie; L — dziennik",
+            "X — tempo x1/x5/x20/x60; F6/F7 — przewiń 1/6 h (okręt zatrzymany)",
+            "I — wnętrze; K — kiosk; F5 — zapis; R — kamera; ESC — pauza",
+        ),
+        (
+            "WASD — chodzenie; mysz — rozglądanie; F lub lewy przycisk — obsługa",
+            "Prawy przycisk — lista stanowisk; kliknięcie prowadzi do wybranego",
+            "Przy pulpicie: klawisze lub przyciski na ekranie; F / ESC — odejście",
+            "Stanowiska: ster, silniki, hydrofony, wyrzutnie, radio, mapa, miny",
+            "Peryskop w centrali: F — podnieś, P — okular (do 12 m zanurzenia)",
+            "TAB — ekwipunek: 1 — apteczka, 2 — zestaw naprawczy",
+            "Wyjście: O lub drabinka do kiosku, potem właz (na powierzchni, stop)",
+        ),
+        (
+            "Rozkazy wybierasz w bazie (B), zadanie zaliczasz powrotem do portu",
+            "Radiostacja: meldunki wywiadu o statkach, do 12 m zanurzenia",
+            "Peryskop: kółko — zoom, LPM — dalmierz i identyfikacja, T — cel",
+            "Na mapie: LPM — punkt trasy, kółko — skala, przeciąganie — przesuw",
+            "Alarm lotniczy: masz 18 s na zanurzenie; tempo wraca do x1",
+            "Zmęczona załoga i zużyte systemy pogarszają osiągi okrętu",
+            "Przegrzane silniki niszczą się — zmniejsz obciążenie",
+        ),
+    )
+
     def draw_help_overlay(self):
         arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (0, 0, 0, 175))
         draw_panel(205, 115, 870, 500)
-        arcade.draw_text("INSTRUKCJA I STEROWANIE", WIDTH // 2, 565,
-                         UI_COLORS["text"], 23, anchor_x="center", bold=True)
-        tabs = (
-            ("STEROWANIE", 250, 230),
-            ("WNĘTRZE I ZAŁOGA", 515, 230),
-            ("SYSTEMY I MISJE", 780, 230),
-        )
-        for index, (label, x, width) in enumerate(tabs):
+        add = self.overlay.add
+        add("INSTRUKCJA I STEROWANIE", WIDTH // 2, 565, UI_COLORS["text"], 23, anchor_x="center", bold=True)
+        for index, (label, x) in enumerate((("OKRĘT", 250), ("WNĘTRZE", 515), ("SYSTEMY I MISJE", 780))):
             color = (35, 105, 120, 255) if index == self.help_tab else (25, 45, 58, 255)
-            arcade.draw_lrbt_rectangle_filled(x, x + width, 492, 535, color)
-            arcade.draw_lrbt_rectangle_outline(x, x + width, 492, 535,
-                                               (160, 190, 195, 220), 1)
-            arcade.draw_text(label, x + width / 2, 507, UI_COLORS["text"],
-                             11, anchor_x="center", bold=index == self.help_tab)
-        pages = (
-            (
-                "W/S lub 1–4 — zwiększanie prędkości; 0 — zatrzymanie",
-                "A/D — ster kierunku; Q/E — zmiana zanurzenia",
-                "G — uruchomienie silników; V — diesel / napęd elektryczny",
-                "M — mapa nawigacyjna; P — autopilot do wskazanego punktu",
-                "Mysz — obrót kamery; R — reset kamery; ESC — pauza",
-            ),
-            (
-                "I — wejście do wnętrza; K — szybkie wejście do kiosku",
-                "O — wyjście z wnętrza na pokład / widok zewnętrzny; WASD — ruch",
-                "Mysz — rozglądanie; F — obsługa urządzenia w zasięgu",
-                "P — widok optyczny podniesionego peryskopu; kółko — zoom",
-                "Podejdź do centrali nawigacyjnej i naciśnij F, aby przejąć stery",
-                "Przy sterach: A/D — kurs, W/S — prędkość, Q/E — zanurzenie",
-                "F — opuszczenie stanowiska; TAB — przekrój okrętu",
-                "Ster, napęd i zanurzenie obsługujesz przyciskami ekranowymi",
-            ),
-            (
-                "H — sonar pasywny; J — aktywny ping; T — wybór celu",
-                "SPACJA — torpeda; C — działo pokładowe (tylko na powierzchni)",
-                "K — wejście do kiosku; O — wyjście z wnętrza na zewnątrz",
-                "B — baza morska w porcie; F5 — zapis kampanii",
-                "X — zmiana tempa symulacji; F1 — otwarcie tej instrukcji",
-                "W widoku pierwszoosobowym załoga porusza się po głównym korytarzu",
-            ),
-        )
-        for index, line in enumerate(pages[self.help_tab]):
-            arcade.draw_text(line, 265, 445 - index * 48, UI_COLORS["text"], 14)
-        arcade.draw_text("F1 lub ESC — zamknij instrukcję   |   1–3 — zmiana zakładki",
-                         WIDTH // 2, 145, UI_COLORS["muted"], 12, anchor_x="center")
+            draw_rounded_box(x, 492, 230, 43, color, 8)
+            add(label, x + 115, 507, UI_COLORS["text"], 11, anchor_x="center", bold=True)
+        for index, line in enumerate(self.HELP_PAGES[self.help_tab]):
+            fitted, size = fit_text(line, 14, 790)
+            add(fitted, 245, 450 - index * 43, UI_COLORS["text"], size, key=("help", index))
+        add("F1 lub ESC — zamknij   |   1–3 lub kliknięcie — zmiana zakładki",
+            WIDTH // 2, 135, UI_COLORS["muted"], 12, anchor_x="center")
 
     def draw_hud(self):
         data = self.data
@@ -2008,19 +2138,15 @@ class GameView(arcade.View):
             f"{data.boat}   |   {captain}   |   {data.current_port or data.starting_port}: {port_distance(data):.1f} Mm   |   {data.money} zł",
             38, 646, UI_COLORS["muted"], 12
         )
-        if is_hunted(data):
-            draw_rounded_box(20, 590, 230, 32, (150, 35, 30, 230), 8)
-            self.labels.add("ESKORTA NAS TROPI", 135, 600, (255, 255, 255, 255), 13, anchor_x="center", bold=True)
-        elif port_distance(data) <= PORT_RADIUS_NM:
-            draw_rounded_box(20, 590, 330, 32, (25, 95, 110, 230), 8)
-            self.labels.add("PORT — B: OTWÓRZ BAZĘ MORSKĄ", 185, 600, (255, 255, 255, 255), 12, anchor_x="center")
+        self._draw_alerts(590)
 
         notice = "SILNIKI SĄ ZATRZYMANE — naciśnij G" if self.engine_warning_timer > 0 else (
             self.notice if self.notice_timer > 0 else "")
         if notice:
-            self.labels.add(notice[:90], 640, 128, (255, 220, 145, 255), 14, anchor_x="center", bold=True)
+            fitted, size = fit_text(notice, 14, 1200)
+            self.labels.add(fitted, 640, 128, (255, 220, 145, 255), size, anchor_x="center", bold=True, key="notice")
 
-        draw_panel(950, 262, 310, 442)
+        draw_panel(950, 244, 310, 460)
         self.labels.add("PARAMETRY OKRĘTU", 970, 672, UI_COLORS["text"], 15, bold=True)
         speed = self.max_speed * self.speed_level / 4
         sonar = "PASYWNY" if data.sonar_mode == "PASSIVE" else "WYŁ."
@@ -2054,28 +2180,6 @@ class GameView(arcade.View):
                     arcade.draw_lrbt_rectangle_filled(970, 970 + 270 * health / 100, y - 9, y - 5, color)
 
         self.labels.draw()
-        if self.journal_open:
-            world = data.campaign_state.get("world", {})
-            journal = world.get("journal", [])
-            draw_panel(250, 145, 780, 430)
-            arcade.draw_text("DZIENNIK POKŁADOWY  |  L: ZAMKNIJ", 280, 540,
-                             UI_COLORS["text"], 18, bold=True)
-            if not journal:
-                arcade.draw_text("Brak wpisów w dzienniku.", 280, 490, UI_COLORS["muted"], 13)
-            for index, entry in enumerate(reversed(journal[-12:])):
-                y = 500 - index * 27
-                minute = float(entry.get("minute", 0))
-                stamp = f"{int(minute // 60):02d}:{int(minute % 60):02d}"
-                category = str(entry.get("category", "INFO"))
-                message = str(entry.get("message", ""))
-                arcade.draw_text(f"{stamp}  [{category}]  {message[:86]}",
-                                 280, y, UI_COLORS["muted"], 11)
-            report = world_report(data)
-            arcade.draw_text(
-                f"Patrole lotnicze: wykryte {report['air_patrols_detected']} | "
-                f"ominięte {report['air_patrols_evaded']} | Zdarzenia: {report['events']}",
-                280, 175, UI_COLORS["text"], 11
-            )
 
 
 class MenuPanelView(arcade.View):

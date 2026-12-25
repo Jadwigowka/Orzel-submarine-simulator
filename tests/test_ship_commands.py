@@ -1,0 +1,68 @@
+import unittest
+
+from campaign_management import ensure_campaign_data
+from game_core import GameData, initialize_sonar_contacts
+from ship_commands import COMMANDS, STATION_COMMANDS, execute
+
+
+class ShipCommandTests(unittest.TestCase):
+    def setUp(self):
+        self.data = GameData()
+        self.data.set_boat("orzel")
+        self.data.captain = "Jan Grudziński"
+        ensure_campaign_data(self.data)
+        initialize_sonar_contacts(self.data)
+
+    def test_station_commands_exist(self):
+        for station, commands in STATION_COMMANDS.items():
+            self.assertLessEqual(commands, set(COMMANDS), station)
+
+    def test_unknown_command_is_rejected(self):
+        with self.assertRaises(ValueError):
+            execute(self.data, "self_destruct")
+
+    def test_telegraph_requires_engines_and_is_limited(self):
+        self.assertFalse(execute(self.data, "telegraph", 3)[0])
+        self.assertEqual(self.data.speed_level, 0)
+        execute(self.data, "engine_toggle")
+        for _ in range(9):
+            execute(self.data, "telegraph_step", 1)
+        self.assertEqual(self.data.speed_level, 4)
+        execute(self.data, "engine_toggle")
+        self.assertEqual(self.data.speed_level, 0)
+
+    def test_torpedo_needs_armed_tubes(self):
+        target = self.data.sonar_contacts[0]
+        target.update(x_nm=3.0, y_nm=0.0, detected=True)
+        execute(self.data, "target_next")
+        success, message = execute(self.data, "torpedo_fire")
+        self.assertFalse(success)
+        self.assertIn("ZABEZPIECZONE", message)
+        self.assertEqual(self.data.torpedos_in_magazine, 20)
+        execute(self.data, "tubes_arm")
+        self.assertTrue(execute(self.data, "torpedo_fire")[0])
+        self.assertEqual(self.data.torpedos_in_magazine, 19)
+
+    def test_empty_magazine_cannot_be_armed(self):
+        self.data.torpedos_in_magazine = 0
+        self.assertFalse(execute(self.data, "tubes_arm")[0])
+
+    def test_depth_order_stays_in_range(self):
+        for _ in range(50):
+            execute(self.data, "depth_step", 1)
+        self.assertEqual(self.data.ballast_level, 100.0)
+        for _ in range(50):
+            execute(self.data, "depth_step", -1)
+        self.assertEqual(self.data.ballast_level, 0.0)
+
+    def test_autopilot_requires_route_and_engines(self):
+        self.assertFalse(execute(self.data, "autopilot_toggle")[0])
+        self.data.campaign_state["navigation_route"] = [{"latitude": 55.0, "longitude": 19.0, "name": "A"}]
+        self.assertFalse(execute(self.data, "autopilot_toggle")[0])
+        execute(self.data, "engine_toggle")
+        self.assertTrue(execute(self.data, "autopilot_toggle")[0])
+        self.assertTrue(self.data.autopilot)
+
+
+if __name__ == "__main__":
+    unittest.main()
