@@ -40,6 +40,17 @@ class WorldSimulationTests(unittest.TestCase):
         advance_world(self.data, 3600)
         self.assertLess(self.data.campaign_state["world"]["engine_temperature"], 80)
 
+    def test_overheat_warning_is_rate_limited(self):
+        self.data.campaign_state["world"] = {
+            "engine_temperature": 110.0,
+            "overheat_log_remaining": 0.0,
+            "journal": [{"minute": 0, "category": "INFO", "message": "start"}],
+        }
+        advance_world(self.data, 1)
+        count = len(self.data.campaign_state["world"]["journal"])
+        advance_world(self.data, 1)
+        self.assertEqual(len(self.data.campaign_state["world"]["journal"]), count)
+
     def test_report_contains_environment_and_patrol_statistics(self):
         advance_world(self.data, 1)
         report = world_report(self.data)
