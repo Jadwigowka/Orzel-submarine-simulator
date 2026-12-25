@@ -72,6 +72,14 @@ def active_watch(data):
     return watch
 
 
+def weather_weights(hour):
+    """Wagi pogody: mgła jest częstsza o świcie, ale może wystąpić cały dzień."""
+    hour = int(hour) % 24
+    if 4 <= hour < 9:
+        return (27, 27, 16, 24, 8)
+    return (32, 32, 18, 8, 12)
+
+
 def advance_world(data, delta_seconds):
     """Aktualizuje środowisko i załogę; delta_seconds to czas symulacji."""
     if not math.isfinite(delta_seconds) or delta_seconds < 0:
@@ -89,7 +97,7 @@ def advance_world(data, delta_seconds):
     if world["weather_remaining"] <= 0:
         previous = world["weather"]
         choices = ["clear", "cloudy", "rain", "fog", "storm"]
-        weights = [30, 30, 18, 14, 8]
+        weights = weather_weights(int((float(data.game_minutes) // 60) % 24))
         world["weather"] = rng.choices(choices, weights=weights, k=1)[0]
         world["weather_remaining"] = rng.uniform(25.0, 55.0)
         if world["weather"] != previous:
