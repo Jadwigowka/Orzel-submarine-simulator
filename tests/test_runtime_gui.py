@@ -6,7 +6,7 @@ from tests.gui_support import GuiTestCase
 
 try:
     from arcade import key as K
-except ModuleNotFoundError:
+except ImportError:  # brak Arcade albo jego atrapa z innego testu
     K = None
 
 
