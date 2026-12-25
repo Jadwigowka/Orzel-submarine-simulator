@@ -11,6 +11,7 @@ from arcade import gl
 
 from ship_models import Mesh
 from crew_movement import advance_crew_walkers
+from ship_inventory import ensure_inventory, inventory_items
 
 
 VERTEX_SHADER = """#version 330
@@ -203,6 +204,37 @@ def _build_interior(cutaway=False, front_launchers=4, back_launchers=0):
                                      (0.30, 0.035, (0.30, 0.42, 0.48))):
             side = z + (shift if z > 0 else -shift)
             round_parts.cylinder((-9.7, 1.42, side), (9.7, 1.42, side), radius, color, segments=10)
+    # Właz kiosku i stalowa drabinka prowadząca na pokład.
+    # Drabinka jest odsunięta od głównego przejścia, z uchwytami po obu stronach.
+    for z in (0.92, 1.52):
+        round_parts.cylinder((1.45, -1.32, z), (1.45, 1.78, z),
+                             0.045, (0.58, 0.58, 0.52), segments=10)
+    for rung_y in (-1.12, -0.62, -0.12, 0.38, 0.88, 1.38, 1.68):
+        round_parts.cylinder((1.45, rung_y, 0.92), (1.45, rung_y, 1.52),
+                             0.035, (0.72, 0.68, 0.55), segments=10)
+    _box(v, 1.12, 1.72, 0.78, 1.78, 1.84, 1.66, (0.36, 0.39, 0.36))
+    _box(v, 1.22, 1.84, 0.88, 1.68, 1.91, 1.56, (0.18, 0.22, 0.22))
+    # Szafa broni i zamykane schowki wyposażenia osobistego.
+    _box(v, -7.55, -1.45, 0.92, -6.55, 0.72, 1.48, (0.25, 0.29, 0.28))
+    for shelf_y in (-1.08, -0.35, 0.38):
+        _box(v, -7.48, shelf_y, 0.94, -6.62, shelf_y + 0.07, 1.46, (0.53, 0.48, 0.36))
+    for locker_x in (-7.35, -6.92, -6.62):
+        _box(v, locker_x, -1.32, 1.49, locker_x + 0.035, 0.52, 1.54, (0.62, 0.57, 0.43))
+    # Zestaw manometrów i tablica rozdzielcza w centrali.
+    for gauge_x, gauge_y, gauge_z in ((-1.65, 0.42, -1.78), (-1.12, 0.42, -1.78),
+                                      (0.18, 0.42, -1.78), (0.72, 0.42, -1.78)):
+        round_parts.cylinder((gauge_x, gauge_y, gauge_z), (gauge_x, gauge_y, gauge_z + 0.07),
+                             0.14, (0.68, 0.60, 0.40), segments=16)
+        round_parts.cylinder((gauge_x, gauge_y, gauge_z + 0.07),
+                             (gauge_x, gauge_y, gauge_z + 0.085),
+                             0.105, (0.82, 0.82, 0.73), segments=16)
+    _box(v, -2.05, 0.22, -1.80, 1.05, 0.31, -1.69, (0.23, 0.29, 0.29))
+    # Skrzynki akumulatorowe i przewody w maszynowni.
+    for battery_x in (2.65, 5.85):
+        _box(v, battery_x, -1.43, 0.92, battery_x + 1.0, -0.28, 1.48, (0.22, 0.27, 0.28))
+        for cap_x in (battery_x + 0.2, battery_x + 0.5, battery_x + 0.8):
+            round_parts.cylinder((cap_x, -0.28, 1.18), (cap_x, -0.18, 1.18),
+                                 0.07, (0.64, 0.60, 0.42), segments=10)
     # Lampy sufitowe wzdłuż osi kadłuba.
     for x in (-8.0, -4.3, -0.2, 3.8, 8.0):
         _box(v, x - 0.28, 1.55, -0.35, x + 0.28, 1.68, 0.35, (0.75, 0.65, 0.40))
@@ -267,6 +299,8 @@ class SubmarineInteriorRenderer:
             ("RADIOSTACJA", -2.9, 1.05, "radio"),
             ("PRZEDZIAŁ TORPEDOWY", 8.1, 0.0, "torpedoes"),
             ("MINY MORSKIE", 7.0, 0.9, "mines"),
+            ("MAGAZYN BRONI", -7.0, 0.92, "weapons"),
+            ("DRABINKA / WŁAZ", 1.45, 1.22, "hatch"),
         )
         self.helm_control = False
         self.move_target = None
@@ -454,6 +488,20 @@ class SubmarineInteriorRenderer:
             success, message = deploy_minefield(self.game_data)
             self.message = message
             self.message_timer = 5.0
+            return
+        if key == "weapons":
+            self.inventory_open = True
+            self.message = "MAGAZYN BRONI I WYPOSAŻENIA — TAB zamyka spis."
+            self.message_timer = 4.0
+            return
+        if key == "hatch":
+            if self.game_data.depth > 1.0 or self.game_data.speed_level > 0:
+                self.message = "WŁAZ ZABLOKOWANY: zatrzymaj okręt i wynurz się na powierzchnię."
+                self.message_timer = 5.0
+                return
+            self.exit_requested = True
+            self.message = "Drabinka prowadzi do otwartego włazu kiosku."
+            self.message_timer = 4.0
             return
         labels = {
             "navigation": ("GOTOWA", "WYŁĄCZONA"),
