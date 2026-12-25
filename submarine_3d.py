@@ -325,7 +325,10 @@ class Submarine3DRenderer:
             program["underwater"] = under
             program["weather_mode"] = weather_mode
             program["daylight"] = daylight
-            program["visibility_nm"] = visibility_nm
+        # The sky shader has no world-distance fog and therefore optimizes
+        # visibility_nm out; bind it only to programs that actually use it.
+        self.program["visibility_nm"] = visibility_nm
+        self.sea_program["visibility_nm"] = visibility_nm
         self.sea_program["sea_state"] = max(1.0, min(5.0, float(sea_state)))
         self.program["eye"] = self.sea_program["eye"] = tuple(eye)
         self.sky_program["forward"] = forward
