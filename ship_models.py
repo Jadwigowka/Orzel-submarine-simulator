@@ -123,6 +123,23 @@ def submarine(boat_type="Orzeł"):
         for side in (-1, 1):
             m.quad((x0, top + rise0, side * w0), (x1, top + rise1, side * w1),
                    (x1, 0.02, side * w1 * 1.25), (x0, 0.02, side * w0 * 1.25), (0.30, 0.35, 0.37))
+    # Wzmocnione panele pokładu i antypoślizgowe pasy komunikacyjne.
+    for x in (-3.35, -2.95, -2.55, -2.15, -1.75, -1.35):
+        for side in (-1, 1):
+            m.box(x, x + 0.035, 0.305, 0.316, side * 0.115 - 0.012, side * 0.115 + 0.012, (0.12, 0.15, 0.15))
+    # Pokrywy włazów i ich zawiasy.
+    for x, half_width in ((-3.15, 0.105), (-2.35, 0.12), (2.75, 0.10)):
+        m.box(x - 0.22, x + 0.22, 0.305, 0.326, -half_width, half_width, (0.19, 0.22, 0.22))
+        m.box(x - 0.16, x + 0.16, 0.326, 0.331, -half_width + 0.018, half_width - 0.018, (0.29, 0.31, 0.29))
+        m.cylinder((x - 0.17, 0.332, -half_width + 0.02), (x - 0.17, 0.35, -half_width + 0.02), 0.012, LIGHT, segments=6)
+    # Nitowane mocowania i drobne elementy pokładowe.
+    for x in (-3.7, -3.1, -2.5, -1.9, -1.3, -0.7, 0.8, 1.5, 2.2, 2.9, 3.5):
+        for side in (-1, 1):
+            m.cylinder((x, 0.315, side * 0.19), (x, 0.329, side * 0.19), 0.012, LIGHT, segments=6)
+    # Kratki wentylacyjne maszynowni.
+    for i in range(5):
+        x = -3.75 + i * 0.12
+        m.box(x, x + 0.045, 0.305, 0.32, -0.085, 0.085, BLACK)
     # Szczeliny odwadniające.
     for i in range(22):
         x = -2.9 + i * 0.27
@@ -141,6 +158,16 @@ def submarine(boat_type="Orzeł"):
     m.cylinder((0.18, 1.30, 0), (0.18, 1.72, 0), .018, LIGHT)
     m.cylinder((-0.08, .84, 0), (-0.08, 1.52, 0), .018, LIGHT)
     m.box(0.16, 0.24, 1.70, 1.76, -.025, .025, DARK)
+    # Stopnie drabinki i uchwyty po bokach kiosku.
+    for side in (-1, 1):
+        m.cylinder((-0.57 * size, 0.42, side * 0.17), (-0.57 * size, 0.82, side * 0.17), 0.012, LIGHT, segments=6)
+        for rung in range(5):
+            y = 0.45 + rung * 0.075
+            m.cylinder((-0.59 * size, y, side * 0.17), (-0.45 * size, y, side * 0.17), 0.010, LIGHT, segments=6)
+    # Małe okna obserwacyjne i osłona mostka.
+    for side in (-1, 1):
+        m.box(0.63, 0.76, 0.70, 0.76, side * 0.17 - 0.012, side * 0.17 + 0.012, BLACK)
+        m.box(0.32, 0.38, 0.89, 0.93, side * 0.17 - 0.008, side * 0.17 + 0.008, DARK)
     # Bandera na rufie kiosku.
     m.cylinder((-0.62 * size, .84, 0), (-0.68 * size, 1.32, 0), .008, LIGHT, segments=6)
     fx = -0.68 * size
