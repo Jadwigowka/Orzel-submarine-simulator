@@ -1166,9 +1166,6 @@ class GameView(arcade.View):
                   arcade.key.KEY_4, arcade.key.KEY_5
               )):
             self.interior_renderer.select_station(symbol - arcade.key.KEY_1)
-        elif symbol == arcade.key.TAB and self.interior_renderer:
-            self.interior_mode = "cutaway" if self.interior_mode == "first" else "first"
-            self.interior_renderer.set_mode(self.interior_mode)
         elif not self.interior_active and symbol == arcade.key.KEY_0:
             self.speed_level = 0
         elif (not self.interior_active and symbol in (
@@ -1806,7 +1803,7 @@ class GameView(arcade.View):
                     arcade.draw_lrbt_rectangle_outline(x0, x1, y0, y1, (125, 180, 185, 255), 1)
                     arcade.draw_text(label, (x0 + x1) / 2, y0 + 14, UI_COLORS["text"],
                                      10, anchor_x="center", bold=True)
-            arcade.draw_text("TAB: zmień widok   |   R: reset kamery   |   I: przełącz wnętrze   |   F1: instrukcja   |   ESC: powrót",
+            arcade.draw_text("Klikaj stanowiska i elementy pulpitu   |   I: wnętrze   |   F1: instrukcja   |   ESC: powrót",
                              1225, 97, UI_COLORS["text"], 11, anchor_x="right")
             if self.help_open:
                 self.draw_help_overlay()
@@ -1926,7 +1923,7 @@ class GameView(arcade.View):
                 "Podejdź do centrali nawigacyjnej i naciśnij F, aby przejąć stery",
                 "Przy sterach: A/D — kurs, W/S — prędkość, Q/E — zanurzenie",
                 "F — opuszczenie stanowiska; TAB — przekrój okrętu",
-                "W przekroju: 1–5 wybiera stanowisko; F obsługuje wybrane urządzenie",
+                "Ster, napęd i zanurzenie obsługujesz przyciskami ekranowymi",
             ),
             (
                 "H — sonar pasywny; J — aktywny ping; T — wybór celu",
