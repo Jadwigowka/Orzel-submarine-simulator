@@ -157,5 +157,30 @@ class SaveSystemTests(unittest.TestCase):
         with self.assertRaises(SaveError):
             from_dict(payload)
 
+    def test_unloadable_state_does_not_replace_good_save(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "save.json"
+            data = self.make_game()
+            save_game(data, path)
+            for captain in ("Borys Karnicki", "x" * 81):
+                data.captain = captain
+                with self.assertRaises(SaveError):
+                    save_game(data, path)
+            self.assertEqual(load_game(path).captain, "Jan Grudziński")
+
+    def test_non_utf8_file_is_reported_as_save_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "save.json"
+            path.write_bytes(b"\xff\xfe\x00")
+            with self.assertRaises(SaveError):
+                load_game(path)
+
+    def test_rejects_number_too_large_for_float(self):
+        payload = to_dict(self.make_game())
+        payload["depth"] = 10 ** 400
+        with self.assertRaises(SaveError):
+            from_dict(payload)
+
+
 if __name__ == "__main__":
     unittest.main()

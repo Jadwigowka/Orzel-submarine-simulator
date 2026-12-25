@@ -21,8 +21,8 @@ The interior is procedural and currently represents a generic early prototype. I
 | `J` | Send active sonar ping (reveals your position) |
 | `T` | Select the next detected target |
 | `Space` | Fire a torpedo at the selected target |
-| `1`–`4` | Set engine telegraph / speed level |
-| `W` / `S` or up / down | Ahead / astern |
+| `1`–`4` | Set engine telegraph / speed level; the boat keeps moving ahead at this setting |
+| `W` / `S` or up / down | Ahead (engages speed 1 from stop) / astern while held |
 | `A` / `D` or left / right | Turn port / starboard |
 | `0` | Stop |
 | `Q` / `E` | Decrease / increase ballast setting; depth changes gradually |
@@ -73,7 +73,7 @@ This is an initial combat loop. It does not yet model torpedo gyroscope settings
 
 ## Tactical navigation map
 
-Press `M` to open the full-screen chart. Left-click inside the chart to place or replace the active waypoint. Press `P` to engage/disengage the autopilot; engines must be running. The autopilot turns toward the waypoint and advances at the current telegraph setting. If speed is zero, set a low ahead setting before engaging the autopilot. The waypoint and autopilot state are included in campaign saves.
+Press `M` to open the full-screen chart. Left-click inside the chart to place or replace the active waypoint. Press `P` to engage/disengage the autopilot; engines must be running. The autopilot turns toward the waypoint, advances at the current telegraph setting and stops on arrival. If speed is zero, set a low ahead setting before engaging the autopilot. The waypoint and autopilot state are included in campaign saves.
 
 The current chart is a local coordinate plotting surface, not a historically georeferenced North Sea map. Its grid is measured in nautical miles. The map uses the prototype's internal world axes.
 

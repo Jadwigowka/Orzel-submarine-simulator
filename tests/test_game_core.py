@@ -252,5 +252,28 @@ class TorpedoCombatTests(unittest.TestCase):
         self.assertFalse(fire_torpedo(self.data))
 
 
+    def test_sunk_contact_stays_undetected_and_stationary(self):
+        target = self.data.sonar_contacts[0]
+        target["confidence"] = 80.0
+        target["speed"] = 7.0
+        target["sunk"] = True
+        before = (target["x_nm"], target["y_nm"])
+        set_sonar_mode(self.data, "PASSIVE")
+        advance_sonar(self.data, 2)
+        self.assertFalse(target["detected"])
+        self.assertEqual((target["x_nm"], target["y_nm"]), before)
+
+    def test_firing_range_matches_torpedo_run(self):
+        target = self.data.sonar_contacts[0]
+        select_sonar_target(self.data)
+        target["x_nm"] = 14.0
+        self.assertFalse(fire_torpedo(self.data))
+        target["x_nm"] = 13.3
+        self.assertTrue(fire_torpedo(self.data))
+        for _ in range(1200):
+            advance_torpedoes(self.data, 1.0)
+        self.assertTrue(target["sunk"])
+
+
 if __name__ == "__main__":
     unittest.main()
