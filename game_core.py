@@ -169,7 +169,9 @@ def current_max_speed(data: GameData) -> float:
     mechanic_skill = _crew_skill(data, "mechanika")
     condition_factor = 0.65 + 0.35 * condition / 100.0
     crew_factor = max(0.90, min(1.05, 1.0 + (mechanic_skill - 50.0) / 1000.0))
-    return base * condition_factor * crew_factor
+    battery_condition = max(0.0, min(100.0, float(maintenance.get("Akumulatory", 100))))
+    battery_factor = 0.75 + 0.25 * battery_condition / 100.0 if data.electric_motor or data.depth > 1.0 else 1.0
+    return base * condition_factor * crew_factor * battery_factor
 
 
 # Ląd i pirs portu [Mm]: x_min, x_max, y_min, y_max, z zapasem na kadłub.
@@ -378,10 +380,15 @@ def advance_sonar(data: GameData, delta_time: float) -> None:
         sonar_skill = _crew_skill(data, "sonar")
         passive_range = max(1.5, 7.0 + float(contact["noise"]) * 2.5 - own_noise * 1.4)
         passive_range *= 0.9 + sonar_skill / 500.0
+        maintenance = getattr(data, "campaign_state", {}).get("maintenance", {})
+        hydrophone_condition = max(0.0, min(100.0, float(maintenance.get("Hydrofony", 100))))
+        periscope_condition = max(0.0, min(100.0, float(maintenance.get("Peryskop", 100))))
+        passive_range *= 0.5 + 0.5 * hydrophone_condition / 100.0
         active_detected = data.active_ping_timer > 0 and distance <= 18.0
         passive_detected = data.sonar_mode == "PASSIVE" and distance <= passive_range
         # Obserwatorzy na mostku albo peryskop.
-        sighted = data.depth <= PERISCOPE_DEPTH_M and distance <= LOOKOUT_RANGE_NM
+        sighted = (data.depth <= PERISCOPE_DEPTH_M
+                   and distance <= LOOKOUT_RANGE_NM * (0.5 + 0.5 * periscope_condition / 100.0))
         if active_detected or passive_detected or sighted:
             contact["confidence"] = min(
                 100.0, float(contact["confidence"]) + scan_step * (15.0 + sonar_skill * 0.06)
@@ -475,6 +482,10 @@ def fire_torpedo(data: GameData) -> bool:
     if len(data.active_torpedoes) >= MAX_ACTIVE_TORPEDOES:
         data.last_torpedo_message = "ZBYT WIELE TORPED W BIEGU"
         return False
+    maintenance = getattr(data, "campaign_state", {}).get("maintenance", {})
+    if float(maintenance.get("Wyrzutnie torped", 100)) < 10:
+        data.last_torpedo_message = "WYRZUTNIE USZKODZONE — WYMAGANA NAPRAWA"
+        return False
     bearing = solution[0]
     relative = (bearing - data.heading_degrees + 180.0) % 360.0 - 180.0
     if abs(relative) <= 70.0 and data.front_torpedo_launchers > 0:
@@ -516,7 +527,12 @@ def advance_torpedoes(data: GameData, delta_time: float) -> None:
         if target is not None:
             separation = math.hypot(float(target["x_nm"]) - torpedo["x_nm"],
                                     float(target["y_nm"]) - torpedo["y_nm"])
-            if separation <= TORPEDO_HIT_NM:
+            weapon_skill = _crew_skill(data, "uzbrojenie")
+            maintenance = getattr(data, "campaign_state", {}).get("maintenance", {})
+            launcher_condition = max(0.0, min(100.0, float(maintenance.get("Wyrzutnie torped", 100))))
+            accuracy = max(0.7, min(1.15, 0.9 + weapon_skill / 500.0))
+            accuracy *= 0.5 + 0.5 * launcher_condition / 100.0
+            if separation <= TORPEDO_HIT_NM * accuracy:
                 target["hull_percent"] = 0.0
                 target["sunk"] = True
                 target["detected"] = False
