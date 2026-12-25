@@ -43,7 +43,7 @@ def to_dict(data: GameData) -> dict[str, Any]:
         "starting_port": data.starting_port,
         "difficulty": data.difficulty,
         "money": int(data.money),
-        "crew": data.crew,
+        "crew": data.crew,\n        "campaign_state": getattr(data, "campaign_state", {}),
         "depth": float(data.depth),
         "torpedoes": int(data.torpedos_in_magazine),
         "position_x_nm": float(data.position_x_nm),
@@ -129,7 +129,7 @@ def from_dict(payload: Any) -> GameData:
     data.starting_port = port
     data.difficulty = difficulty
     data.money = money
-    data.crew = crew
+    data.crew = crew\n    campaign_state = payload.get("campaign_state", {})\n    if not isinstance(campaign_state, dict):\n        raise SaveError("Nieprawidłowy stan kampanii.")\n    data.campaign_state = campaign_state
     data.depth = max(0.0, _finite_number(payload.get("depth", 0), "depth"))
     data.torpedos_in_magazine = torpedoes
     data.position_x_nm = _finite_number(payload.get("position_x_nm", 0), "position_x_nm")
