@@ -6,7 +6,9 @@ from world_map import PORTS, advance_position, distance_and_bearing, port_positi
 
 class WorldMapTests(unittest.TestCase):
     def test_european_ports_include_polish_and_major_allied_bases(self):
-        for name in ("Gdynia", "Hel", "Rosyth", "Malta", "Brest", "Rotterdam", "Bergen"):
+        for name in ("Gdynia", "Hel", "Rosyth", "Malta", "Brest", "Rotterdam", "Bergen",
+                     "Murmańsk", "Archangielsk", "Sewastopol", "Stambuł", "Lizbona", "Casablanca",
+                     "Reykjavik", "Lorient", "Bordeaux", "Aleksandria", "Cagliari"):
             self.assertIn(name, PORTS)
 
     def test_port_position_is_valid(self):
