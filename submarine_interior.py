@@ -389,6 +389,15 @@ class SubmarineInteriorRenderer:
         self.active_station = None
         self.path = []
         self.inventory_open = False
+        # Ruch postaci: faza kroku napędza kołysanie kamery podczas marszu i biegu.
+        self.walk_phase = 0.0
+        self.is_moving = False
+        self.is_running = False
+        # Wyjście przez właz jest krótką animacją, a nie natychmiastowym teleportem.
+        self.hatch_exit_remaining = 0.0
+        self.hatch_exit_duration = 1.45
+        self.hatch_exit_start_y = self.position[1]
+        self.hatch_exit_start_yaw = self.yaw
         # Prośba do widoku gry: "exit", "map" albo "optics".
         self.request = None
         if game_data is not None:
@@ -554,10 +563,18 @@ class SubmarineInteriorRenderer:
         elif key == "weapons":
             self.inventory_open = True
         elif key == "hatch":
-            if self.game_data.depth > 1.0 or self.game_data.speed_level > 0:
-                self._say("WŁAZ ZABLOKOWANY: zatrzymaj okręt i wynurz się na powierzchnię.", 5.0)
+            if self.game_data.depth > 1.0:
+                self._say("WŁAZ ZABLOKOWANY: okręt musi być wynurzony na powierzchnię.", 5.0)
             else:
-                self.request = "exit"
+                self.hatch_exit_remaining = self.hatch_exit_duration
+                self.hatch_exit_start_y = self.position[1]
+                self.hatch_exit_start_yaw = self.yaw
+                self.is_moving = False
+                self.is_running = False
+                if self.game_data.speed_level > 0:
+                    self._say("WŁAZ OTWARTY — wychodzisz na pokład podczas ruchu okrętu. Trzymaj się poręczy!", 5.0)
+                else:
+                    self._say("WŁAZ OTWARTY — wspinasz się na pokład.", 4.0)
         elif key == "mines":
             self._say(ship_commands.execute(self.game_data, "mine_lay")[1], 5.0)
         elif key == "periscope":
@@ -584,7 +601,23 @@ class SubmarineInteriorRenderer:
             self.message_timer = max(0.0, self.message_timer - delta_time)
         advance_crew_walkers(self.crew_walkers, delta_time, -13.2, 13.2,
                              blocked_x=self.position[0] if self.level == 0 else None)
+
+        # Animacja wspinania przez właz. Kamera unosi się ponad kiosk, po czym
+        # widok gry przełącza gracza na pokład; podczas ruchu dodajemy lekkie kołysanie.
+        if self.hatch_exit_remaining > 0.0:
+            self.hatch_exit_remaining = max(0.0, self.hatch_exit_remaining - delta_time)
+            progress = 1.0 - self.hatch_exit_remaining / self.hatch_exit_duration
+            eased = progress * progress * (3.0 - 2.0 * progress)
+            self.position[1] = self.hatch_exit_start_y + 1.18 * eased
+            if getattr(self.game_data, "speed_level", 0) > 0:
+                self.yaw = self.hatch_exit_start_yaw + math.sin(progress * math.pi * 3.0) * 0.018
+            if self.hatch_exit_remaining <= 0.0:
+                self.request = "exit"
+            return
+
         if self.mode != "first" or self.active_station or self.inventory_open:
+            self.is_moving = False
+            self.is_running = False
             return
         forward = (math.cos(self.yaw), math.sin(self.yaw))
         ahead = sum(key in pressed_keys for key in (arcade.key.W, arcade.key.UP)) - sum(
@@ -594,12 +627,20 @@ class SubmarineInteriorRenderer:
         dx = forward[0] * ahead - forward[1] * aside
         dz = forward[1] * ahead + forward[0] * aside
         length = math.hypot(dx, dz)
+        moving = length > 1e-6 or bool(self.path)
+        self.is_running = moving and (
+            arcade.key.LSHIFT in pressed_keys or arcade.key.RSHIFT in pressed_keys
+        )
+        movement_speed = layout.RUN_SPEED if self.is_running else layout.WALK_SPEED
+        self.is_moving = moving
+        if moving:
+            self.walk_phase = (self.walk_phase + movement_speed * delta_time * 2.8) % math.tau
         if length > 1e-6:
             self.path = []
-            step = layout.WALK_SPEED * delta_time / length
+            step = movement_speed * delta_time / length
             self._move(dx * step, dz * step)
         elif self.path:
-            self._follow_path(layout.WALK_SPEED * delta_time)
+            self._follow_path(movement_speed * delta_time)
 
     def _move(self, dx, dz):
         self.position[0], self.position[2] = layout.move(self.position[0], self.position[2], dx, dz, self.level)
@@ -632,13 +673,19 @@ class SubmarineInteriorRenderer:
             width, height = self.window.get_size()
         aspect = max(0.1, width / max(1, height))
         if self.mode == "first":
-            cp = tuple(self.position)
+            bob = 0.0
+            sway = 0.0
+            if self.is_moving:
+                amplitude = 0.075 if self.is_running else 0.042
+                bob = abs(math.sin(self.walk_phase)) * amplitude
+                sway = math.sin(self.walk_phase * 0.5) * (0.025 if self.is_running else 0.012)
+            cp = (self.position[0] + sway, self.position[1] + bob, self.position[2])
             direction = (
                 math.cos(self.yaw) * math.cos(self.pitch),
                 math.sin(self.pitch),
                 math.sin(self.yaw) * math.cos(self.pitch),
             )
-            fov, far = 72.0, 40.0
+            fov, far = (82.0 if self.is_running else 72.0), 40.0
         else:
             target = (0.0, 0.0, 0.0)
             horizontal = math.cos(self.pitch + 0.55) * self.distance
