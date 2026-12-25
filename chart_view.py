@@ -1,5 +1,6 @@
 """Mapa nawigacyjna: linia brzegowa, porty, trasa i kontakty w dowolnej skali."""
 from array import array
+import json
 import math
 import struct
 import zlib
@@ -57,6 +58,24 @@ class ChartView:
             geometry = self.ctx.geometry([gl.BufferDescription(buffer, "2f", ["in_position"])], mode=mode)
             self.layers.append((geometry, tint))
             start += count * 2
+
+        # Granice państw z Natural Earth 1:110m. Dane są ograniczone do Europy,
+        # aby warstwa była lekka i nie obciążała renderowania mapy świata.
+        self.border_geometry = None
+        border_path = MAP_DIR / "country_borders.json"
+        if border_path.exists():
+            border_data = json.loads(border_path.read_text(encoding="utf-8"))
+            border_points = array("f")
+            for lon1, lat1, lon2, lat2 in border_data.get("segments", []):
+                for latitude, longitude in ((lat1, lon1), (lat2, lon2)):
+                    bx, by = mercator(latitude, longitude)
+                    border_points.extend((bx, by))
+            if border_points:
+                border_buffer = self.ctx.buffer(data=border_points.tobytes())
+                self.border_geometry = self.ctx.geometry(
+                    [gl.BufferDescription(border_buffer, "2f", ["in_position"])],
+                    mode=self.ctx.LINES,
+                )
 
     # --- układ współrzędnych ----------------------------------------------
     @property
@@ -175,6 +194,9 @@ class ChartView:
             for geometry, tint in self.layers:
                 self.program["tint"] = tint
                 geometry.render(self.program)
+            if self.border_geometry is not None:
+                self.program["tint"] = (0.82, 0.87, 0.80, 0.72)
+                self.border_geometry.render(self.program)
             self._draw_grid()
             self._draw_route()
             self._draw_ports()
