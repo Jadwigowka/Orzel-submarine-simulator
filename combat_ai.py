@@ -74,6 +74,9 @@ def advance_enemies(data: GameData, delta_time: float) -> None:
     if not math.isfinite(delta_time) or delta_time < 0:
         raise ValueError("Czas symulacji przeciwnika musi być nieujemny i skończony")
     reach = detection_range(data)
+    # Środek akwenu; przesuwa się tylko, gdy zmienia się port odniesienia.
+    area_x = float(data.campaign_state.get("area_x_nm", 0.0))
+    area_y = float(data.campaign_state.get("area_y_nm", 0.0))
     for contact in data.sonar_contacts:
         if contact.get("sunk"):
             contact["sunk_seconds"] = min(600.0, contact.get("sunk_seconds", 0.0) + delta_time)
@@ -97,8 +100,9 @@ def advance_enemies(data: GameData, delta_time: float) -> None:
         if alert <= 0:
             contact["speed"] = contact["patrol_speed"]
             # Na skraju akwenu jednostka zawraca ku jego środkowi.
-            if abs(contact["x_nm"]) > 45.0 or abs(contact["y_nm"]) > 21.0:
-                _steer(contact, _course_to(-contact["x_nm"], -contact["y_nm"]), delta_time)
+            off_x, off_y = contact["x_nm"] - area_x, contact["y_nm"] - area_y
+            if abs(off_x) > 45.0 or abs(off_y) > 21.0:
+                _steer(contact, _course_to(-off_x, -off_y), delta_time)
             continue
         to_x = contact.get("last_x_nm", contact["x_nm"]) - contact["x_nm"]
         to_y = contact.get("last_y_nm", contact["y_nm"]) - contact["y_nm"]

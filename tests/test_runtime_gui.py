@@ -1,6 +1,7 @@
 """Testy uruchomieniowe: prawdziwe okno, shadery i obsługa klawiszy GameView."""
 import unittest
 
+from world_map import PORTS
 from tests.gui_support import GuiTestCase
 
 try:
@@ -295,6 +296,85 @@ class TimeControlTests(GuiTestCase):
         self.draw()
         self.press(K.L, K.I, K.L)
         self.draw()
+
+
+class ChartTests(GuiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.data.sonar_contacts.clear()
+
+    def click(self, x, y):
+        self.event("on_mouse_press", x, y, 1, 0)
+        self.event("on_mouse_release", x, y, 1, 0)
+
+    def click_geo(self, latitude, longitude):
+        self.click(*self.view._open_chart().to_screen(latitude, longitude))
+
+    def targets(self):
+        return [p["name"] for p in self.data.campaign_state["navigation_route"] if not p.get("via")]
+
+    def test_route_is_plotted_edited_and_drawn(self):
+        self.press(K.M)
+        self.draw()
+        self.click_geo(*PORTS["Scapa Flow"][:2])
+        self.assertEqual(self.targets(), ["Scapa Flow"])
+        self.assertGreater(len(self.data.campaign_state["navigation_route"]), 1)
+        self.click_geo(52.0, 25.0)  # ląd
+        self.assertEqual(self.targets(), ["Scapa Flow"])
+        self.assertIn("lądzie", self.view.map_message)
+        self.click_geo(60.5, -2.0)
+        self.assertEqual(len(self.targets()), 2)
+        self.draw()
+        self.press(K.BACKSPACE)
+        self.assertEqual(self.targets(), ["Scapa Flow"])
+        self.press(K.DELETE)
+        self.assertEqual(self.data.campaign_state["navigation_route"], [])
+
+    def test_wheel_zooms_at_the_cursor_and_drag_pans_without_adding_points(self):
+        self.press(K.M)
+        chart = self.view._open_chart()
+        before = chart.to_geo(400, 300)
+        self.event("on_mouse_scroll", 400, 300, 0, 3)
+        self.assertAlmostEqual(chart.to_geo(400, 300)[0], before[0], places=6)
+        self.event("on_mouse_press", 400, 300, 1, 0)
+        self.event("on_mouse_drag", 460, 330, 60, 30, 1, 0)
+        self.event("on_mouse_release", 460, 330, 1, 0)
+        self.assertAlmostEqual(chart.to_geo(460, 330)[0], before[0], places=6)
+        self.assertEqual(self.data.campaign_state.get("navigation_route", []), [])
+        for scale in (0.0, 60000.0, 1e9):
+            chart.scale = scale
+            chart.center_on_ship()
+            self.draw()
+
+    def sail(self, port, hours):
+        self.press(K.M)
+        self.click_geo(*PORTS[port][:2])
+        if self.data.interior_systems["engines"] != "PRACUJĄ":
+            self.press(K.G)
+        self.press(K.P)
+        self.assertTrue(self.data.autopilot, self.view.map_message)
+        self.view.speed_level = 4
+        for _ in range(int(hours * 3600 / 2)):
+            self.view._navigate(2.0)
+            if not self.data.autopilot:
+                break
+        self.assertEqual(self.data.current_port, port, self.view.map_message)
+        self.assertEqual((self.data.position_x_nm, self.data.speed_level), (0.0, 0))
+
+    def test_autopilot_sails_to_neighbouring_ports_and_back(self):
+        for port in ("Hel", "Gdynia", "Gdańsk", "Gdynia"):
+            self.sail(port, 12)
+            self.press(K.M)
+
+    def test_autopilot_reaches_scapa_flow(self):
+        self.sail("Scapa Flow", 60)
+
+    def test_entering_another_port_by_hand_makes_it_current(self):
+        self.data.world_latitude, self.data.world_longitude = PORTS["Hel"][:2]
+        self.data.position_x_nm, self.data.position_y_nm = 9.4, 5.3
+        self.run_frames(0.2)
+        self.assertEqual(self.data.current_port, "Hel")
+        self.assertLess(abs(self.data.position_x_nm), 0.5)
 
 
 if __name__ == "__main__":

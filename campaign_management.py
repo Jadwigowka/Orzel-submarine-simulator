@@ -654,7 +654,8 @@ class PortManagementView(arcade.View):
         port = self.data.current_port or self.data.starting_port or "Gdynia"
         self.data.world_latitude, self.data.world_longitude = port_position(port)
         self.data.campaign_state.update(minefields=[], intel_reports=[], navigation_route=[],
-                                        navigation_route_index=0, has_left_port=False)
+                                        navigation_route_index=0, has_left_port=False,
+                                        area_x_nm=0.0, area_y_nm=0.0)
         self.data.world_waypoint_port = None
         self.data.ballast_level = 0.0
         self.data.campaign_state["mission_selected"] = True

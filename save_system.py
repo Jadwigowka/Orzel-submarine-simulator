@@ -87,6 +87,9 @@ def _clean_campaign_state(raw: dict) -> dict:
                            and _is_number(mine.get("x_nm")) and _is_number(mine.get("y_nm"))
                            and _is_number(mine.get("age_seconds", 0))
                            ] if isinstance(mines, list) else []
+    for key in ("area_x_nm", "area_y_nm"):
+        if key in state and not _is_number(state[key]):
+            del state[key]
     for key in ("mine_inventory", "mines_laid"):
         if key in state:
             if _is_number(state[key]):

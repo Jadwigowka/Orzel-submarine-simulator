@@ -10,7 +10,7 @@ import math
 from typing import Final
 
 from historical_data import commander_matches_boat
-from world_map import advance_position
+from world_map import advance_position, local_to_world
 
 
 @dataclass(frozen=True)
@@ -197,27 +197,27 @@ def _in_port_obstacle(x: float, y: float) -> bool:
     return any(x0 < x < x1 and y0 < y < y1 for x0, x1, y0, y1 in PORT_OBSTACLES)
 
 
-def autopilot_goal(data: GameData) -> tuple[float, float]:
+def autopilot_goal(data: GameData, goal: tuple[float, float] | None = None) -> tuple[float, float]:
     """Najbliższy punkt trasy; gdy na drodze leży port, omija go od północy lub południa."""
     x, y = data.position_x_nm, data.position_y_nm
-    goal_x, goal_y = data.waypoint_x_nm, data.waypoint_y_nm
-    x0, x1, y0, y1 = -0.60, 0.10, -0.68, 0.68
-    samples = max(2, int(math.hypot(goal_x - x, goal_y - y) / 0.05))
-    path = [(x + (goal_x - x) * i / samples, y + (goal_y - y) * i / samples) for i in range(samples + 1)]
-    crosses = any(
-        x0 < px < -0.02 and y0 < py < y1 for px, py in path
-    )
-    if not crosses:
-        # Pirs omijamy od strony morza, chyba że cel leży tuż przy nim.
-        if x < 0.25 and math.hypot(goal_x, goal_y) > 0.25 and (y + 0.026) * (goal_y + 0.026) < 0 \
-                and any(-0.12 < px < 0.12 and abs(py + 0.026) < 0.04 for px, py in path):
-            return 0.35, -0.026
-        return goal_x, goal_y
-    side = 0.80 if y + goal_y >= 0 else -0.80
-    if x < x0 and abs(y) < 0.75:
-        return -0.75, side
-    # Wzdłuż boku portu, na stronę, po której leży cel.
-    return (0.20 if goal_x > -0.3 else -0.75), side
+    goal_x, goal_y = goal if goal is not None else (data.waypoint_x_nm, data.waypoint_y_nm)
+    x0, y0, y1 = -0.60, -0.68, 0.68
+
+    def path(to_x, to_y):
+        samples = max(2, int(math.hypot(to_x - x, to_y - y) / 0.02))
+        return [(x + (to_x - x) * i / samples, y + (to_y - y) * i / samples) for i in range(samples + 1)]
+
+    if any(x0 < px < -0.02 and y0 < py < y1 for px, py in path(goal_x, goal_y)):
+        side = 0.80 if y + goal_y >= 0 else -0.80
+        if x < x0 and abs(y) < 0.75:
+            return -0.75, side
+        # Wzdłuż boku portu, na stronę, po której leży cel.
+        goal_x, goal_y = (0.20 if goal_x > -0.3 or abs(y) < 0.72 else -0.75), side
+    # Pirs omijamy od strony morza, chyba że cel leży tuż przy nim.
+    if x < 0.25 and math.hypot(goal_x, goal_y) > 0.25 and (y + 0.026) * (goal_y + 0.026) < 0 \
+            and any(-0.12 < px < 0.12 and abs(py + 0.026) < 0.04 for px, py in path(goal_x, goal_y)):
+        return 0.35, -0.026
+    return goal_x, goal_y
 
 
 def advance_navigation(
@@ -254,8 +254,7 @@ def advance_navigation(
         heading = math.radians(data.heading_degrees)
         new_x = data.position_x_nm + math.cos(heading) * distance_nm
         new_y = data.position_y_nm - math.sin(heading) * distance_nm
-        if (not getattr(data, "world_waypoint_port", None)
-                and _in_port_obstacle(new_x, new_y)
+        if (_in_port_obstacle(new_x, new_y)
                 and not _in_port_obstacle(data.position_x_nm, data.position_y_nm)):
             data.speed_level = 0
             data.autopilot = False
@@ -402,8 +401,11 @@ def teleport_near_nearest_enemy(data: GameData, distance_m: float = 75.0) -> tup
     else:
         dx, dy = dx / current_distance, dy / current_distance
     offset_nm = distance_m / 1852.0
-    data.position_x_nm = float(target["x_nm"]) + dx * offset_nm
-    data.position_y_nm = float(target["y_nm"]) + dy * offset_nm
+    new_x = float(target["x_nm"]) + dx * offset_nm
+    new_y = float(target["y_nm"]) + dy * offset_nm
+    if data.world_latitude is not None and data.world_longitude is not None:
+        data.world_latitude, data.world_longitude = local_to_world(data, new_x, new_y)
+    data.position_x_nm, data.position_y_nm = new_x, new_y
     data.current_port = None
     data.depth = 0.0
     data.ballast_level = 0.0
