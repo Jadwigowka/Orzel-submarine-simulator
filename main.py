@@ -7,7 +7,7 @@ from arcade import shape_list
 from pyglet.graphics import Batch
 from submarine_3d import Submarine3DRenderer
 from submarine_interior import SubmarineInteriorRenderer
-from game_core import GameData, autopilot_goal, compass_degrees, current_max_speed, intercept_solution, advance_navigation, advance_systems, advance_sonar, advance_torpedoes, fire_deck_gun, set_engine_state, set_propulsion_mode, set_sonar_mode, trigger_active_sonar, select_sonar_target, fire_torpedo
+from game_core import GameData, autopilot_goal, compass_degrees, current_max_speed, intercept_solution, advance_navigation, advance_systems, advance_sonar, advance_torpedoes, fire_deck_gun, set_engine_state, set_propulsion_mode, set_sonar_mode, trigger_active_sonar, select_sonar_target, fire_torpedo, teleport_near_nearest_enemy
 from combat_ai import (PORT_RADIUS_NM, PORT_SAFE_ZONE_NM, advance_enemies, is_hunted,
                        mission_status, objective_text, port_distance, service_in_port)
 from historical_data import HISTORICAL_COMMANDERS, commander_matches_boat
@@ -965,6 +965,9 @@ class GameView(arcade.View):
                 self.data.speed_level = 0
                 self.data.autopilot = False
                 self._notify("CHEAT: awaryjne wynurzenie i zatrzymanie okrętu.")
+            elif symbol == arcade.key.KEY_8:
+                success, message = teleport_near_nearest_enemy(self.data, 75.0)
+                self._notify("CHEAT: " + message)
             return
         if symbol == arcade.key.F2:
             self.cheats_open = True
@@ -1635,6 +1638,7 @@ class GameView(arcade.View):
             "5  Uzupełnij amunicję torpedową i działa",
             "6  Teleportuj okręt do Scapa Flow",
             "7  Awaryjnie wynurz i zatrzymaj okręt",
+            "8  Teleportuj 75 m od najbliższej wrogiej eskorty (limit 100 m)",
         )
         for index, label in enumerate(options):
             arcade.draw_text(label, 365, 465 - index * 39, UI_COLORS["text"], 14)
