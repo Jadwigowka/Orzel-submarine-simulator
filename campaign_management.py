@@ -404,7 +404,9 @@ def advance_crew(data, delta_time: float) -> None:
         data.crew_morale = max(0, data.crew_morale - delta_time * 0.01)
         return
     at_sea = (abs(data.position_x_nm) + abs(data.position_y_nm)) > 0.5
-    food_clock = float(state.get("food_clock", 0.0)) + delta_time / 60.0
+    food_clock = float(state.get("food_clock", 0.0))
+    if at_sea:
+        food_clock += delta_time / 60.0
     while food_clock >= 60.0:
         food_clock -= 60.0
         ration_cost = max(1, (len(members) + 29) // 30)
@@ -423,6 +425,8 @@ def advance_crew(data, delta_time: float) -> None:
             member["morale"] = max(5, float(member.get("morale", 70)) - delta_time * 0.0003)
         elif not at_sea and member.get("morale", 100) < 100:
             member["morale"] = min(100, float(member.get("morale", 70)) + delta_time * 0.00015)
+        if data.oxygen_percent <= 0:
+            member["morale"] = max(5, float(member.get("morale", 70)) - delta_time * 0.0002)
         if member["fatigue"] > 95 and member["morale"] < 20:
             member["health"] = max(0, float(member.get("health", 100)) - delta_time * 0.00002)
     data.crew_morale = sum(float(member.get("morale", 0)) for member in members) / len(members)
