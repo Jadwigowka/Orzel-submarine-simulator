@@ -1,0 +1,100 @@
+import unittest
+
+from game_core import GameData, current_max_speed
+from campaign_management import (
+    advance_crew,
+    buy_supply,
+    choose_mission,
+    crew_members,
+    crew_readiness,
+    ensure_campaign_data,
+    hire_member,
+    promote_member,
+    record_mission,
+    repair_system,
+    treat_crew,
+)
+
+
+class CampaignManagementTests(unittest.TestCase):
+    def make_game(self):
+        data = GameData()
+        data.set_boat("orzel")
+        data.captain = "Jan Grudziński"
+        ensure_campaign_data(data)
+        return data
+
+    def test_initial_roster_respects_ship_complement(self):
+        data = self.make_game()
+        total, officers, morale = crew_readiness(data)
+        self.assertGreater(total, 0)
+        self.assertLessEqual(total, data.crew_capacity)
+        self.assertEqual(officers, data.officer_capacity)
+        self.assertGreaterEqual(morale, 0)
+
+    def test_recruit_sailor_and_enforce_capacity(self):
+        data = self.make_game()
+        before = len(crew_members(data))
+        ok, _ = hire_member(data, officer=False)
+        self.assertTrue(ok)
+        self.assertEqual(len(crew_members(data)), before + 1)
+        data.crew_capacity = len(crew_members(data))
+        ok, _ = hire_member(data, officer=False)
+        self.assertFalse(ok)
+
+    def test_officer_capacity_is_enforced(self):
+        data = self.make_game()
+        ok, message = hire_member(data, officer=True)
+        self.assertFalse(ok)
+        self.assertIn("etat", message)
+
+    def test_promotion_requires_an_open_officer_post(self):
+        data = self.make_game()
+        sailor = next(member for member in crew_members(data) if not member["officer"])
+        ok, _ = promote_member(data, sailor["id"])
+        self.assertFalse(ok)
+        data.officer_capacity += 1
+        ok, _ = promote_member(data, sailor["id"])
+        self.assertTrue(ok)
+        self.assertTrue(data.crew[sailor["id"]]["officer"])
+
+    def test_supplies_and_workshop_repairs(self):
+        data = self.make_game()
+        data.campaign_state["maintenance"]["Silniki diesla"] = 50
+        ok, _ = buy_supply(data, "spare_parts")
+        self.assertTrue(ok)
+        ok, _ = repair_system(data, "Silniki diesla")
+        self.assertTrue(ok)
+        self.assertEqual(data.campaign_state["maintenance"]["Silniki diesla"], 85)
+
+    def test_mission_selection_and_report_reward(self):
+        data = self.make_game()
+        ok, _ = choose_mission(data, "patrol")
+        self.assertTrue(ok)
+        self.assertFalse(data.campaign_state["mission_selected"])
+        record_mission(data, "WON")
+        self.assertEqual(data.campaign_state["missions_completed"], 1)
+        self.assertEqual(data.campaign_state["mission_history"][-1]["mission"], "Patrol bojowy")
+        self.assertEqual(data.money, 4950)
+
+    def test_food_consumption_and_medical_treatment(self):
+        data = self.make_game()
+        food_before = data.campaign_state["supplies"]["food"]
+        advance_crew(data, 3600)
+        self.assertEqual(data.campaign_state["supplies"]["food"], food_before - 2)
+        member = crew_members(data)[0]
+        member["health"] = 50
+        ok, _ = treat_crew(data)
+        self.assertTrue(ok)
+        self.assertEqual(member["health"], 75)
+
+    def test_engine_maintenance_changes_performance(self):
+        data = self.make_game()
+        healthy = current_max_speed(data)
+        data.campaign_state["maintenance"]["Silniki diesla"] = 50
+        damaged = current_max_speed(data)
+        self.assertLess(damaged, healthy)
+
+
+if __name__ == "__main__":
+    unittest.main()
