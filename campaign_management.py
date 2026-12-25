@@ -342,14 +342,16 @@ def service_ship(data, action: str) -> tuple[bool, str]:
     ensure_campaign_data(data)
     if action == "hull":
         missing = int(100 - data.hull_integrity)
-        cost = missing * 10
-        if not missing:
+        flooding = int(data.flooding_percent)
+        cost = missing * 10 + flooding * 3
+        if not missing and not flooding:
             return False, "Kadłub nie wymaga naprawy."
         if data.money < cost:
-            return False, f"Naprawa kadłuba wymaga {cost} zł."
+            return False, f"Naprawa kadłuba i odpompowanie wody wymagają {cost} zł."
         data.money -= cost
         data.hull_integrity = 100
-        return True, f"Kadłub naprawiony. Koszt: {cost} zł."
+        data.flooding_percent = 0
+        return True, f"Kadłub naprawiony, zalanie usunięte. Koszt: {cost} zł."
     if action == "fuel":
         missing = int(100 - data.fuel_percent)
         cost = missing * 4
