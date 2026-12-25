@@ -301,6 +301,39 @@ def choose_mission(data, mission_id: str) -> tuple[bool, str]:
     return True, f"Wybrano rozkaz: {MISSIONS[mission_id]['name']}."
 
 
+def advance_crew(data, delta_time: float) -> None:
+    """Zużycie żywności, zmęczenie i morale w czasie symulacji."""
+    ensure_campaign_data(data)
+    if delta_time <= 0:
+        return
+    state = data.campaign_state
+    members = crew_members(data)
+    if not members:
+        data.crew_morale = max(0, data.crew_morale - delta_time * 0.01)
+        return
+    at_sea = (abs(data.position_x_nm) + abs(data.position_y_nm)) > 0.5
+    food_clock = float(state.get("food_clock", 0.0)) + delta_time / 60.0
+    while food_clock >= 60.0:
+        food_clock -= 60.0
+        ration_cost = max(1, (len(members) + 29) // 30)
+        food = int(state["supplies"].get("food", 0))
+        if food >= ration_cost:
+            state["supplies"]["food"] = food - ration_cost
+        else:
+            state["supplies"]["food"] = 0
+            for member in members:
+                member["morale"] = max(5, int(member.get("morale", 70)) - 3)
+    state["food_clock"] = food_clock
+    for member in members:
+        fatigue = float(member.get("fatigue", 0))
+        member["fatigue"] = max(0, min(100, fatigue + delta_time * (0.0007 if at_sea else -0.002)))
+        if member["fatigue"] > 70:
+            member["morale"] = max(5, int(member.get("morale", 70)) - delta_time * 0.0003)
+        elif not at_sea and member.get("morale", 100) < 100:
+            member["morale"] = min(100, float(member.get("morale", 70)) + delta_time * 0.00015)
+    data.crew_morale = sum(float(member.get("morale", 0)) for member in members) / len(members)
+
+
 def record_mission(data, outcome: str) -> None:
     ensure_campaign_data(data)
     state = data.campaign_state
@@ -358,10 +391,10 @@ class PortManagementView(arcade.View):
         if officers < min(2, self.data.officer_capacity):
             self._notify(False, "Rejs wymaga co najmniej dwóch oficerów.")
             return
-        wages = sum(int(member.get("salary", 0)) for member in crew_members(self.data))
+        wages = max(1, round(sum(int(member.get("salary", 0)) for member in crew_members(self.data)) * 0.1))
         if self.data.money >= wages:
             self.data.money -= wages
-            wage_message = f"Rozliczono żołd: {wages} zł."
+            wage_message = f"Rozliczono żołd za rejs: {wages} zł."
         else:
             for member in crew_members(self.data):
                 member["morale"] = max(10, int(member.get("morale", 80)) - 12)
