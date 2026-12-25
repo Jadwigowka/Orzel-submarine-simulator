@@ -122,6 +122,7 @@ def ensure_campaign_data(data) -> None:
         if not isinstance(member, dict) or "role" not in member:
             del data.crew[member_id]
             continue
+        member.setdefault("id", str(member_id))
         member.setdefault("name", "Nieznany marynarz")
         member.setdefault("rank", "Marynarz")
         member.setdefault("salary", 25)
@@ -129,6 +130,11 @@ def ensure_campaign_data(data) -> None:
         member.setdefault("officer", False)
         member.setdefault("experience", 0)
         member.setdefault("skill", 45)
+        try:
+            member["experience"] = max(0, int(member["experience"]))
+        except (TypeError, ValueError):
+            member["experience"] = 0
+        member["officer"] = bool(member["officer"])
         member.setdefault("morale", 75)
         member.setdefault("fatigue", 0)
         member.setdefault("health", 100)
@@ -224,7 +230,12 @@ def hire_member(data, officer: bool = False) -> tuple[bool, str]:
     state = data.campaign_state
     index = int(state.get("next_member_id", len(members) + 1))
     member_id = f"crew-{index:03d}"
+    while member_id in data.crew:
+        index += 1
+        member_id = f"crew-{index:03d}"
     name = f"{FIRST_NAMES[(index * 3) % len(FIRST_NAMES)]} {LAST_NAMES[(index * 7) % len(LAST_NAMES)]}"
+    if index > len(FIRST_NAMES):
+        name += f" {index}"
     data.crew[member_id] = _new_member(member_id, name, rank, role, salary, specialty, officer)
     state["next_member_id"] = index + 1
     data.money -= cost
@@ -639,7 +650,7 @@ class PortManagementView(arcade.View):
                     f"  •  Umiej. {member.get('skill', 0)}%  •  Morale {member.get('morale', 0)}%"
                     f"  •  Pensja {member.get('salary', 0)} zł",
                     520, y + 3, MUTED, 11)
-            arcade.draw_text("Pensje są rozliczane przy rozpoczęciu kolejnego dnia kampanii.",
+            arcade.draw_text("Żołd jest rozliczany przy rozpoczęciu kolejnego rejsu.",
                              42, 170, MUTED, 11)
         elif self.tab == "supplies":
             arcade.draw_text("MAGAZYN I ZAOPATRZENIE", 42, 515, TEXT, 18, bold=True)
