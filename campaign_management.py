@@ -404,6 +404,18 @@ def advance_crew(data, delta_time: float) -> None:
         data.crew_morale = max(0, data.crew_morale - delta_time * 0.01)
         return
     at_sea = (abs(data.position_x_nm) + abs(data.position_y_nm)) > 0.5
+    if at_sea:
+        maintenance = state["maintenance"]
+        if data.interior_systems.get("engines") == "PRACUJĄ":
+            engine = "Silniki elektryczne" if data.electric_motor or data.depth > 1.0 else "Silniki diesla"
+            wear = delta_time * (0.000004 + 0.00001 * max(0, min(4, data.speed_level)))
+            maintenance[engine] = max(0.0, maintenance[engine] - wear)
+        if data.depth > 1.0 or data.electric_motor:
+            maintenance["Akumulatory"] = max(0.0, maintenance["Akumulatory"] - delta_time * 0.000003)
+        if data.sonar_mode == "PASSIVE":
+            maintenance["Hydrofony"] = max(0.0, maintenance["Hydrofony"] - delta_time * 0.000002)
+        if data.interior_systems.get("periscope") == "PODNIESIONY":
+            maintenance["Peryskop"] = max(0.0, maintenance["Peryskop"] - delta_time * 0.000002)
     food_clock = float(state.get("food_clock", 0.0))
     if at_sea:
         food_clock += delta_time / 60.0
