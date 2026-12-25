@@ -864,7 +864,7 @@ class GameView(arcade.View):
         if self.renderer is None and self.renderer_error is None:
             try:
                 self.renderer = Submarine3DRenderer(
-                    self.window, self.data.type or "Orzeł", self.data.starting_port or "Gdynia")
+                    self.window, self.data.type or "Orzeł", self.data.current_port or self.data.starting_port or "Gdynia")
             except Exception as error:
                 self.renderer_error = str(error)
                 print(f"Nie udało się uruchomić renderera 3D: {error}")
@@ -1105,14 +1105,13 @@ class GameView(arcade.View):
         longitude = (x - left) / (right - left) * 360.0 - 180.0
         nearest = min(
             PORTS,
-            key=lambda name: math.hypot(
-                (PORTS[name][0] - latitude) * 3.5,
-                (PORTS[name][1] - longitude) * math.cos(math.radians(latitude)),
-            ),
+            key=lambda name: distance_and_bearing(
+                latitude, longitude, PORTS[name][0], PORTS[name][1]
+            )[0],
         )
         port_lat, port_lon, _ = PORTS[nearest]
         distance, _ = distance_and_bearing(latitude, longitude, port_lat, port_lon)
-        if distance <= 45.0:
+        if distance <= 35.0:
             self.data.world_waypoint_port = nearest
             self.data.waypoint_x_nm = None
             self.data.waypoint_y_nm = None
@@ -1323,7 +1322,8 @@ class GameView(arcade.View):
             target_info = "Wybierz port na mapie, aby wyznaczyć trasę."
         arcade.draw_text(
             f"OKRĘT: {self.data.boat}  |  POZYCJA: {self.data.current_port or 'MORZE'}  |  "
-            f"{self.data.world_latitude:.2f}°N  {self.data.world_longitude:.2f}°E",
+            f"{abs(self.data.world_latitude):.2f}°{'N' if self.data.world_latitude >= 0 else 'S'}  "
+            f"{abs(self.data.world_longitude):.2f}°{'E' if self.data.world_longitude >= 0 else 'W'}",
             WIDTH // 2, 645, UI_COLORS["muted"], 11, anchor_x="center"
         )
         arcade.draw_text(target_info, WIDTH // 2, 61, (255, 220, 145, 255), 12, anchor_x="center")
