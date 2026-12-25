@@ -33,6 +33,31 @@ PORTS = {
     "Konstanca": (44.1598, 28.6348, "Rumunia"),
 }
 
+# Historycznie istotne bazy i kotwicowiska morskie Europy; status zależy od daty kampanii.
+NAVAL_BASES = {
+    "Scapa Flow": (58.9630, -2.9650, "Wielka Brytania", "ALLIED", "Główna baza Home Fleet"),
+    "Loch Ewe": (57.8650, -5.6900, "Wielka Brytania", "ALLIED", "Kotwicowisko konwojów"),
+    "Rosyth": (56.0340, -3.4380, "Wielka Brytania", "ALLIED", "Stocznia i baza floty"),
+    "Portsmouth": (50.8198, -1.0880, "Wielka Brytania", "ALLIED", "Baza Royal Navy"),
+    "Plymouth": (50.3755, -4.1427, "Wielka Brytania", "ALLIED", "Baza Royal Navy"),
+    "Gibraltar": (36.1408, -5.3536, "Wielka Brytania", "ALLIED", "Baza i kontrola cieśniny"),
+    "Malta": (35.8992, 14.5141, "Wielka Brytania", "ALLIED", "Baza śródziemnomorska"),
+    "Aleksandria": (31.2001, 29.9187, "Egipt", "ALLIED", "Baza Floty Śródziemnomorskiej"),
+    "Brest": (48.3904, -4.4861, "Francja", "AXIS", "Baza U-Boot po 1940 r."),
+    "Lorient": (47.7483, -3.3661, "Francja", "AXIS", "Baza U-Boot i bunkry"),
+    "Saint-Nazaire": (47.2735, -2.2138, "Francja", "AXIS", "Baza U-Boot"),
+    "Bordeaux": (44.8378, -0.5792, "Francja", "AXIS", "Baza BETASOM"),
+    "Kiel": (54.3233, 10.1228, "Niemcy", "AXIS", "Baza Kriegsmarine"),
+    "Wilhelmshaven": (53.5323, 8.1069, "Niemcy", "AXIS", "Główna baza Kriegsmarine"),
+    "Bergen": (60.3913, 5.3221, "Norwegia", "AXIS", "Baza morska po 1940 r."),
+    "Trondheim": (63.4305, 10.3951, "Norwegia", "AXIS", "Baza i schrony U-Boot"),
+    "Narvik": (68.4385, 17.4273, "Norwegia", "AXIS", "Port strategiczny"),
+    "Gdynia": (54.5189, 18.5305, "Polska", "ALLIED", "Polska baza morska przed 1939 r."),
+    "Tallinn": (59.4370, 24.7536, "Estonia", "SOVIET", "Baza Floty Bałtyckiej"),
+    "Kronsztad": (59.9917, 29.7667, "ZSRR", "SOVIET", "Baza Floty Bałtyckiej"),
+    "Konstanca": (44.1598, 28.6348, "Rumunia", "AXIS", "Baza na Morzu Czarnym"),
+}
+
 # Uproszczone obrysy kontynentów w stopniach długości i szerokości.
 LAND_POLYGONS = (
     ((-168,72),(-145,70),(-130,55),(-124,48),(-117,32),(-105,23),(-97,18),(-83,9),(-78,25),(-80,31),(-75,40),(-67,47),(-58,52),(-60,60),(-78,70),(-105,74),(-135,72)),
