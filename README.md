@@ -161,7 +161,7 @@ When the submarine is stopped, surfaced and within 0.5 nm of its home port, pres
 
 - **Crew:** an initial roster of sailors and officers, recruitment, officer vacancies, promotions and dismissals. Crew members have rank, post, salary, skill, morale, fatigue and health.
 - **Supplies:** food, spare parts, medical kits and torpedo replenishment.
-- **Workshop:** repairs for the hull, fuel, batteries and individual ship systems. System condition and specialist mechanics affect available speed.
+- **Workshop:** repairs for the hull and flooding, plus fuel, batteries, oxygen and individual ship systems. System condition and specialist crew affect speed, sonar, navigation and torpedo operation.
 - **Orders:** choose a convoy attack, patrol or reconnaissance contract, read its briefing and explicitly confirm departure.
 - **Reports:** completed missions, rewards, crew count and hull condition.
 
