@@ -306,6 +306,10 @@ def from_dict(payload: Any) -> GameData:
         sunk = contact.get("sunk", False)
         if not isinstance(sunk, bool):
             raise SaveError("Nieprawidłowy stan zatopienia kontaktu.")
+        clean["identified"] = contact.get("identified") is True
+        for field in ("range_nm", "bearing"):
+            if field in contact:
+                clean[field] = max(0.0, _finite_number(contact[field], f"sonar_contacts.{field}"))
         for field in ("alert_seconds", "cooldown_seconds", "sunk_seconds", "patrol_speed",
                       "last_x_nm", "last_y_nm"):
             if field in contact:

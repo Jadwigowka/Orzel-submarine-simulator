@@ -19,7 +19,8 @@ from historical_data import HISTORICAL_COMMANDERS, commander_matches_boat
 from save_system import save_game, load_game, SaveError, MAX_CAPTAIN_LENGTH
 from campaign_management import PortManagementView, ensure_campaign_data, record_mission, advance_crew
 from world_simulation import advance_world, world_report, log_event
-from periscope import PeriscopeView, can_use_periscope
+from periscope import (PeriscopeView, can_use_periscope, compass_bearing, contact_bearing, contact_type_known,
+                       measure_range, MAX_FOV_DEGREES)
 from mine_warfare import ensure_mine_inventory, advance_minefields
 from world_map import (PORTS, NAVAL_BASES, LAND_POLYGONS, ensure_world_position, port_position, distance_and_bearing,
                        ensure_campaign_calendar, advance_campaign_calendar, naval_bases_for_campaign)
@@ -114,6 +115,21 @@ class TextLayer:
                 item.text = ""
         self.used.clear()
         self.batch.draw()
+
+
+KIND_NAMES = {"MERCHANT": "statek handlowy", "ESCORT": "okręt eskortowy"}
+
+
+def contact_kind(contact):
+    return KIND_NAMES[contact["kind"]] if contact_type_known(contact) else "typ nieznany"
+
+
+def contact_color(contact, selected=False):
+    if selected:
+        return (255, 220, 125, 255)
+    if not contact_type_known(contact):
+        return (220, 225, 230, 255)
+    return (255, 120, 100, 255) if contact["kind"] == "ESCORT" else (130, 235, 180, 255)
 
 
 def draw_button_group(*buttons):
@@ -1062,6 +1078,26 @@ class GameView(arcade.View):
             self._notify("Powrót do wnętrza okrętu.")
         elif symbol == arcade.key.R:
             self.periscope_view.reset()
+        elif symbol == arcade.key.T:
+            contact = self._use_rangefinder()
+            if contact:
+                self.data.selected_target_id = contact["id"]
+                self._say(f"CEL WYBRANY: {contact['id']}")
+        elif symbol == arcade.key.U:
+            self._command("tubes_arm")
+        elif symbol == arcade.key.SPACE:
+            self._command("torpedo_fire")
+
+    def _use_rangefinder(self):
+        """Pomiar w celowniku: namiar, odległość i typ trafiają do śledzenia kontaktów."""
+        result = measure_range(self.data, self.periscope_view)
+        if result is None:
+            self._notify("DALMIERZ: naprowadź celownik na jednostkę.")
+            return None
+        contact, distance, identified = result
+        self._notify(f"DALMIERZ: {contact['id']}, namiar {contact['bearing']:03.0f}°, odległość {distance:.1f} Mm, "
+                     + (KIND_NAMES[contact['kind']] if identified else "typ nierozpoznany — zwiększ powiększenie"))
+        return contact
 
     def _enter_periscope(self):
         station = self.interior_renderer.nearby_station()
@@ -1299,6 +1335,8 @@ class GameView(arcade.View):
                         self.help_tab = index
         elif self.map_active:
             self._map_click(x, y)
+        elif self.periscope_active:
+            self._use_rangefinder()
         elif interior and interior.inventory_open:
             for left, command in ((395, "use_medkit"), (645, "use_repair_kit")):
                 if left <= x <= left + 240 and 200 <= y <= 236:
@@ -1796,35 +1834,70 @@ class GameView(arcade.View):
             add(label, 365, 465 - index * 33, UI_COLORS["text"], 14)
         add("F2 lub ESC — zamknij menu", WIDTH // 2, 190, UI_COLORS["muted"], 12, anchor_x="center")
 
+    def _periscope_mask(self):
+        """Czarna przesłona wokół okrągłego pola widzenia; budowana raz."""
+        key = (self.window, "periscope-mask")
+        if key not in _box_cache:
+            cx, cy, radius, black = WIDTH / 2, HEIGHT / 2, 318, (4, 6, 8, 255)
+            points = []
+            for step in range(96):
+                corners = []
+                for angle in (math.tau * step / 96, math.tau * (step + 1) / 96):
+                    direction = math.cos(angle), math.sin(angle)
+                    corners.append(((cx + direction[0] * radius, cy + direction[1] * radius),
+                                    (cx + direction[0] * 900, cy + direction[1] * 900)))
+                (a, b), (c, d) = corners
+                points += [a, b, d, a, d, c]
+            shape = shape_list.ShapeElementList()
+            shape.append(shape_list.create_triangles_filled_with_colors(points, [black] * len(points)))
+            _box_cache[key] = shape
+        return _box_cache[key]
+
     def draw_periscope_overlay(self):
-        """Optyczna ramka peryskopu, podziałka namiaru i celownik."""
+        """Okular: przesłona, ruchoma skala namiaru, celownik i ostatni pomiar."""
         cx, cy = WIDTH // 2, HEIGHT // 2
-        radius = 302
-        arcade.draw_circle_outline(cx, cy, radius, (8, 13, 16, 255), 20)
-        arcade.draw_circle_outline(cx, cy, radius - 13, (190, 205, 190, 210), 2)
-        for degrees in range(0, 360, 10):
-            angle = math.radians(degrees - 90)
-            inner = radius - (35 if degrees % 30 == 0 else 23)
-            outer = radius - 8
-            x1, y1 = cx + math.cos(angle) * inner, cy + math.sin(angle) * inner
-            x2, y2 = cx + math.cos(angle) * outer, cy + math.sin(angle) * outer
-            arcade.draw_line(x1, y1, x2, y2, (210, 220, 205, 220), 2 if degrees % 30 == 0 else 1)
-        arcade.draw_line(cx - 72, cy, cx - 18, cy, (225, 225, 205, 230), 2)
-        arcade.draw_line(cx + 18, cy, cx + 72, cy, (225, 225, 205, 230), 2)
-        arcade.draw_line(cx, cy - 72, cx, cy - 18, (225, 225, 205, 230), 2)
-        arcade.draw_line(cx, cy + 18, cx, cy + 72, (225, 225, 205, 230), 2)
-        arcade.draw_circle_outline(cx, cy, 9, (225, 225, 205, 230), 2)
-        bearing = (self.data.heading_degrees + self.periscope_view.yaw_degrees) % 360.0
-        draw_panel(390, 654, 500, 42)
-        arcade.draw_text(
-            f"PERYSKOP OPTYCZNY  |  NAMIAR {bearing:03.0f}°  |  POWIĘKSZENIE {18.0 / self.periscope_view.fov_degrees:.1f}x",
-            cx, 668, UI_COLORS["text"], 12, anchor_x="center", bold=True
-        )
-        draw_panel(360, 12, 560, 38)
-        arcade.draw_text(
-            "MYSZ: OBRÓT  |  KÓŁKO: ZOOM  |  P / ESC: POWRÓT DO WNĘTRZA",
-            cx, 25, UI_COLORS["muted"], 10, anchor_x="center"
-        )
+        view, data, add = self.periscope_view, self.data, self.labels.add
+        line = (225, 225, 205, 230)
+        bearing = compass_bearing(data.heading_degrees, view.yaw_degrees)
+        focal = cy / math.tan(math.radians(view.fov_degrees) / 2)
+        # Skala przesuwa się razem z obrazem: kreska wskazuje prawdziwy namiar.
+        step = 1 if view.fov_degrees < 10 else 2
+        ticks = []
+        for index, degrees in enumerate(range(math.ceil((bearing - 20) / step) * step, int(bearing + 20) + 1, step)):
+            x = cx + focal * math.tan(math.radians(degrees - bearing))
+            if abs(x - cx) > 235:
+                continue
+            major = degrees % (5 * step) == 0
+            ticks += [(x, 150), (x, 168 if major else 159)]
+            if major:
+                add(f"{degrees % 360:03d}", x, 132, line, 10, anchor_x="center", key=("tick", degrees % 360))
+        ticks += [(cx - 72, cy), (cx - 14, cy), (cx + 14, cy), (cx + 72, cy),
+                  (cx, cy - 72), (cx, cy - 14), (cx, cy + 14), (cx, cy + 72), (cx, 150), (cx, 178)]
+        arcade.draw_lines(ticks, line, 1.5)
+        for contact in data.sonar_contacts:
+            if "range_nm" not in contact or contact.get("sunk") or not contact.get("detected"):
+                continue
+            point = self.renderer.project(contact["x_nm"], contact["y_nm"], 3.0)
+            if point and math.hypot(point[0] - cx, point[1] - cy) < 290:
+                color = contact_color(contact, contact["id"] == data.selected_target_id)
+                add(f"{contact['id']}  {contact['range_nm']:.1f} Mm", point[0], point[1] + 8, color, 11,
+                    anchor_x="center", key=("seen", contact["id"]))
+        self._periscope_mask().draw()
+        arcade.draw_circle_outline(cx, cy, 318, (110, 120, 112, 255), 3, num_segments=96)
+        add(f"NAMIAR {bearing:05.1f}°   (względny {view.yaw_degrees:+.0f}°)", 24, 680, UI_COLORS["text"], 13, bold=True, key="p-bearing")
+        add(f"POWIĘKSZENIE {MAX_FOV_DEGREES / view.fov_degrees:.1f}x", 24, 656, UI_COLORS["muted"], 12, key="p-zoom")
+        add(f"KURS OKRĘTU {compass_degrees(data.heading_degrees):03.0f}°", 24, 634, UI_COLORS["muted"], 12, key="p-course")
+        add(f"ZANURZENIE {data.depth:.0f} m / 12 m", 24, 612, UI_COLORS["muted"], 12, key="p-depth")
+        add(f"WYRZUTNIE: {data.interior_systems['torpedoes']}", 1256, 680, UI_COLORS["text"], 12, anchor_x="right", key="p-tubes")
+        add(f"CEL: {data.selected_target_id or 'brak'}", 1256, 656, UI_COLORS["muted"], 12, anchor_x="right", key="p-target")
+        for index, hint in enumerate(("Mysz — obrót", "Kółko — zoom", "LPM — dalmierz", "T — wybierz cel",
+                                      "U — uzbrój", "SPACJA — torpeda", "P / ESC — powrót")):
+            add(hint, 24, 160 - index * 21, UI_COLORS["muted"], 11, key=("p-hint", index))
+        self._draw_alerts(560)
+        if self.notice_timer > 0:
+            text, size = fit_text(self.notice, 13, 900)
+            add(text, cx, 20, (255, 220, 145, 255), size, anchor_x="center", bold=True, key="p-notice")
+        self.labels.draw()
 
     def _render_sea(self, periscope=False):
         """Scena zewnętrzna 3D; ten sam stan pogody dla kamery i peryskopu."""
@@ -1975,11 +2048,8 @@ class GameView(arcade.View):
                 reports[-1]["text"] if reports else "Brak meldunków wywiadu.")
 
     def _contact_line(self, contact):
-        dx = contact["x_nm"] - self.data.position_x_nm
-        dy = contact["y_nm"] - self.data.position_y_nm
-        bearing = math.degrees(math.atan2(dx, dy)) % 360.0
-        kind = {"MERCHANT": "statek", "ESCORT": "eskorta"}[contact["kind"]]
-        return f"{contact['id']} {kind} {bearing:03.0f}° {math.hypot(dx, dy):.1f} Mm"
+        bearing, distance = contact_bearing(self.data, contact)
+        return f"{contact['id']} {contact_kind(contact)} {bearing:03.0f}° {distance:.1f} Mm"
 
     def draw_interior_hud(self):
         interior, data = self.interior_renderer, self.data
@@ -2076,9 +2146,7 @@ class GameView(arcade.View):
             if point is None:
                 continue
             x, y = point
-            color = (255, 120, 100, 255) if contact["kind"] == "ESCORT" else (130, 235, 180, 255)
-            if contact["id"] == self.data.selected_target_id:
-                color = (255, 220, 125, 255)
+            color = contact_color(contact, contact["id"] == self.data.selected_target_id)
             distance = math.hypot(contact["x_nm"] - self.data.position_x_nm, contact["y_nm"] - self.data.position_y_nm)
             arcade.draw_triangle_filled(x, y + 4, x - 6, y + 14, x + 6, y + 14, color)
             self.labels.add(f"{contact['id']}  {distance:.1f} Mm", x, y + 18, color, 11, anchor_x="center", key=contact["id"])

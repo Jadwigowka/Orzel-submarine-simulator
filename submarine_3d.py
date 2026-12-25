@@ -287,10 +287,9 @@ class Submarine3DRenderer:
         boat_y = -min(max(float(depth_m), 0.0) / ship_models.METERS_PER_UNIT, 14.0)
 
         if periscope:
-            look_angle = angle + math.radians(periscope_yaw)
+            # Głowica wystaje kilka metrów nad wodę, niezależnie od zanurzenia do 12 m.
             forward = periscope_direction(heading, periscope_yaw, periscope_pitch)
-            eye = [x + math.cos(look_angle) * 0.55, 2.35,
-                   z + math.sin(look_angle) * 0.55]
+            eye = [x, 0.55, z]
         else:
             target = (x, boat_y + 0.35, z)
             camera_yaw = self.yaw + angle

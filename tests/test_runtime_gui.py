@@ -197,5 +197,53 @@ class FirstPersonTests(GuiTestCase):
                 self.draw()
 
 
+class PeriscopeRuntimeTests(GuiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.press(K.I)
+        self.view.interior_renderer.place_at("periscope")
+
+    def test_full_attack_through_the_periscope(self):
+        self.data.position_x_nm = 10.0
+        self.data.heading_degrees = 90.0  # na południe
+        # Z zanurzenia: wynurzony okręt spłoszyłby cel i torpeda by chybiła.
+        self.data.depth, self.data.ballast_level = 10.0, 5.0
+        target = self.data.sonar_contacts[0]
+        target.update(x_nm=10.0, y_nm=-1.5, speed=0.0)
+        self.press(K.P)
+        self.assertFalse(self.view.periscope_active)
+        self.press(K.F, K.P)
+        self.assertTrue(self.view.periscope_active)
+        self.draw()
+        x, _y = self.view.renderer.project(target["x_nm"], target["y_nm"], 1.0)
+        self.assertAlmostEqual(x, 640, delta=2)
+        self.event("on_mouse_scroll", 640, 360, 0, 20)
+        self.event("on_mouse_press", 640, 360, 1, 0)
+        self.assertAlmostEqual(target["range_nm"], 1.5, delta=0.1)
+        self.assertAlmostEqual(target["bearing"], 180.0)
+        self.press(K.T, K.U, K.SPACE)
+        self.draw()
+        self.assertEqual(len(self.data.active_torpedoes), 1)
+        for _ in range(700):
+            self.view.on_update(0.25)
+        self.assertTrue(target["sunk"])
+        self.press(K.ESCAPE)
+        self.assertFalse(self.view.periscope_active)
+        self.assertTrue(self.view.interior_active)
+
+    def test_diving_closes_the_periscope(self):
+        self.press(K.F, K.P)
+        self.data.ballast_level = 20.0
+        self.run_frames(15.0)
+        self.assertFalse(self.view.periscope_active)
+        self.draw()
+
+    def test_periscope_needs_the_station(self):
+        self.press(K.F)
+        self.view.interior_renderer.place_at("engines")
+        self.press(K.P)
+        self.assertFalse(self.view.periscope_active)
+
+
 if __name__ == "__main__":
     unittest.main()
