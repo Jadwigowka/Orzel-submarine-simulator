@@ -12,7 +12,7 @@ from game_core import (GameData, fire_deck_gun, fire_torpedo, select_sonar_targe
 from mine_warfare import deploy_minefield
 from world_map import PORTS
 
-DEPTH_STEP_PERCENT = 5.0
+DEPTH_STEP_METERS = 1.0
 
 
 def _engines_running(data: GameData) -> bool:
@@ -47,8 +47,10 @@ def _telegraph_step(data, step):
 
 
 def _depth_step(data, step):
-    data.ballast_level = max(0.0, min(100.0, data.ballast_level + DEPTH_STEP_PERCENT * int(step)))
-    return True, f"Zadane zanurzenie: {data.ballast_level * 2:.0f} m."
+    # 1 punkt balastu odpowiada 2 m, więc 0,5 punktu daje dokładnie 1 m.
+    ballast_step = DEPTH_STEP_METERS / 2.0
+    data.ballast_level = max(0.0, min(100.0, data.ballast_level + ballast_step * int(step)))
+    return True, f"Zadane zanurzenie: {data.ballast_level * 2:.0f} m (krok {DEPTH_STEP_METERS:.0f} m)."
 
 
 def _sonar_toggle(data, _):
