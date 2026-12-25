@@ -14,7 +14,7 @@ from historical_data import HISTORICAL_COMMANDERS, commander_matches_boat
 from save_system import save_game, load_game, SaveError, MAX_CAPTAIN_LENGTH
 from campaign_management import PortManagementView, ensure_campaign_data, record_mission, advance_crew
 from world_simulation import advance_world, world_report, log_event
-from world_map import PORTS, NAVAL_BASES, LAND_POLYGONS, ensure_world_position, port_position, distance_and_bearing
+from world_map import (PORTS, NAVAL_BASES, LAND_POLYGONS, ensure_world_position, port_position, distance_and_bearing,\n                       ensure_campaign_calendar, advance_campaign_calendar, naval_bases_for_campaign)
 
 # Importy
 
@@ -805,6 +805,7 @@ class GameView(arcade.View):
         if not getattr(data, "current_port", None):
             data.current_port = data.starting_port or "Gdynia"
         ensure_world_position(data)
+        ensure_campaign_calendar(data)
         legacy_campaign = not bool(getattr(data, "campaign_state", {}))
         ensure_campaign_data(self.data)
         if legacy_campaign:
@@ -1241,6 +1242,11 @@ class GameView(arcade.View):
 
     def _simulate(self, delta_time):
         self.data.game_minutes += delta_time / 60.0
+        calendar_event = advance_campaign_calendar(self.data, delta_time)
+        if calendar_event:
+            log_event(self.data, calendar_event, "WYWIAD")
+            self.map_message = calendar_event
+            self._notify(calendar_event)
         advance_world(self.data, delta_time)
         self.data.gun_cooldown = max(0.0, self.data.gun_cooldown - delta_time)
         advance_crew(self.data, delta_time)
@@ -1364,7 +1370,7 @@ class GameView(arcade.View):
     def draw_tactical_map(self):
         left, right, bottom, top = 55, 1225, 105, 615
         arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (5, 17, 26, 255))
-        arcade.draw_text("MAPA NAWIGACYJNA  /  TRASA I PORTY EUROPEJSKIE", WIDTH // 2, 675,
+        campaign_date = ensure_campaign_calendar(self.data).strftime("%d.%m.%Y")\n        arcade.draw_text(f"MAPA STRATEGICZNA  /  {campaign_date}  /  AKTUALIZACJA MIESIĘCZNA", WIDTH // 2, 675,
                          UI_COLORS["text"], 23, anchor_x="center", bold=True)
         arcade.draw_text("LPM: dodaj punkt  |  P: autopilot  |  BACKSPACE: cofnij  |  DELETE: wyczyść trasę",
                          WIDTH // 2, 650, UI_COLORS["muted"], 10, anchor_x="center")
@@ -1418,7 +1424,7 @@ class GameView(arcade.View):
                 arcade.draw_text(name, px + 6, py + 5, color, 8)
         base_colors = {"ALLIED": (105, 205, 255, 255), "AXIS": (235, 125, 105, 255),
                        "SOVIET": (220, 150, 220, 255), "NEUTRAL": (190, 190, 175, 255)}
-        for name, (latitude, longitude, country, faction, role) in NAVAL_BASES.items():
+        active_bases = naval_bases_for_campaign(self.data)\n        for name, (latitude, longitude, country, faction, role) in active_bases.items():
             px, py = project(latitude, longitude)
             color = base_colors.get(faction, base_colors["NEUTRAL"])
             arcade.draw_polygon_filled([(px, py + 6), (px + 6, py), (px, py - 6), (px - 6, py)], color)
