@@ -685,7 +685,7 @@ class PortManagementView(arcade.View):
         arcade.draw_text("BAZA MORSKA  /  CENTRUM DOWODZENIA", 42, 664,
                          TEXT, 23, bold=True)
         arcade.draw_text(
-            f"{self.data.boat or 'BRAK OKRĘTU'}   •   {self.data.starting_port or 'PORT NIEUSTALONY'}"
+            f"{self.data.boat or 'BRAK OKRĘTU'}   •   {getattr(self.data, 'current_port', None) or self.data.starting_port or 'PORT NIEUSTALONY'}"
             f"   •   STAN KASY: {self.data.money:,} ZŁ".replace(",", " "),
             42, 638, MUTED, 12)
         for index, (key, label) in enumerate(zip(TAB_KEYS, TABS)):
