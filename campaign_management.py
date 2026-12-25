@@ -5,7 +5,11 @@ modyfikują stan GameData i są dostępne przez ekran portu.
 """
 from __future__ import annotations
 
+import math
+
 import arcade
+
+from ship_inventory import add_item, consume_item, ensure_inventory
 
 WIDTH, HEIGHT = 1280, 720
 BG = (7, 22, 34, 255)
@@ -152,7 +156,7 @@ def ensure_campaign_data(data) -> None:
     if not isinstance(state, dict):
         state = {}
     data.campaign_state = state
-    default_supplies = {"food": 75, "spare_parts": 2, "medical": 4}
+    default_supplies = {"food": 75}
     supplies = state.get("supplies")
     if not isinstance(supplies, dict):
         supplies = {}
@@ -162,6 +166,8 @@ def ensure_campaign_data(data) -> None:
         except (TypeError, ValueError):
             supplies[key] = default
     state["supplies"] = supplies
+    # Apteczki i zestawy naprawcze żyją w magazynie okrętowym (także ze starych zapisów).
+    ensure_inventory(data)
     default_maintenance = {
         "Silniki diesla": 100, "Silniki elektryczne": 100,
         "Akumulatory": 100, "Peryskop": 100, "Hydrofony": 100,
@@ -304,36 +310,80 @@ def dismiss_member(data, member_id: str | None) -> tuple[bool, str]:
     return True, f"Zwolniono: {name}."
 
 
+SUPPLY_CATALOG = {
+    # klucz: (nazwa, cena, ilość w paczce, przedmiot magazynu, limit)
+    "food": ("żywności", 90, 10, None, 300),
+    "spare_parts": ("zestawów naprawczych", 180, 1, "zestawy naprawcze", 20),
+    "medical": ("apteczek", 120, 1, "apteczki", 20),
+    "mines": ("min morskich", 150, 1, "miny morskie", 20),
+    "gun_ammo": ("nabojów do działa", 150, 10, None, 100),
+}
+
+
+def supply_stock(data, item: str) -> int:
+    if item == "food":
+        return int(data.campaign_state["supplies"].get("food", 0))
+    if item == "gun_ammo":
+        return int(data.gun_ammo)
+    return int(ensure_inventory(data)[SUPPLY_CATALOG[item][3]])
+
+
 def buy_supply(data, item: str, amount: int = 1) -> tuple[bool, str]:
     ensure_campaign_data(data)
-    catalog = {
-        "food": ("żywności", 90, 10),
-        "spare_parts": ("części zamiennych", 180, 1),
-        "medical": ("zestawów medycznych", 120, 1),
-    }
-    if item not in catalog or amount < 1:
+    if item not in SUPPLY_CATALOG or amount < 1:
         return False, "Nieprawidłowe zamówienie."
-    label, price, unit = catalog[item]
+    label, price, unit, stock_name, limit = SUPPLY_CATALOG[item]
+    quantity = unit * amount
+    if supply_stock(data, item) + quantity > limit:
+        return False, f"Magazyn pełny: limit {limit} ({label})."
     cost = price * amount
     if data.money < cost:
         return False, f"Brakuje środków: {cost} zł."
     data.money -= cost
-    data.campaign_state["supplies"][item] = data.campaign_state["supplies"].get(item, 0) + unit * amount
-    return True, f"Zakupiono {unit * amount} jednostek: {label}."
+    if item == "food":
+        data.campaign_state["supplies"]["food"] += quantity
+    elif item == "gun_ammo":
+        data.gun_ammo += quantity
+    else:
+        add_item(data, stock_name, quantity)
+    return True, f"Zakupiono {quantity} jednostek: {label}."
 
 
 def treat_crew(data) -> tuple[bool, str]:
+    """Zużywa apteczkę na najciężej rannego; działa w porcie i na morzu."""
     ensure_campaign_data(data)
-    kits = data.campaign_state["supplies"].get("medical", 0)
-    if kits <= 0:
-        return False, "Brak zestawów medycznych."
+    if ensure_inventory(data)["apteczki"] <= 0:
+        return False, "Brak apteczek w magazynie."
     injured = [member for member in crew_members(data) if float(member.get("health", 100)) < 100]
     if not injured:
         return False, "Żaden członek załogi nie wymaga pomocy medycznej."
     member = min(injured, key=lambda item: float(item.get("health", 100)))
+    consume_item(data, "apteczki")
     member["health"] = min(100, float(member.get("health", 100)) + 25)
-    data.campaign_state["supplies"]["medical"] = kits - 1
-    return True, f"Udzielono pomocy: {member.get('name', 'marynarz')}."
+    return True, f"Udzielono pomocy: {member.get('name', 'marynarz')} ({member['health']:.0f}% zdrowia)."
+
+
+def field_repair(data) -> tuple[bool, str]:
+    """Naprawa siłami załogi na morzu; słabsza niż w stoczni i zużywa zestaw."""
+    ensure_campaign_data(data)
+    inventory = ensure_inventory(data)
+    if inventory["zestawy naprawcze"] <= 0:
+        return False, "Brak zestawów naprawczych w magazynie."
+    if inventory["narzędzia"] <= 0:
+        return False, "Brak narzędzi — naprawa niemożliwa."
+    maintenance = data.campaign_state["maintenance"]
+    system = min(maintenance, key=maintenance.get)
+    if data.flooding_percent > 0 or data.hull_integrity < 75:
+        consume_item(data, "zestawy naprawcze")
+        data.flooding_percent = max(0.0, data.flooding_percent - 20.0)
+        data.hull_integrity = max(data.hull_integrity, min(75.0, data.hull_integrity + 10.0))
+        return True, (f"Uszczelniono kadłub: {data.hull_integrity:.0f}%, "
+                      f"zalanie {data.flooding_percent:.0f}%.")
+    if maintenance[system] < 90:
+        consume_item(data, "zestawy naprawcze")
+        maintenance[system] = min(90.0, maintenance[system] + 20.0)
+        return True, f"Naprawiono: {system} ({maintenance[system]:.0f}%)."
+    return False, "Nic nie wymaga naprawy, której załoga może dokonać na morzu."
 
 
 def repair_system(data, system: str) -> tuple[bool, str]:
@@ -342,18 +392,17 @@ def repair_system(data, system: str) -> tuple[bool, str]:
     if system not in maintenance:
         return False, "Nieznany system okrętu."
     current = float(maintenance[system])
-    missing = int(100 - current)
+    missing = math.ceil(100 - current)
     if missing <= 0:
         return False, "Ten system nie wymaga naprawy."
-    parts = data.campaign_state["supplies"].get("spare_parts", 0)
-    if parts <= 0:
-        return False, "Brak części zamiennych. Zamów je w zaopatrzeniu."
+    if ensure_inventory(data)["zestawy naprawcze"] <= 0:
+        return False, "Brak zestawów naprawczych. Zamów je w zaopatrzeniu."
     restored = min(35, missing)
     cost = restored * 12
     if data.money < cost:
         return False, f"Naprawa wymaga {cost} zł."
     data.money -= cost
-    data.campaign_state["supplies"]["spare_parts"] = parts - 1
+    consume_item(data, "zestawy naprawcze")
     maintenance[system] = min(100, current + restored)
     return True, f"Naprawiono {system}: +{restored}%."
 
@@ -361,8 +410,8 @@ def repair_system(data, system: str) -> tuple[bool, str]:
 def service_ship(data, action: str) -> tuple[bool, str]:
     ensure_campaign_data(data)
     if action == "hull":
-        missing = int(100 - data.hull_integrity)
-        flooding = int(data.flooding_percent)
+        missing = math.ceil(100 - data.hull_integrity)
+        flooding = math.ceil(data.flooding_percent)
         cost = missing * 10 + flooding * 3
         if not missing and not flooding:
             return False, "Kadłub nie wymaga naprawy."
@@ -373,7 +422,7 @@ def service_ship(data, action: str) -> tuple[bool, str]:
         data.flooding_percent = 0
         return True, f"Kadłub naprawiony, zalanie usunięte. Koszt: {cost} zł."
     if action == "fuel":
-        missing = int(100 - data.fuel_percent)
+        missing = math.ceil(100 - data.fuel_percent)
         cost = missing * 4
         if not missing:
             return False, "Zbiorniki paliwa są pełne."
@@ -383,7 +432,7 @@ def service_ship(data, action: str) -> tuple[bool, str]:
         data.fuel_percent = 100
         return True, f"Uzupełniono paliwo. Koszt: {cost} zł."
     if action == "battery":
-        missing = int(100 - data.battery_percent)
+        missing = math.ceil(100 - data.battery_percent)
         cost = missing * 3
         if not missing:
             return False, "Akumulatory są naładowane."
@@ -393,7 +442,7 @@ def service_ship(data, action: str) -> tuple[bool, str]:
         data.battery_percent = 100
         return True, f"Naładowano akumulatory. Koszt: {cost} zł."
     if action == "oxygen":
-        missing = int(100 - data.oxygen_percent)
+        missing = math.ceil(100 - data.oxygen_percent)
         cost = missing * 2
         if not missing:
             return False, "Zapas tlenu jest pełny."
@@ -610,10 +659,12 @@ class PortManagementView(arcade.View):
         if self.tab == "supplies":
             return [
                 (30, 82, 185, 42, "ŻYWNOŚĆ  +10", lambda: self._notify(*buy_supply(self.data, "food"))),
-                (225, 82, 185, 42, "CZĘŚCI  +1", lambda: self._notify(*buy_supply(self.data, "spare_parts"))),
-                (420, 82, 185, 42, "MEDYCYNA  +1", lambda: self._notify(*buy_supply(self.data, "medical"))),
+                (225, 82, 185, 42, "ZESTAW NAPR.  +1", lambda: self._notify(*buy_supply(self.data, "spare_parts"))),
+                (420, 82, 185, 42, "APTECZKA  +1", lambda: self._notify(*buy_supply(self.data, "medical"))),
                 (615, 82, 185, 42, "TORPEDY", lambda: self._notify(*service_ship(self.data, "torpedoes"))),
-                (810, 82, 185, 42, "POMOC MEDYCZNA", lambda: self._notify(*treat_crew(self.data))),
+                (810, 82, 130, 42, "MINA  +1", lambda: self._notify(*buy_supply(self.data, "mines"))),
+                (950, 82, 130, 42, "NABOJE  +10", lambda: self._notify(*buy_supply(self.data, "gun_ammo"))),
+                (1090, 82, 160, 42, "POMOC MEDYCZNA", lambda: self._notify(*treat_crew(self.data))),
             ]
         if self.tab == "workshop":
             return [
@@ -768,23 +819,26 @@ class PortManagementView(arcade.View):
         elif self.tab == "supplies":
             arcade.draw_text("MAGAZYN I ZAOPATRZENIE", 42, 515, TEXT, 18, bold=True)
             supplies = state["supplies"]
+            inventory = ensure_inventory(data)
             lines = (
                 ("Żywność", f"{supplies.get('food', 0)} racji", "Koszt: 90 zł / 10 racji"),
-                ("Części zamienne", f"{supplies.get('spare_parts', 0)} zest.", "Koszt: 180 zł / zestaw"),
-                ("Zestawy medyczne", f"{supplies.get('medical', 0)}", "Koszt: 120 zł / zestaw"),
+                ("Zestawy naprawcze", f"{inventory['zestawy naprawcze']}", "Koszt: 180 zł / zestaw"),
+                ("Apteczki", f"{inventory['apteczki']}", "Koszt: 120 zł / sztuka"),
+                ("Miny morskie", f"{inventory['miny morskie']}", "Koszt: 150 zł / sztuka"),
+                ("Naboje do działa", f"{data.gun_ammo}", "Koszt: 150 zł / 10 sztuk"),
                 ("Torpedy", f"{data.torpedos_in_magazine}/{data.max_torpedo_in_magazine}", "Koszt: 100 zł / sztuka"),
                 ("Paliwo", f"{data.fuel_percent:.0f}%", "Uzupełnianie dostępne w warsztacie"),
                 ("Akumulatory", f"{data.battery_percent:.0f}%", "Ładowanie dostępne w warsztacie"),
                 ("Tlen", f"{data.oxygen_percent:.0f}%", "Uzupełnianie dostępne w warsztacie"),
             )
             for index, (label, value, note) in enumerate(lines):
-                y = 450 - index * 48
+                y = 462 - index * 36
                 arcade.draw_text(label, 55, y, TEXT, 14)
                 arcade.draw_text(value, 490, y, GOLD, 14, bold=True)
                 arcade.draw_text(note, 700, y, MUTED, 12)
         elif self.tab == "workshop":
             arcade.draw_text("STAN TECHNICZNY I NAPRAWY", 42, 515, TEXT, 18, bold=True)
-            arcade.draw_text("Kliknij wybrany system, aby zużyć część zamienną i naprawić go.",
+            arcade.draw_text("Kliknij wybrany system, aby zużyć zestaw naprawczy i naprawić go.",
                              42, 485, MUTED, 12)
             names = list(state["maintenance"])
             for index, name in enumerate(names):
@@ -801,7 +855,7 @@ class PortManagementView(arcade.View):
             arcade.draw_text(
                 f"Kadłub: {data.hull_integrity:.0f}%   •   Paliwo: {data.fuel_percent:.0f}%"
                 f"   •   Bateria: {data.battery_percent:.0f}%   •   Tlen: {data.oxygen_percent:.0f}%"
-                f"   •   Części: {state['supplies'].get('spare_parts', 0)}",
+                f"   •   Zestawy naprawcze: {ensure_inventory(data)['zestawy naprawcze']}",
                 42, 170, MUTED, 12)
         elif self.tab == "orders":
             mission_id = state.get("mission_id", "convoy")

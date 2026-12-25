@@ -30,6 +30,61 @@ class ShipInventoryTests(unittest.TestCase):
         names = [name for name, _ in inventory_items(self.data)]
         self.assertEqual(names, sorted(names))
 
+    def test_each_item_has_a_single_counter(self):
+        from campaign_management import buy_supply, ensure_campaign_data, field_repair, repair_system, treat_crew
+        from mine_warfare import deploy_minefield
+        data = self.data
+        data.set_boat("orzel")
+        ensure_campaign_data(data)
+        next(iter(data.crew.values()))["health"] = 40
+        self.assertTrue(treat_crew(data)[0])
+        self.assertEqual(ensure_inventory(data)["apteczki"], 3)
+        data.campaign_state["maintenance"]["Peryskop"] = 50
+        self.assertTrue(repair_system(data, "Peryskop")[0])
+        self.assertEqual(ensure_inventory(data)["zestawy naprawcze"], 5)
+        data.flooding_percent = 30.0
+        self.assertTrue(field_repair(data)[0])
+        self.assertEqual((ensure_inventory(data)["zestawy naprawcze"], data.flooding_percent), (4, 10.0))
+        data.position_x_nm = 5.0
+        self.assertTrue(deploy_minefield(data)[0])
+        self.assertEqual(ensure_inventory(data)["miny morskie"], 7)
+        self.assertTrue(buy_supply(data, "mines")[0])
+        self.assertEqual(data.campaign_state["mine_inventory"], 8)
+
+    def test_stock_never_becomes_negative(self):
+        from campaign_management import ensure_campaign_data, field_repair, treat_crew
+        from mine_warfare import deploy_minefield
+        data = self.data
+        data.set_boat("orzel")
+        ensure_campaign_data(data)
+        data.position_x_nm = 5.0
+        for member in data.crew.values():
+            member["health"] = 1
+        for _ in range(12):
+            data.flooding_percent = 50.0
+            treat_crew(data)
+            field_repair(data)
+            deploy_minefield(data)
+        stock = ensure_inventory(data)
+        self.assertEqual((stock["apteczki"], stock["zestawy naprawcze"], stock["miny morskie"]), (0, 0, 0))
+
+    def test_old_supply_counters_are_migrated_and_saved(self):
+        from campaign_management import ensure_campaign_data
+        from save_system import from_dict, to_dict
+        data = self.data
+        data.set_boat("orzel")
+        data.campaign_state = {
+            "supplies": {"food": 30, "medical": 9, "spare_parts": 1}, "mine_inventory": 3,
+            "ship_inventory": {"apteczki": 4, "zestawy naprawcze": 6, "miny morskie": 8, "narzędzia": -5},
+        }
+        ensure_campaign_data(data)
+        restored = from_dict(to_dict(data))
+        ensure_campaign_data(restored)
+        stock = ensure_inventory(restored)
+        self.assertEqual((stock["apteczki"], stock["zestawy naprawcze"], stock["miny morskie"], stock["narzędzia"]),
+                         (9, 1, 3, 0))
+        self.assertEqual(restored.campaign_state["supplies"], {"food": 30})
+
     def test_invalid_quantities_are_rejected(self):
         with self.assertRaises(ValueError):
             consume_item(self.data, "apteczki", 0)
