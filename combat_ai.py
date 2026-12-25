@@ -130,12 +130,12 @@ def mission_status(data: GameData) -> str:
     mission_id = state.get("mission_id", "convoy")
     at_port = data.depth <= 1.0 and port_distance(data) <= PORT_RADIUS_NM
     if mission_id == "patrol":
-        if data.game_minutes >= 180.0 and at_port:
+        if state.get("has_left_port") and data.game_minutes >= 180.0 and at_port:
             return "WON"
         return "ACTIVE"
     if mission_id == "recon":
         discovered = sum(1 for item in data.sonar_contacts if item.get("detected"))
-        if discovered >= 2 and at_port:
+        if state.get("has_left_port") and discovered >= 2 and at_port:
             return "WON"
         return "ACTIVE"
     if data.sonar_contacts and merchants_left(data) == 0 and at_port:
