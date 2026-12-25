@@ -370,6 +370,16 @@ def service_ship(data, action: str) -> tuple[bool, str]:
         data.money -= cost
         data.battery_percent = 100
         return True, f"Naładowano akumulatory. Koszt: {cost} zł."
+    if action == "oxygen":
+        missing = int(100 - data.oxygen_percent)
+        cost = missing * 2
+        if not missing:
+            return False, "Zapas tlenu jest pełny."
+        if data.money < cost:
+            return False, f"Uzupełnienie tlenu wymaga {cost} zł."
+        data.money -= cost
+        data.oxygen_percent = 100
+        return True, f"Uzupełniono tlen. Koszt: {cost} zł."
     if action == "torpedoes":
         missing = data.max_torpedo_in_magazine - data.torpedos_in_magazine
         cost = missing * 100
@@ -570,6 +580,7 @@ class PortManagementView(arcade.View):
                 (30, 82, 180, 42, "KADŁUB", lambda: self._notify(*service_ship(self.data, "hull"))),
                 (220, 82, 180, 42, "PALIWO", lambda: self._notify(*service_ship(self.data, "fuel"))),
                 (410, 82, 180, 42, "AKUMULATORY", lambda: self._notify(*service_ship(self.data, "battery"))),
+                (600, 82, 180, 42, "TLEN", lambda: self._notify(*service_ship(self.data, "oxygen"))),
             ]
         if self.tab == "orders":
             return [
@@ -687,6 +698,7 @@ class PortManagementView(arcade.View):
                 ("Torpedy", f"{data.torpedos_in_magazine}/{data.max_torpedo_in_magazine}", "Koszt: 100 zł / sztuka"),
                 ("Paliwo", f"{data.fuel_percent:.0f}%", "Uzupełnianie dostępne w warsztacie"),
                 ("Akumulatory", f"{data.battery_percent:.0f}%", "Ładowanie dostępne w warsztacie"),
+                ("Tlen", f"{data.oxygen_percent:.0f}%", "Uzupełnianie dostępne w warsztacie"),
             )
             for index, (label, value, note) in enumerate(lines):
                 y = 450 - index * 48
@@ -711,7 +723,8 @@ class PortManagementView(arcade.View):
                 _button(1030, y - 8, 170, 30, "NAPRAW  (+35%)")
             arcade.draw_text(
                 f"Kadłub: {data.hull_integrity:.0f}%   •   Paliwo: {data.fuel_percent:.0f}%"
-                f"   •   Bateria: {data.battery_percent:.0f}%   •   Części: {state['supplies'].get('spare_parts', 0)}",
+                f"   •   Bateria: {data.battery_percent:.0f}%   •   Tlen: {data.oxygen_percent:.0f}%"
+                f"   •   Części: {state['supplies'].get('spare_parts', 0)}",
                 42, 170, MUTED, 12)
         elif self.tab == "orders":
             mission_id = state.get("mission_id", "convoy")
