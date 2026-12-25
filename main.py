@@ -853,7 +853,10 @@ class GameView(arcade.View):
     def __init__(self, data: GameData):
         super().__init__()
         self.data = data
+        legacy_campaign = not bool(getattr(data, "campaign_state", {}))
         ensure_campaign_data(self.data)
+        if legacy_campaign and self.data.sonar_contacts:
+            self.data.campaign_state["mission_selected"] = True
         self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")
         self.pressed_keys = set()
         # Zachowaj nastawę prędkości z wczytanej kampanii.
