@@ -150,6 +150,8 @@ def _crew_skill(data: GameData, specialty: str) -> float:
         return 50.0
     values = [
         float(member.get("skill", 50))
+        * (0.5 + 0.5 * max(0.0, min(100.0, float(member.get("health", 100))) / 100.0))
+        * (1.0 - 0.004 * max(0.0, min(100.0, float(member.get("fatigue", 0)))))
         for member in members.values()
         if isinstance(member, dict)
         and (member.get("specialty") == specialty
