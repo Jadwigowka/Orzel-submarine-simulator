@@ -254,24 +254,33 @@ class Submarine3DRenderer:
             self._model("puff", x - math.cos(heading) * back, max(0.3, 2.3 + y) + age * 3.0, z + math.sin(heading) * back,
                         size=(radius + age * radius * 2,) * 3, tint=(shade, shade, shade, 0.45 * (1 - age)))
 
-    def draw(self, depth_m=0.0, position=(0.0, 0.0), heading=0.0, contacts=(), torpedoes=(), moving=True):
+    def draw(self, depth_m=0.0, position=(0.0, 0.0), heading=0.0, contacts=(), torpedoes=(), moving=True,\n             periscope=False, periscope_yaw=0.0, periscope_pitch=0.0, periscope_fov=18.0):
         """position w Mm na mapie, heading w stopniach świata mapy."""
         x, z = self.to_scene(*position)
         angle = -math.radians(heading)
         boat_y = -min(max(float(depth_m), 0.0) / ship_models.METERS_PER_UNIT, 14.0)
 
-        target = (x, boat_y + 0.35, z)
-        camera_yaw = self.yaw + angle
-        horizontal = math.cos(self.pitch) * self.distance
-        eye = [target[0] + math.sin(camera_yaw) * horizontal,
-               target[1] + math.sin(self.pitch) * self.distance,
-               target[2] + math.cos(camera_yaw) * horizontal]
-        # Kamera nie może tkwić dokładnie w tafli wody.
-        if abs(eye[1]) < 0.4:
-            eye[1] = 0.4 if eye[1] >= 0 else -0.4
-        delta = tuple(target[i] - eye[i] for i in range(3))
-        length = math.sqrt(sum(c * c for c in delta))
-        forward = tuple(c / length for c in delta)
+        if periscope:
+            look_angle = angle + math.radians(periscope_yaw)
+            look_pitch = math.radians(max(-20.0, min(35.0, periscope_pitch)))
+            cp = math.cos(look_pitch)
+            forward = (math.cos(look_angle) * cp, math.sin(look_pitch),
+                       math.sin(look_angle) * cp)
+            eye = [x + math.cos(look_angle) * 0.55, 2.35,
+                   z + math.sin(look_angle) * 0.55]
+        else:
+            target = (x, boat_y + 0.35, z)
+            camera_yaw = self.yaw + angle
+            horizontal = math.cos(self.pitch) * self.distance
+            eye = [target[0] + math.sin(camera_yaw) * horizontal,
+                   target[1] + math.sin(self.pitch) * self.distance,
+                   target[2] + math.cos(camera_yaw) * horizontal]
+            # Kamera nie może tkwić dokładnie w tafli wody.
+            if abs(eye[1]) < 0.4:
+                eye[1] = 0.4 if eye[1] >= 0 else -0.4
+            delta = tuple(target[i] - eye[i] for i in range(3))
+            length = math.sqrt(sum(c * c for c in delta))
+            forward = tuple(c / length for c in delta)
         right = _cross(forward, (0.0, 1.0, 0.0))
         norm = math.sqrt(sum(c * c for c in right))
         right = tuple(c / norm for c in right)
@@ -281,12 +290,12 @@ class Submarine3DRenderer:
         if not width or not height:
             width, height = self.window.get_size()
         aspect = max(0.1, width / max(1, height))
-        tan_y = math.tan(math.radians(FOV) / 2)
+        active_fov = max(6.0, min(28.0, float(periscope_fov))) if periscope else FOV\n        tan_y = math.tan(math.radians(active_fov) / 2)
         self.camera = (eye, forward, right, up, tan_y * aspect, tan_y)
         projector = arcade.camera.PerspectiveProjector(
             window=self.window,
             view=arcade.camera.CameraData(position=tuple(eye), forward=forward, up=(0.0, 1.0, 0.0)),
-            projection=arcade.camera.PerspectiveProjectionData(aspect=aspect, fov=FOV, near=0.3, far=6000.0),
+            projection=arcade.camera.PerspectiveProjectionData(aspect=aspect, fov=active_fov, near=0.3, far=6000.0),
         )
 
         under = 1.0 if eye[1] < 0 else 0.0
@@ -308,12 +317,13 @@ class Submarine3DRenderer:
             with projector.activate():
                 if math.hypot(x, z) < VISIBLE_UNITS:
                     self._model("port", 0.0, 0.0, 0.0)
-                bob = math.sin(self.time * 0.8) * 0.02 if depth_m <= 1 else 0.0
-                self._model("boat", x, boat_y + bob, z, angle, math.sin(self.time * 0.6) * 0.006)
+                if not periscope:
+                    bob = math.sin(self.time * 0.8) * 0.02 if depth_m <= 1 else 0.0
+                    self._model("boat", x, boat_y + bob, z, angle, math.sin(self.time * 0.6) * 0.006)
                 self._draw_buoys(x, z)
                 # Woda jest półprzezroczysta, więc rysujemy ją po obiektach stałych.
                 self.sea.render(self.sea_program)
-                if depth_m < 2 and moving:
+                if depth_m < 2 and moving and not periscope:
                     self._model("wake", x, 0.0, z, angle)
                 for contact in contacts:
                     self._draw_contact(contact, (x, z))
