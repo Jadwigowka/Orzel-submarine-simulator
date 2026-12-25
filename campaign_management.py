@@ -1,0 +1,550 @@
+"""Zarządzanie kampanią: załoga, oficerowie, port, zaopatrzenie i rozkazy.
+
+Moduł nie zmienia symulacji ruchu ani rendererów 3D. Wszystkie operacje
+modyfikują stan GameData i są dostępne przez ekran portu.
+"""
+from __future__ import annotations
+
+import arcade
+
+WIDTH, HEIGHT = 1280, 720
+BG = (7, 22, 34, 255)
+PANEL = (12, 39, 56, 245)
+PANEL_ALT = (18, 54, 72, 255)
+BUTTON = (24, 76, 96, 255)
+HOVER = (39, 112, 132, 255)
+TEXT = (235, 244, 242, 255)
+MUTED = (166, 192, 198, 255)
+GOLD = (224, 190, 119, 255)
+GREEN = (111, 190, 145, 255)
+RED = (214, 112, 94, 255)
+
+TABS = ("ZAŁOGA", "ZAOPATRZENIE", "WARSZTAT", "ROZKAZY", "RAPORTY")
+TAB_KEYS = ("crew", "supplies", "workshop", "orders", "reports")
+
+FIRST_NAMES = (
+    "Jan", "Antoni", "Władysław", "Michał", "Stanisław", "Józef", "Marian",
+    "Tadeusz", "Zygmunt", "Kazimierz", "Henryk", "Stefan", "Edward", "Roman",
+    "Franciszek", "Jerzy", "Aleksander", "Bruno", "Leon", "Witold",
+)
+LAST_NAMES = (
+    "Nowak", "Kowalski", "Wiśniewski", "Wójcik", "Kamiński", "Lewandowski",
+    "Zieliński", "Szymański", "Woźniak", "Dąbrowski", "Kozłowski", "Jankowski",
+    "Mazur", "Krawczyk", "Piotrowski", "Grabowski", "Pawłowski", "Michalski",
+    "Król", "Wieczorek",
+)
+
+OFFICER_ROLES = (
+    ("I oficer", "Porucznik", 480, "dowodzenie"),
+    ("Oficer nawigacyjny", "Porucznik", 450, "nawigacja"),
+    ("Oficer mechanik", "Porucznik", 460, "mechanika"),
+    ("Oficer broni", "Porucznik", 450, "uzbrojenie"),
+    ("Oficer łączności", "Podporucznik", 420, "łączność"),
+    ("Oficer wachtowy", "Podporucznik", 390, "organizacja"),
+)
+SAILOR_ROLES = (
+    ("Sternik", "Mat", 32, "sterowanie"),
+    ("Mechanik", "Mat", 35, "mechanika"),
+    ("Torpedysta", "Mat", 34, "uzbrojenie"),
+    ("Radiotelegrafista", "Mat", 33, "łączność"),
+    ("Sonarzysta", "Mat", 36, "sonar"),
+    ("Marynarz", "Marynarz", 25, "ogólne"),
+)
+MISSIONS = {
+    "convoy": {
+        "name": "Atak na konwój",
+        "brief": "Wykryj i zaatakuj jednostki handlowe, a następnie wróć do portu.",
+        "reward": 1800,
+        "risk": "WYSOKIE",
+    },
+    "patrol": {
+        "name": "Patrol bojowy",
+        "brief": "Przeprowadź patrol na wyznaczonym akwenie i wróć bez utraty okrętu.",
+        "reward": 950,
+        "risk": "ŚREDNIE",
+    },
+    "recon": {
+        "name": "Rozpoznanie",
+        "brief": "Zbierz informacje o kontaktach na morzu i wróć do bazy.",
+        "reward": 1200,
+        "risk": "NISKIE",
+    },
+}
+
+
+def _new_member(member_id: str, name: str, rank: str, role: str,
+                salary: int, specialty: str, officer: bool = False) -> dict:
+    return {
+        "id": member_id,
+        "name": name,
+        "rank": rank,
+        "role": role,
+        "salary": int(salary),
+        "specialty": specialty,
+        "officer": bool(officer),
+        "experience": 1 if officer else 0,
+        "skill": 65 if officer else 45,
+        "morale": 85,
+        "fatigue": 0,
+        "health": 100,
+    }
+
+
+def ensure_campaign_data(data) -> None:
+    """Uzupełnia nowe pola bez naruszania starszych zapisów kampanii."""
+    if not isinstance(getattr(data, "crew", None), dict):
+        data.crew = {}
+    structured = any(isinstance(member, dict) and "role" in member
+                     for member in data.crew.values())
+    if not structured and getattr(data, "crew_capacity", 0):
+        data.crew = {}
+        index = 1
+        if data.captain:
+            data.crew[f"crew-{index:03d}"] = _new_member(
+                f"crew-{index:03d}", data.captain, "Kapitan marynarki",
+                "Dowódca", 650, "dowodzenie", True)
+            index += 1
+        officer_count = max(0, min(data.officer_capacity - (1 if data.captain else 0), 5))
+        for role, rank, salary, specialty in OFFICER_ROLES[:officer_count]:
+            name = f"{FIRST_NAMES[(index * 3) % len(FIRST_NAMES)]} {LAST_NAMES[(index * 7) % len(LAST_NAMES)]}"
+            member_id = f"crew-{index:03d}"
+            data.crew[member_id] = _new_member(member_id, name, rank, role, salary, specialty, True)
+            index += 1
+        target = max(index - 1, int(data.crew_capacity * 0.72))
+        while index <= target and index <= data.crew_capacity:
+            role, rank, salary, specialty = SAILOR_ROLES[(index - 1) % len(SAILOR_ROLES)]
+            name = f"{FIRST_NAMES[(index * 3) % len(FIRST_NAMES)]} {LAST_NAMES[(index * 7) % len(LAST_NAMES)]}"
+            member_id = f"crew-{index:03d}"
+            data.crew[member_id] = _new_member(member_id, name, rank, role, salary, specialty)
+            index += 1
+
+    state = getattr(data, "campaign_state", None)
+    if not isinstance(state, dict):
+        state = {}
+        data.campaign_state = state
+    state.setdefault("supplies", {"food": 75, "spare_parts": 2, "medical": 4})
+    state.setdefault("maintenance", {
+        "Silniki diesla": 100, "Silniki elektryczne": 100,
+        "Akumulatory": 100, "Peryskop": 100, "Hydrofony": 100,
+        "Radiostacja": 100, "Wyrzutnie torped": 100,
+    })
+    state.setdefault("mission_id", "convoy")
+    state.setdefault("mission_selected", False)
+    state.setdefault("mission_history", [])
+    state.setdefault("missions_completed", 0)
+    state.setdefault("days_at_sea", 0)
+    state.setdefault("total_earned", 0)
+    state.setdefault("next_member_id", len(data.crew) + 1)
+    state.setdefault("campaign_day", 1)
+
+
+def crew_members(data) -> list[dict]:
+    ensure_campaign_data(data)
+    return sorted(
+        [member for member in data.crew.values()
+         if isinstance(member, dict) and "role" in member],
+        key=lambda member: (not member.get("officer", False), member.get("role", ""), member.get("name", "")),
+    )
+
+
+def crew_readiness(data) -> tuple[int, int, float]:
+    members = crew_members(data)
+    officers = sum(bool(member.get("officer")) for member in members)
+    morale = sum(float(member.get("morale", 0)) for member in members) / max(1, len(members))
+    return len(members), officers, morale
+
+
+def hire_member(data, officer: bool = False) -> tuple[bool, str]:
+    ensure_campaign_data(data)
+    members = crew_members(data)
+    if len(members) >= data.crew_capacity:
+        return False, "Osiągnięto maksymalną liczebność załogi."
+    if officer:
+        officers = sum(bool(member.get("officer")) for member in members)
+        if officers >= data.officer_capacity:
+            return False, "Brak wolnego etatu oficerskiego."
+        role, rank, salary, specialty = OFFICER_ROLES[officers % len(OFFICER_ROLES)]
+        cost = 650
+    else:
+        role, rank, salary, specialty = SAILOR_ROLES[(len(members) + 1) % len(SAILOR_ROLES)]
+        cost = 120
+    if data.money < cost:
+        return False, f"Potrzeba {cost} zł na zaciąg."
+    state = data.campaign_state
+    index = int(state.get("next_member_id", len(members) + 1))
+    member_id = f"crew-{index:03d}"
+    name = f"{FIRST_NAMES[(index * 3) % len(FIRST_NAMES)]} {LAST_NAMES[(index * 7) % len(LAST_NAMES)]}"
+    data.crew[member_id] = _new_member(member_id, name, rank, role, salary, specialty, officer)
+    state["next_member_id"] = index + 1
+    data.money -= cost
+    return True, f"Przyjęto: {name} — {role}."
+
+
+def promote_member(data, member_id: str | None) -> tuple[bool, str]:
+    ensure_campaign_data(data)
+    member = data.crew.get(member_id)
+    if not isinstance(member, dict) or member.get("officer"):
+        return False, "Wybierz marynarza, którego można awansować."
+    if sum(bool(item.get("officer")) for item in crew_members(data)) >= data.officer_capacity:
+        return False, "Brak wolnego etatu oficerskiego."
+    if data.money < 300:
+        return False, "Awans wymaga 300 zł."
+    data.money -= 300
+    member.update({"rank": "Bosman", "role": "Podoficer", "officer": True,
+                   "specialty": "organizacja", "salary": 55,
+                   "skill": min(100, int(member.get("skill", 40)) + 15)})
+    return True, f"Awansowano {member.get('name', 'marynarza')}."
+
+
+def dismiss_member(data, member_id: str | None) -> tuple[bool, str]:
+    member = data.crew.get(member_id)
+    if not isinstance(member, dict):
+        return False, "Najpierw wybierz członka załogi."
+    if member.get("role") == "Dowódca":
+        return False, "Nie można zwolnić dowódcy kampanii."
+    name = member.get("name", "Marynarz")
+    del data.crew[member_id]
+    return True, f"Zwolniono: {name}."
+
+
+def buy_supply(data, item: str, amount: int = 1) -> tuple[bool, str]:
+    ensure_campaign_data(data)
+    catalog = {
+        "food": ("żywności", 90, 10),
+        "spare_parts": ("części zamiennych", 180, 1),
+        "medical": ("zestawów medycznych", 120, 1),
+    }
+    if item not in catalog or amount < 1:
+        return False, "Nieprawidłowe zamówienie."
+    label, price, unit = catalog[item]
+    cost = price * amount
+    if data.money < cost:
+        return False, f"Brakuje środków: {cost} zł."
+    data.money -= cost
+    data.campaign_state["supplies"][item] = data.campaign_state["supplies"].get(item, 0) + unit * amount
+    return True, f"Zakupiono {unit * amount} jednostek: {label}."
+
+
+def repair_system(data, system: str) -> tuple[bool, str]:
+    ensure_campaign_data(data)
+    maintenance = data.campaign_state["maintenance"]
+    if system not in maintenance:
+        return False, "Nieznany system okrętu."
+    current = float(maintenance[system])
+    missing = int(100 - current)
+    if missing <= 0:
+        return False, "Ten system nie wymaga naprawy."
+    parts = data.campaign_state["supplies"].get("spare_parts", 0)
+    if parts <= 0:
+        return False, "Brak części zamiennych. Zamów je w zaopatrzeniu."
+    restored = min(35, missing)
+    cost = restored * 12
+    if data.money < cost:
+        return False, f"Naprawa wymaga {cost} zł."
+    data.money -= cost
+    data.campaign_state["supplies"]["spare_parts"] = parts - 1
+    maintenance[system] = min(100, current + restored)
+    return True, f"Naprawiono {system}: +{restored}%."
+
+
+def service_ship(data, action: str) -> tuple[bool, str]:
+    ensure_campaign_data(data)
+    if action == "hull":
+        missing = int(100 - data.hull_integrity)
+        cost = missing * 10
+        if not missing:
+            return False, "Kadłub nie wymaga naprawy."
+        if data.money < cost:
+            return False, f"Naprawa kadłuba wymaga {cost} zł."
+        data.money -= cost
+        data.hull_integrity = 100
+        return True, f"Kadłub naprawiony. Koszt: {cost} zł."
+    if action == "fuel":
+        missing = int(100 - data.fuel_percent)
+        cost = missing * 4
+        if not missing:
+            return False, "Zbiorniki paliwa są pełne."
+        if data.money < cost:
+            return False, f"Uzupełnienie paliwa wymaga {cost} zł."
+        data.money -= cost
+        data.fuel_percent = 100
+        return True, f"Uzupełniono paliwo. Koszt: {cost} zł."
+    if action == "battery":
+        missing = int(100 - data.battery_percent)
+        cost = missing * 3
+        if not missing:
+            return False, "Akumulatory są naładowane."
+        if data.money < cost:
+            return False, f"Ładowanie wymaga {cost} zł."
+        data.money -= cost
+        data.battery_percent = 100
+        return True, f"Naładowano akumulatory. Koszt: {cost} zł."
+    if action == "torpedoes":
+        missing = data.max_torpedo_in_magazine - data.torpedos_in_magazine
+        cost = missing * 100
+        if not missing:
+            return False, "Magazyn torped jest pełny."
+        if data.money < cost:
+            return False, f"Uzupełnienie torped wymaga {cost} zł."
+        data.money -= cost
+        data.torpedos_in_magazine = data.max_torpedo_in_magazine
+        return True, f"Uzupełniono {missing} torped. Koszt: {cost} zł."
+    return False, "Nieznana usługa portowa."
+
+
+def choose_mission(data, mission_id: str) -> tuple[bool, str]:
+    ensure_campaign_data(data)
+    if mission_id not in MISSIONS:
+        return False, "Nieznany rozkaz."
+    data.campaign_state["mission_id"] = mission_id
+    data.campaign_state["mission_selected"] = True
+    return True, f"Wybrano rozkaz: {MISSIONS[mission_id]['name']}."
+
+
+def record_mission(data, outcome: str) -> None:
+    ensure_campaign_data(data)
+    state = data.campaign_state
+    mission_id = state.get("mission_id", "convoy")
+    mission = MISSIONS.get(mission_id, MISSIONS["convoy"])
+    reward = mission["reward"] if outcome == "WON" else 0
+    data.money += reward
+    state["total_earned"] += reward
+    if outcome == "WON":
+        state["missions_completed"] += 1
+    state["mission_history"].append({
+        "day": state.get("campaign_day", 1),
+        "mission": mission["name"],
+        "outcome": outcome,
+        "reward": reward,
+        "hull": round(float(data.hull_integrity), 1),
+        "crew": len(crew_members(data)),
+    })
+    state["campaign_day"] += 1
+    state["mission_selected"] = False
+
+
+def _button(x, y, w, h, label, active=False):
+    color = HOVER if active else BUTTON
+    arcade.draw_lrbt_rectangle_filled(x, x + w, y, y + h, color)
+    arcade.draw_lrbt_rectangle_outline(x, x + w, y, y + h, (85, 133, 148, 255), 1)
+    arcade.draw_text(label, x + w / 2, y + h / 2, TEXT, 12,
+                     anchor_x="center", anchor_y="center")
+
+
+class PortManagementView(arcade.View):
+    """Ekran bazy morskiej z pięcioma działającymi sekcjami."""
+
+    def __init__(self, data, return_view):
+        super().__init__()
+        self.data = data
+        self.return_view = return_view
+        ensure_campaign_data(data)
+        self.tab = "crew"
+        self.selected_member_id = None
+        self.message = "Baza gotowa. Wybierz sekcję."
+        self.message_color = GOLD
+        self.scroll = 0
+
+    def _notify(self, success: bool, message: str):
+        self.message = message
+        self.message_color = GREEN if success else RED
+
+    def _actions(self):
+        if self.tab == "crew":
+            return [
+                (30, 82, 205, 42, "ZACIĄG: MARYNARZ", lambda: self._notify(*hire_member(self.data, False))),
+                (245, 82, 205, 42, "ZACIĄG: OFICER", lambda: self._notify(*hire_member(self.data, True))),
+                (460, 82, 175, 42, "AWANSUJ", lambda: self._notify(*promote_member(self.data, self.selected_member_id))),
+                (645, 82, 175, 42, "ZWOLNIJ", lambda: self._notify(*dismiss_member(self.data, self.selected_member_id))),
+            ]
+        if self.tab == "supplies":
+            return [
+                (30, 82, 185, 42, "ŻYWNOŚĆ  +10", lambda: self._notify(*buy_supply(self.data, "food"))),
+                (225, 82, 185, 42, "CZĘŚCI  +1", lambda: self._notify(*buy_supply(self.data, "spare_parts"))),
+                (420, 82, 185, 42, "MEDYCYNA  +1", lambda: self._notify(*buy_supply(self.data, "medical"))),
+                (615, 82, 185, 42, "TORPEDY", lambda: self._notify(*service_ship(self.data, "torpedoes"))),
+            ]
+        if self.tab == "workshop":
+            return [
+                (30, 82, 180, 42, "KADŁUB", lambda: self._notify(*service_ship(self.data, "hull"))),
+                (220, 82, 180, 42, "PALIWO", lambda: self._notify(*service_ship(self.data, "fuel"))),
+                (410, 82, 180, 42, "AKUMULATORY", lambda: self._notify(*service_ship(self.data, "battery"))),
+            ]
+        if self.tab == "orders":
+            return [
+                (30, 82, 220, 42, "ATAK NA KONWÓJ", lambda: self._notify(*choose_mission(self.data, "convoy"))),
+                (260, 82, 220, 42, "PATROL BOJOWY", lambda: self._notify(*choose_mission(self.data, "patrol"))),
+                (490, 82, 220, 42, "ROZPOZNANIE", lambda: self._notify(*choose_mission(self.data, "recon"))),
+            ]
+        return []
+
+    def on_mouse_press(self, x, y, button, modifiers):
+        if button != arcade.MOUSE_BUTTON_LEFT:
+            return
+        if 24 <= y <= 66:
+            for index, key in enumerate(TAB_KEYS):
+                left = 28 + index * 205
+                if left <= x <= left + 195:
+                    self.tab = key
+                    self.scroll = 0
+                    return
+        if self.tab == "crew" and 300 <= x <= 1195 and 205 <= y <= 550:
+            members = crew_members(self.data)
+            row = int((550 - y) // 43)
+            index = row + self.scroll
+            if 0 <= index < len(members):
+                self.selected_member_id = members[index]["id"]
+                return
+        for bx, by, bw, bh, label, action in self._actions():
+            if bx <= x <= bx + bw and by <= y <= by + bh:
+                action()
+                return
+        if self.tab == "workshop" and 300 <= x <= 1190 and 190 <= y <= 550:
+            index = int((550 - y) // 48)
+            names = list(self.data.campaign_state["maintenance"])
+            if 0 <= index < len(names):
+                self._notify(*repair_system(self.data, names[index]))
+                return
+        if self.tab == "reports" and y < 690:
+            self.scroll = max(0, self.scroll + (1 if y < 180 else -1))
+
+    def on_mouse_scroll(self, x, y, scroll_x, scroll_y):
+        if self.tab == "crew":
+            maximum = max(0, len(crew_members(self.data)) - 7)
+        elif self.tab == "reports":
+            maximum = max(0, len(self.data.campaign_state["mission_history"]) - 8)
+        else:
+            maximum = 0
+        self.scroll = max(0, min(maximum, self.scroll - int(scroll_y)))
+
+    def on_key_press(self, symbol, modifiers):
+        if symbol == arcade.key.ESCAPE:
+            self.window.show_view(self.return_view)
+        elif symbol in (arcade.key.KEY_1, arcade.key.KEY_2, arcade.key.KEY_3,
+                        arcade.key.KEY_4, arcade.key.KEY_5):
+            self.tab = TAB_KEYS[symbol - arcade.key.KEY_1]
+            self.scroll = 0
+
+    def on_draw(self):
+        self.clear()
+        arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, BG)
+        arcade.draw_lrbt_rectangle_filled(20, 1260, 620, 700, PANEL)
+        arcade.draw_text("BAZA MORSKA  /  CENTRUM DOWODZENIA", 42, 664,
+                         TEXT, 23, bold=True)
+        arcade.draw_text(
+            f"{self.data.boat or 'BRAK OKRĘTU'}   •   {self.data.starting_port or 'PORT NIEUSTALONY'}"
+            f"   •   STAN KASY: {self.data.money:,} ZŁ".replace(",", " "),
+            42, 638, MUTED, 12)
+        for index, (key, label) in enumerate(zip(TAB_KEYS, TABS)):
+            _button(28 + index * 205, 565, 195, 42, label, self.tab == key)
+        arcade.draw_lrbt_rectangle_filled(20, 1260, 145, 548, PANEL)
+        arcade.draw_lrbt_rectangle_filled(20, 1260, 18, 126, PANEL)
+        self._draw_content()
+        for x, y, w, h, label, _ in self._actions():
+            _button(x, y, w, h, label)
+        arcade.draw_text(self.message, 42, 40, self.message_color, 13)
+        arcade.draw_text("1–5: sekcje   •   ESC: powrót do rejsu", 1235, 40,
+                         MUTED, 11, anchor_x="right")
+
+    def _draw_content(self):
+        data = self.data
+        state = data.campaign_state
+        if self.tab == "crew":
+            members = crew_members(data)
+            total, officers, morale = crew_readiness(data)
+            arcade.draw_text("EWIDENCJA ZAŁOGI", 42, 515, TEXT, 18, bold=True)
+            arcade.draw_text(
+                f"Stan osobowy: {total}/{data.crew_capacity}    Oficerowie: {officers}/{data.officer_capacity}"
+                f"    Średnie morale: {morale:.0f}%",
+                42, 485, MUTED, 12)
+            arcade.draw_text("ZAZNACZ WIERSZ, ABY AWANSOWAĆ LUB ZWOLNIĆ", 42, 455, GOLD, 10)
+            selected = self.selected_member_id
+            for row, member in enumerate(members[self.scroll:self.scroll + 7]):
+                y = 410 - row * 43
+                active = member["id"] == selected
+                arcade.draw_lrbt_rectangle_filled(35, 1225, y - 8, y + 25,
+                                                    PANEL_ALT if active else (9, 30, 43, 255))
+                kind = "OFICER" if member.get("officer") else "MARYNARZ"
+                arcade.draw_text(
+                    f"{member.get('rank', '—')}  {member.get('name', '—')}", 50, y + 3,
+                    GOLD if member.get("officer") else TEXT, 12, bold=bool(member.get("officer")))
+                arcade.draw_text(
+                    f"{member.get('role', '—')}  •  {kind}  •  Dośw. {member.get('experience', 0)}"
+                    f"  •  Umiej. {member.get('skill', 0)}%  •  Morale {member.get('morale', 0)}%"
+                    f"  •  Pensja {member.get('salary', 0)} zł",
+                    520, y + 3, MUTED, 11)
+            arcade.draw_text("Pensje są rozliczane przy rozpoczęciu kolejnego dnia kampanii.",
+                             42, 170, MUTED, 11)
+        elif self.tab == "supplies":
+            arcade.draw_text("MAGAZYN I ZAOPATRZENIE", 42, 515, TEXT, 18, bold=True)
+            supplies = state["supplies"]
+            lines = (
+                ("Żywność", f"{supplies.get('food', 0)} racji", "Koszt: 90 zł / 10 racji"),
+                ("Części zamienne", f"{supplies.get('spare_parts', 0)} zest.", "Koszt: 180 zł / zestaw"),
+                ("Zestawy medyczne", f"{supplies.get('medical', 0)}", "Koszt: 120 zł / zestaw"),
+                ("Torpedy", f"{data.torpedos_in_magazine}/{data.max_torpedo_in_magazine}", "Koszt: 100 zł / sztuka"),
+                ("Paliwo", f"{data.fuel_percent:.0f}%", "Uzupełnianie dostępne w warsztacie"),
+                ("Akumulatory", f"{data.battery_percent:.0f}%", "Ładowanie dostępne w warsztacie"),
+            )
+            for index, (label, value, note) in enumerate(lines):
+                y = 450 - index * 48
+                arcade.draw_text(label, 55, y, TEXT, 14)
+                arcade.draw_text(value, 490, y, GOLD, 14, bold=True)
+                arcade.draw_text(note, 700, y, MUTED, 12)
+        elif self.tab == "workshop":
+            arcade.draw_text("STAN TECHNICZNY I NAPRAWY", 42, 515, TEXT, 18, bold=True)
+            arcade.draw_text("Kliknij wybrany system, aby zużyć część zamienną i naprawić go.",
+                             42, 485, MUTED, 12)
+            names = list(state["maintenance"])
+            for index, name in enumerate(names):
+                y = 440 - index * 43
+                health = max(0, min(100, float(state["maintenance"][name])))
+                color = GREEN if health >= 70 else GOLD if health >= 35 else RED
+                arcade.draw_text(name, 55, y, TEXT, 13)
+                arcade.draw_lrbt_rectangle_filled(500, 930, y, y + 12, (35, 55, 66, 255))
+                if health:
+                    arcade.draw_lrbt_rectangle_filled(500, 500 + 430 * health / 100, y,
+                                                       y + 12, color)
+                arcade.draw_text(f"{health:.0f}%", 950, y, color, 12)
+                _button(1030, y - 8, 170, 30, "NAPRAW  (+35%)")
+            arcade.draw_text(
+                f"Kadłub: {data.hull_integrity:.0f}%   •   Paliwo: {data.fuel_percent:.0f}%"
+                f"   •   Bateria: {data.battery_percent:.0f}%   •   Części: {state['supplies'].get('spare_parts', 0)}",
+                42, 170, MUTED, 12)
+        elif self.tab == "orders":
+            mission_id = state.get("mission_id", "convoy")
+            arcade.draw_text("TABLICA ROZKAZÓW", 42, 515, TEXT, 18, bold=True)
+            arcade.draw_text("Wybierz kontrakt przed wyjściem w morze.", 42, 485, MUTED, 12)
+            for index, (key, mission) in enumerate(MISSIONS.items()):
+                y = 420 - index * 95
+                active = key == mission_id
+                arcade.draw_lrbt_rectangle_filled(40, 1215, y - 20, y + 48,
+                                                   PANEL_ALT if active else (9, 30, 43, 255))
+                arcade.draw_text(mission["name"], 60, y + 20, GOLD if active else TEXT, 15, bold=True)
+                arcade.draw_text(mission["brief"], 60, y - 5, MUTED, 11)
+                arcade.draw_text(
+                    f"NAGRODA: {mission['reward']} ZŁ   •   RYZYKO: {mission['risk']}",
+                    870, y + 8, TEXT, 11)
+            arcade.draw_text("Uwaga: warianty patrolu i rozpoznania są kontraktami kampanii; ich cele są rozliczane po powrocie.",
+                             42, 170, GOLD, 10)
+        elif self.tab == "reports":
+            history = state["mission_history"]
+            arcade.draw_text("DZIENNIK KAMPANII", 42, 515, TEXT, 18, bold=True)
+            arcade.draw_text(
+                f"Ukończone misje: {state['missions_completed']}   •   Łączne nagrody: {state['total_earned']} zł"
+                f"   •   Dzień kampanii: {state['campaign_day']}",
+                42, 485, MUTED, 12)
+            if not history:
+                arcade.draw_text("Brak raportów. Pierwszy raport pojawi się po zakończeniu misji.",
+                                 55, 420, GOLD, 13)
+            for row, report in enumerate(reversed(history[self.scroll:self.scroll + 8])):
+                y = 430 - row * 42
+                result = "SUKCES" if report.get("outcome") == "WON" else "NIEPOWODZENIE"
+                color = GREEN if report.get("outcome") == "WON" else RED
+                arcade.draw_text(
+                    f"Dzień {report.get('day', '?')}  •  {report.get('mission', 'Misja')}  •  {result}",
+                    55, y, color, 12)
+                arcade.draw_text(
+                    f"Nagroda: {report.get('reward', 0)} zł   •   Kadłub: {report.get('hull', 0)}%"
+                    f"   •   Załoga: {report.get('crew', 0)}",
+                    690, y, MUTED, 11)
