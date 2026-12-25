@@ -309,18 +309,21 @@ class TorpedoCombatTests(unittest.TestCase):
     def test_torpedo_does_not_hit_target_37_metres_off_course(self):
         target = self.data.sonar_contacts[0]
         target["x_nm"] = 5.0
-        target["y_nm"] = 0.02
+        target["y_nm"] = 0.0
         select_sonar_target(self.data)
         self.assertTrue(fire_torpedo(self.data))
+        target["y_nm"] = 0.02
         advance_torpedoes(self.data, 450)
         self.assertFalse(target["sunk"])
 
     def test_large_simulation_step_does_not_skip_a_nearby_target(self):
         target = self.data.sonar_contacts[0]
         target["x_nm"] = 5.0
-        target["y_nm"] = 0.003
+        target["y_nm"] = 0.0
         select_sonar_target(self.data)
         self.assertTrue(fire_torpedo(self.data))
+        target["x_nm"] = 2.5
+        target["y_nm"] = 0.003
         advance_torpedoes(self.data, 450)
         self.assertTrue(target["sunk"])
 
