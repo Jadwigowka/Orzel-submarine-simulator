@@ -584,134 +584,76 @@ class BoatSelection(arcade.View):
             arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (0, 0, 0, int(self.fade_alpha)))
 
 class Starting_port_selection(arcade.View):
+    """Wybór portu startowego z listy głównych baz europejskich."""
+    PORT_CHOICES = (
+        "Gdynia", "Hel", "Gdańsk", "Świnoujście",
+        "Kiel", "Wilhelmshaven", "Rotterdam", "Antwerpia",
+        "Rosyth", "Scapa Flow", "Portsmouth", "Plymouth",
+        "Brest", "Cherbourg", "Bergen", "Oslo",
+        "Kopenhaga", "Sztokholm", "Helsinki", "Malta",
+    )
+
     def __init__(self, game_data: GameData):
         super().__init__()
         self.game_data = game_data
-        self.manager = arcade.gui.UIManager()
-        self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")
-
-        # Układ przycisków
-        self.button_layout = arcade.gui.UIBoxLayout(
-            vertical=True,
-            space_between=12,
-            x=55,
-            y=145
-        )
-        self.preview_port = game_data.starting_port or "Gdynia"
-
-        # Przyciski portów
-        self.gdynia = make_button(text="Gdynia", width=250)
-        self.hel = make_button(text="Hel", width=250)
-        self.rosyth = make_button(text="Rosyth", width=250)
-        self.malta = make_button(text="Malta", width=250)
-        self.back = make_button(text="Wróć", width=250)
-
-        @self.gdynia.event("on_click")
-        def on_gdynia(event):
-            self.game_data.starting_port = "Gdynia"
-            self.window.show_view(GameCreation(self.game_data))
-
-        @self.hel.event("on_click")
-        def on_hel(event):
-            self.game_data.starting_port = "Hel"
-            self.window.show_view(GameCreation(self.game_data))
-
-        @self.rosyth.event("on_click")
-        def on_rosyth(event):
-            self.game_data.starting_port = "Rosyth"
-            self.window.show_view(GameCreation(self.game_data))
-
-        @self.malta.event("on_click")
-        def on_malta(event):
-            self.game_data.starting_port = "Malta"
-            self.window.show_view(GameCreation(self.game_data))
-
-        @self.back.event("on_click")
-        def on_back(event):
-            self.window.show_view(GameCreation(self.game_data))
-
-        self.button_layout.add(self.gdynia)
-        self.button_layout.add(self.hel)
-        self.button_layout.add(self.rosyth)
-        self.button_layout.add(self.malta)
-        self.button_layout.add(self.back)
-        self.button_layout.do_layout()
-        self.manager.add(self.button_layout)
+        self.selected = game_data.starting_port or "Gdynia"
+        self.message = "Wybierz bazę początkową."
 
     def on_show_view(self):
-        arcade.set_background_color(arcade.color.NAVY_BLUE)
-        self.manager.enable()
-        self.manager.execute_layout()
+        arcade.set_background_color((5, 20, 32))
 
-    def on_hide_view(self):
-        self.manager.disable()
-
-    def on_update(self, delta_time):
-        for port_name, button in (
-            ("Gdynia", self.gdynia),
-            ("Hel", self.hel),
-            ("Rosyth", self.rosyth),
-            ("Malta", self.malta),
-        ):
-            if button.hovered:
-                self.preview_port = port_name
-                break
+    def on_mouse_press(self, x, y, button, modifiers):
+        if button != arcade.MOUSE_BUTTON_LEFT:
+            return
+        if 35 <= x <= 815 and 180 <= y <= 590:
+            column = int((x - 35) // 195)
+            row = int((590 - y) // 82)
+            index = row * 4 + column
+            if 0 <= index < len(self.PORT_CHOICES) and column < 4:
+                self.selected = self.PORT_CHOICES[index]
+                self.game_data.starting_port = self.selected
+                self.game_data.current_port = self.selected
+                self.game_data.world_latitude, self.game_data.world_longitude = port_position(self.selected)
+                self.game_data.position_x_nm = 0.0
+                self.game_data.position_y_nm = 0.0
+                self.window.show_view(GameCreation(self.game_data))
+        elif 875 <= x <= 1225 and 130 <= y <= 190:
+            self.window.show_view(GameCreation(self.game_data))
 
     def on_draw(self):
         self.clear()
-        arcade.draw_texture_rect(
-            self.background,
-            arcade.rect.LBWH(0, 0, WIDTH, HEIGHT)
-        )
-        draw_panel(330, 640, 620, 60)
-        arcade.draw_text(
-            "WYBIERZ PORT STARTOWY",
-            WIDTH // 2,
-            660,
-            UI_COLORS["text"],
-            28,
-            anchor_x="center",
-            bold=True
-        )
-
-        # Ilustrowany podglad portu, zmieniany po najechaniu na przycisk.
-        draw_panel(390, 125, 835, 465)
-        port_scenes = {
-            "Gdynia": ("POLSKA", "Port handlowy i wojenny nad Bałtykiem", (75, 135, 165, 255)),
-            "Hel": ("POLSKA", "Półwysep, latarnia morska i baza morska", (55, 125, 155, 255)),
-            "Rosyth": ("SZKOCJA", "Baza morska nad zatoką Forth", (95, 125, 145, 255)),
-            "Malta": ("MORZE ŚRÓDZIEMNE", "Skalisty port i fortyfikacje", (80, 155, 175, 255)),
-        }
-        region, description, sea_color = port_scenes[self.preview_port]
-        arcade.draw_lrbt_rectangle_filled(415, 1200, 155, 515, sea_color)
-        arcade.draw_lrbt_rectangle_filled(415, 1200, 155, 255, (25, 75, 100, 255))
-        arcade.draw_polygon_filled(
-            [(415, 255), (560, 300), (700, 270), (850, 315), (1010, 275), (1200, 320), (1200, 155), (415, 155)],
-            (105, 105, 88, 255)
-        )
-        # Nabrzeze i sylwetki zabudowan.
-        arcade.draw_lrbt_rectangle_filled(470, 1140, 255, 280, (65, 70, 72, 255))
-        building_color = (190, 185, 165, 255) if self.preview_port != "Malta" else (205, 180, 135, 255)
-        for bx, by, bw, bh in ((520, 280, 95, 95), (650, 280, 75, 135), (760, 280, 115, 80), (920, 280, 85, 115), (1040, 280, 65, 75)):
-            arcade.draw_lrbt_rectangle_filled(bx, bx + bw, by, by + bh, building_color)
-        if self.preview_port == "Hel":
-            arcade.draw_lrbt_rectangle_filled(870, 890, 280, 455, (235, 230, 205, 255))
-            arcade.draw_circle_filled(880, 455, 16, (190, 55, 45, 255))
-        elif self.preview_port == "Gdynia":
-            arcade.draw_lrbt_rectangle_filled(690, 710, 280, 455, (70, 75, 78, 255))
-            arcade.draw_line(700, 455, 700, 485, (220, 220, 210, 255), 5)
-        elif self.preview_port == "Rosyth":
-            arcade.draw_lrbt_rectangle_filled(900, 930, 280, 465, (95, 100, 105, 255))
-            arcade.draw_line(915, 465, 915, 495, (210, 210, 205, 255), 4)
-        else:
-            arcade.draw_polygon_filled([(500, 280), (610, 280), (555, 380)], (165, 145, 115, 255))
-            arcade.draw_polygon_filled([(990, 280), (1120, 280), (1055, 405)], (165, 145, 115, 255))
-        arcade.draw_text(self.preview_port, 450, 555, UI_COLORS["text"], 25, bold=True)
-        arcade.draw_text(region, 450, 525, UI_COLORS["muted"], 12, bold=True)
-        arcade.draw_text(description, 450, 190, UI_COLORS["text"], 14)
-
-        draw_button_group(self.gdynia, self.hel, self.rosyth, self.malta, self.back)
-        self.manager.draw()
+        arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (5, 20, 32, 255))
+        arcade.draw_text("WYBIERZ PORT STARTOWY", WIDTH // 2, 665,
+                         UI_COLORS["text"], 25, anchor_x="center", bold=True)
+        draw_panel(20, 125, 825, 500)
+        draw_panel(865, 125, 395, 500)
+        arcade.draw_text("GŁÓWNE PORTY I BAZY EUROPEJSKIE", 42, 590,
+                         UI_COLORS["muted"], 12, bold=True)
+        for index, name in enumerate(self.PORT_CHOICES):
+            column, row = index % 4, index // 4
+            x = 35 + column * 195
+            y = 520 - row * 82
+            active = name == self.selected
+            color = (42, 105, 117, 255) if active else (14, 47, 62, 255)
+            arcade.draw_lrbt_rectangle_filled(x, x + 180, y, y + 58, color)
+            arcade.draw_lrbt_rectangle_outline(x, x + 180, y, y + 58,
+                                               (110, 150, 155, 255), 1)
+            latitude, longitude, country = PORTS[name]
+            arcade.draw_text(name, x + 10, y + 34, UI_COLORS["text"], 12, bold=active)
+            arcade.draw_text(country, x + 10, y + 13, UI_COLORS["muted"], 9)
+        latitude, longitude, country = PORTS[self.selected]
+        arcade.draw_text(self.selected, 895, 565, UI_COLORS["text"], 24, bold=True)
+        arcade.draw_text(country.upper(), 895, 535, UI_COLORS["muted"], 12)
+        arcade.draw_text(f"POZYCJA: {latitude:.3f}° N  {longitude:.3f}° E",
+                         895, 500, UI_COLORS["text"], 11)
+        arcade.draw_text("Po rozpoczęciu rejsu możesz odwiedzać pozostałe porty.",
+                         895, 450, UI_COLORS["muted"], 12, width=320, multiline=True)
+        arcade.draw_text("Kliknij port, aby go wybrać.", 895, 400,
+                         (255, 220, 145, 255), 12)
+        arcade.draw_lrbt_rectangle_filled(875, 1225, 130, 190, (20, 65, 80, 255))
+        arcade.draw_text("WRÓĆ", 1050, 153, UI_COLORS["text"], 14, anchor_x="center")
+        arcade.draw_text("Mapa świata dostępna podczas rejsu pod klawiszem M.",
+                         WIDTH // 2, 70, UI_COLORS["muted"], 11, anchor_x="center")
 
 
 class CaptainSelection(arcade.View):
