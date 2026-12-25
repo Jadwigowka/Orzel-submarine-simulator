@@ -833,6 +833,8 @@ class GameView(arcade.View):
         self.mouse_captured = False
         self.map_message = 'Kliknij mapę, aby wyznaczyć punkt trasy.'
         self.time_scale = 1
+        self.time_skip_remaining = 0.0
+        self.time_skip_steps_per_frame = 60
         self.journal_open = False
         self.help_open = False
         self.help_tab = 0
@@ -1049,7 +1051,12 @@ class GameView(arcade.View):
                 self._set_mouse_capture(False)
                 self.window.show_view(PauseView(self))
         elif symbol == arcade.key.X:
-            self.time_scale = {1: 5, 5: 20}.get(self.time_scale, 1)
+            self.time_scale = {1: 5, 5: 20, 20: 60}.get(self.time_scale, 1)
+            self._notify(f"Tempo symulacji: x{self.time_scale}. X zmienia prędkość.")
+        elif not self.interior_active and symbol == arcade.key.F6:
+            self._queue_time_skip(1)
+        elif not self.interior_active and symbol == arcade.key.F7:
+            self._queue_time_skip(6)
         elif not self.interior_active and symbol == arcade.key.L:
             self.journal_open = not self.journal_open
         elif not self.interior_active and symbol == arcade.key.B:
@@ -1283,23 +1290,25 @@ class GameView(arcade.View):
         if self.interior_active and self.interior_renderer:
             self.interior_renderer.update(delta_time, self.pressed_keys)
 
-        # Przyspieszony czas liczymy krótkimi krokami, aby torpedy nie przeskakiwały celów.
+        # Normalna symulacja używa krótkich kroków, by torpedy nie przeskakiwały celów.
         remaining = delta_time * self.time_scale
         while remaining > 1e-9:
             step = min(0.25, remaining)
             remaining -= step
-            hunted = is_hunted(self.data)
-            self._simulate(step)
-            if self.data.combat_events or (not hunted and is_hunted(self.data)):
-                if not hunted and is_hunted(self.data):
-                    self._notify("WYKRYTO NAS! Zanurz się głębiej (E) i zwolnij (1).")
-                self.time_scale = 1
+            if self._advance_simulation_step(step):
                 remaining = 0.0
-            for event in self.data.combat_events:
-                if self.renderer:
-                    self.renderer.add_effect(event["kind"], event["x_nm"], event["y_nm"])
-            self.data.combat_events.clear()
-            self.combat_event_cursor = 0
+        # Przewijanie czasu jest dostępne tylko przy zatrzymanym, bezpiecznym okręcie.
+        # Większe kroki są dopuszczalne, bo nie ma wtedy aktywnego ruchu ani torped.
+        skip_budget = min(self.time_skip_remaining, self.time_skip_steps_per_frame * 5.0)
+        while skip_budget > 1e-9:
+            step = min(5.0, skip_budget)
+            skip_budget -= step
+            self.time_skip_remaining = max(0.0, self.time_skip_remaining - step)
+            if self._advance_simulation_step(step):
+                self.time_skip_remaining = 0.0
+                break
+        if self.time_skip_remaining <= 0.0:
+            self.time_skip_remaining = 0.0
         messages = (self.data.last_system_warning, self.data.last_torpedo_message)
         for new, old in zip(messages, self._last_messages):
             if new and new != old:
@@ -1310,6 +1319,37 @@ class GameView(arcade.View):
         status = mission_status(self.data)
         if status != "ACTIVE":
             self.window.show_view(MissionEndView(self.data, status == "WON"))
+
+    def _queue_time_skip(self, hours):
+        if self.speed_level != 0 or self.data.active_torpedoes or is_hunted(self.data):
+            self._notify("Przewijanie czasu wymaga zatrzymanego okrętu i braku bezpośredniego zagrożenia.")
+            return
+        if self.data.interior_systems.get("engines") != "ZATRZYMANE":
+            self._notify("Zatrzymaj silniki przed przewijaniem czasu.")
+            return
+        self.time_skip_remaining += float(hours) * 3600.0
+        self._notify(f"Przewijanie czasu: {hours} h. F7/F6 nie przerywają symulacji zdarzeń.")
+
+    def _advance_simulation_step(self, step):
+        hunted = is_hunted(self.data)
+        self._simulate(step)
+        danger = bool(self.data.combat_events) or (not hunted and is_hunted(self.data))
+        if danger:
+            if not hunted and is_hunted(self.data):
+                self._notify("WYKRYTO NAS! Zanurz się głębiej (E) i zwolnij (1).")
+            self.time_scale = 1
+            for event in self.data.combat_events:
+                if self.renderer:
+                    self.renderer.add_effect(event["kind"], event["x_nm"], event["y_nm"])
+            self.data.combat_events.clear()
+            self.combat_event_cursor = 0
+            return True
+        for event in self.data.combat_events:
+            if self.renderer:
+                self.renderer.add_effect(event["kind"], event["x_nm"], event["y_nm"])
+        self.data.combat_events.clear()
+        self.combat_event_cursor = 0
+        return False
 
     def _simulate(self, delta_time):
         self.data.game_minutes += delta_time / 60.0
@@ -1998,7 +2038,7 @@ class GameView(arcade.View):
             ("Prędkość", f"{speed:.1f} / {self.max_speed:.1f} w.", None),
             ("Kurs", f"{compass_degrees(data.heading_degrees):05.1f}°", None),
             ("Zanurzenie / zadane", f"{data.depth:.0f} / {data.ballast_level * 2:.0f} m", None),
-            ("Czas misji", f"{minutes // 60:02d}:{minutes % 60:02d}   x{self.time_scale}", None),
+            ("Czas misji", f"{minutes // 60:02d}:{minutes % 60:02d}   x{self.time_scale}" + (f"   przewijanie {self.time_skip_remaining / 3600:.1f} h" if self.time_skip_remaining > 0 else ""), None),
             ("Torpedy", f"{data.torpedos_in_magazine}/{data.max_torpedo_in_magazine}", None),
             ("Amunicja działa", f"{data.gun_ammo} szt.  |  {data.gun_cooldown:.1f} s", None),
             ("Napęd", ("ELEKTR." if data.electric_motor or data.depth > 1 else "DIESEL") + " " + data.interior_systems["engines"], None),
