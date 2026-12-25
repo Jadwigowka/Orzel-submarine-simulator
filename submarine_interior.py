@@ -382,7 +382,7 @@ class SubmarineInteriorRenderer:
         self.yaw = 0.0
         self.pitch = 0.0
         self.distance = 25.0
-        self.message = "WASD — ruch, mysz — rozglądanie, F lub lewy przycisk — obsługa urządzenia."
+        self.message = "WASD — ruch, SHIFT — bieg, mysz — rozglądanie, F — obsługa urządzenia."
         self.message_timer = 8.0
         self.selected_station_index = 0
         # Stanowisko, przy którym gracz pracuje; blokuje chodzenie, nie rozglądanie.
@@ -677,7 +677,7 @@ class SubmarineInteriorRenderer:
             sway = 0.0
             if self.is_moving:
                 amplitude = 0.075 if self.is_running else 0.042
-                bob = abs(math.sin(self.walk_phase)) * amplitude
+                bob = math.sin(self.walk_phase * 2.0) * amplitude
                 sway = math.sin(self.walk_phase * 0.5) * (0.025 if self.is_running else 0.012)
             cp = (self.position[0] + sway, self.position[1] + bob, self.position[2])
             direction = (
