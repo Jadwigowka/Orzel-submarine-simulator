@@ -15,6 +15,8 @@ from save_system import from_dict, to_dict
 from ship_commands import execute
 from campaign_management import (
     advance_crew,
+    advance_side_mission,
+    MISSIONS,
     buy_supply,
     choose_mission,
     crew_members,
@@ -49,6 +51,21 @@ class CampaignManagementTests(unittest.TestCase):
         ok, _ = execute(data, "depth_step", -1)
         self.assertTrue(ok)
         self.assertAlmostEqual(data.ballast_level * 2.0, 0.0)
+
+    def test_side_patrol_objective_requires_ten_minutes_and_return(self):
+        data = self.make_game()
+        choose_mission(data, "patrol")
+        data.position_x_nm = 2.0
+        data.depth = 30.0
+        advance_side_mission(data, 600.0)
+        self.assertFalse(data.campaign_state["side_mission"]["completed"])
+        data.position_x_nm = 0.0
+        data.depth = 0.0
+        advance_side_mission(data, 1.0)
+        self.assertTrue(data.campaign_state["side_mission"]["completed"])
+        before = data.money
+        record_mission(data, "WON")
+        self.assertEqual(data.money - before, MISSIONS["patrol"]["reward"] + 400)
 
     def test_initial_roster_respects_ship_complement(self):
         data = self.make_game()
