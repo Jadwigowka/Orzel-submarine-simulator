@@ -453,7 +453,8 @@ class SubmarineInteriorRenderer:
             # Wyposażenie zajmuje przestrzeń: nie pozwalamy przechodzić przez
             # koje, radiostację, konsolę nawigacyjną ani duże maszyny.
             obstacles = (
-                (-4.9, -1.12, 0.62),
+                (-5.0, -1.12, 0.62),
+                (-3.6, -1.12, 0.62),
                 (-2.95, 1.05, 0.58),
                 (-1.2, -1.15, 0.58),
                 (3.32, -0.95, 0.55),
