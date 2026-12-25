@@ -254,7 +254,9 @@ def advance_navigation(
         heading = math.radians(data.heading_degrees)
         new_x = data.position_x_nm + math.cos(heading) * distance_nm
         new_y = data.position_y_nm - math.sin(heading) * distance_nm
-        if _in_port_obstacle(new_x, new_y) and not _in_port_obstacle(data.position_x_nm, data.position_y_nm):
+        if (not getattr(data, "world_waypoint_port", None)
+                and _in_port_obstacle(new_x, new_y)
+                and not _in_port_obstacle(data.position_x_nm, data.position_y_nm)):
             data.speed_level = 0
             data.autopilot = False
             data.last_system_warning = "NABRZEŻE — OKRĘT ZATRZYMANY"
