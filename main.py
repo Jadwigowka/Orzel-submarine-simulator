@@ -12,6 +12,7 @@ from combat_ai import (PORT_RADIUS_NM, PORT_SAFE_ZONE_NM, advance_enemies, is_hu
                        mission_status, objective_text, port_distance, service_in_port)
 from historical_data import HISTORICAL_COMMANDERS, commander_matches_boat
 from save_system import save_game, load_game, SaveError, MAX_CAPTAIN_LENGTH
+from campaign_management import PortManagementView, ensure_campaign_data, record_mission
 
 # Importy
 
@@ -836,6 +837,7 @@ class GameView(arcade.View):
     def __init__(self, data: GameData):
         super().__init__()
         self.data = data
+        ensure_campaign_data(self.data)
         self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")
         self.pressed_keys = set()
         # Zachowaj nastawę prędkości z wczytanej kampanii.
@@ -966,7 +968,12 @@ class GameView(arcade.View):
         elif symbol == arcade.key.X:
             self.time_scale = {1: 5, 5: 20}.get(self.time_scale, 1)
         elif not self.interior_active and symbol == arcade.key.B:
-            service_in_port(self.data)
+            if (port_distance(self.data) <= PORT_RADIUS_NM and self.data.depth <= 1.0
+                    and self.data.speed_level == 0):
+                self.window.show_view(PortManagementView(self.data, self))
+            else:
+                service_in_port(self.data)
+                self._notify(self.data.last_system_warning)
         elif not self.interior_active and symbol == arcade.key.M:
             self.map_active = not self.map_active
             self.pressed_keys.clear()
