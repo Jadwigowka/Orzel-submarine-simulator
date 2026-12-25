@@ -202,6 +202,8 @@ class ChartView:
             self._draw_ports()
             self._draw_traffic()
             self._draw_ship()
+            self.labels.add("GRANICE PAŃSTW — WARSTWA WSPÓŁCZESNA", RIGHT - 14, TOP - 18,
+                            (210, 220, 205, 220), 9, anchor_x="right", key="border-legend")
         finally:
             self.ctx.screen.scissor = None
         arcade.draw_lrbt_rectangle_outline(LEFT, RIGHT, BOTTOM, TOP, (160, 190, 177, 255), 2)
