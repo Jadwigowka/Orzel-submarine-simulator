@@ -28,6 +28,20 @@ class WorldMapTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             advance_position(95.0, 18.0, 0.0, 1.0)
 
+    def test_naval_bases_have_valid_coordinates_and_metadata(self):
+        from world_map import NAVAL_BASES
+        self.assertIn("Scapa Flow", NAVAL_BASES)
+        self.assertIn("Lorient", NAVAL_BASES)
+        for name, (latitude, longitude, country, faction, role) in NAVAL_BASES.items():
+            with self.subTest(base=name):
+                self.assertGreaterEqual(latitude, -90)
+                self.assertLessEqual(latitude, 90)
+                self.assertGreaterEqual(longitude, -180)
+                self.assertLessEqual(longitude, 180)
+                self.assertTrue(country)
+                self.assertIn(faction, {"ALLIED", "AXIS", "SOVIET", "NEUTRAL"})
+                self.assertTrue(role)
+
 
 if __name__ == "__main__":
     unittest.main()
