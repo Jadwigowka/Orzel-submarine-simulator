@@ -15,6 +15,7 @@ from save_system import save_game, load_game, SaveError, MAX_CAPTAIN_LENGTH
 from campaign_management import PortManagementView, ensure_campaign_data, record_mission, advance_crew
 from world_simulation import advance_world, world_report, log_event
 from periscope import PeriscopeView, can_use_periscope
+from mine_warfare import ensure_mine_inventory, deploy_minefield, advance_minefields
 from world_map import (PORTS, NAVAL_BASES, LAND_POLYGONS, ensure_world_position, port_position, distance_and_bearing,
                        ensure_campaign_calendar, advance_campaign_calendar, naval_bases_for_campaign)
 
@@ -810,6 +811,7 @@ class GameView(arcade.View):
         legacy_campaign = not bool(getattr(data, "campaign_state", {}))
         ensure_campaign_calendar(data)
         ensure_campaign_data(self.data)
+        ensure_mine_inventory(self.data)
         if legacy_campaign:
             self.data.campaign_state["mission_selected"] = True
         self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")
@@ -1199,6 +1201,38 @@ class GameView(arcade.View):
                 elif 780 <= x <= 1010:
                     self.help_tab = 2
             return
+        if self.interior_active and self.interior_renderer and self.interior_mode == "first" and not self.periscope_active:
+            if self.interior_renderer.helm_control and 780 <= y <= 255:
+                if 790 <= x <= 900 and 205 <= y <= 245:
+                    self.data.heading_degrees = (self.data.heading_degrees - 5.0) % 360.0
+                elif 905 <= x <= 1015 and 205 <= y <= 245:
+                    self.data.heading_degrees = (self.data.heading_degrees + 5.0) % 360.0
+                elif 1020 <= x <= 1110 and 205 <= y <= 245:
+                    self.speed_level = max(0, self.speed_level - 1)
+                    self.data.speed_level = self.speed_level
+                elif 1115 <= x <= 1225 and 205 <= y <= 245:
+                    self.speed_level = min(4, self.speed_level + 1)
+                    self.data.speed_level = self.speed_level
+                elif 790 <= x <= 900 and 155 <= y <= 195:
+                    self.data.ballast_level = max(0.0, self.data.ballast_level - 5.0)
+                elif 905 <= x <= 1015 and 155 <= y <= 195:
+                    self.data.ballast_level = min(100.0, self.data.ballast_level + 5.0)
+                elif 1020 <= x <= 1225 and 155 <= y <= 195:
+                    self.interior_renderer.helm_control = False
+                return
+            if 18 <= y <= 78:
+                station_index = int((x - 20) // 205)
+                if 0 <= station_index < len(self.interior_renderer.stations):
+                    self.interior_renderer.click_station(station_index)
+                elif station_index == 5:
+                    ok, message = deploy_minefield(self.data)
+                    self._notify(message)
+                return
+            # Kliknięcie w przestrzeń korytarza wybiera najbliższe stanowisko
+            # po stronie, w którą wskazuje kursor; ruch wykonuje się automatycznie.
+            if y > 125:
+                self.interior_renderer.walk_toward_screen_point(x, y, WIDTH, HEIGHT)
+                return
         if not self.map_active:
             return
         left, right, bottom, top = 55, 1225, 105, 615
@@ -1287,6 +1321,7 @@ class GameView(arcade.View):
         advance_sonar(self.data, delta_time)
         advance_enemies(self.data, delta_time)
         advance_torpedoes(self.data, delta_time)
+        advance_minefields(self.data, delta_time)
         new_combat_events = self.data.combat_events[self.combat_event_cursor:]
         for event in new_combat_events:
             kind = event.get("kind")
@@ -1707,18 +1742,30 @@ class GameView(arcade.View):
             arcade.draw_text(mode_title, 50, 97, UI_COLORS["text"], 14, bold=True)
             if self.interior_mode == "first":
                 room = self.interior_renderer._room_name()
-                arcade.draw_text(f"{room}   |   WASD: ruch   |   Mysz: rozglądanie   |   F: interakcja",
-                                 50, 63, UI_COLORS["muted"], 12)
+                arcade.draw_text(f"{room}   |   Kliknij stanowisko lub korytarz, aby się przemieścić   |   Mysz: rozglądanie",
+                                 50, 63, UI_COLORS["muted"], 11)
                 systems = self.data.interior_systems
                 status_text = (
                     f"NAWIGACJA: {systems['navigation']}   |   PERYSKOP: {systems['periscope']}   |   "
                     f"SILNIKI: {systems['engines']}   |   RADIO: {systems['radio']}   |   TORPEDY: {systems['torpedoes']}"
                 )
                 arcade.draw_text(status_text, 50, 42, UI_COLORS["text"], 10)
+                for station_index, (station_name, sx, sz, station_key) in enumerate(self.interior_renderer.stations):
+                    x0 = 20 + station_index * 205
+                    label = station_name[:19]
+                    if station_key == "mines":
+                        label = f"MINY: {self.data.campaign_state.get('mine_inventory', 0)}"
+                    arcade.draw_lrbt_rectangle_filled(x0, x0 + 195, 18, 78, (16, 57, 72, 235))
+                    arcade.draw_lrbt_rectangle_outline(x0, x0 + 195, 18, 78, (95, 155, 165, 255), 1)
+                    arcade.draw_text(label, x0 + 97, 43, UI_COLORS["text"], 10,
+                                     anchor_x="center", bold=True)
+                if self.interior_renderer.move_target is not None:
+                    arcade.draw_text("PRZEMIESZCZANIE DO STANOWISKA…", WIDTH // 2, 150,
+                                     (255, 220, 145, 255), 12, anchor_x="center")
                 nearby_name, _ = self.interior_renderer._nearby_station()
                 if nearby_name:
-                    arcade.draw_text(f"F — obsługa: {nearby_name}", WIDTH // 2, 150,
-                                     (255, 220, 145, 255), 14, anchor_x="center", bold=True)
+                    arcade.draw_text(f"Kliknij ponownie, aby obsłużyć: {nearby_name}", WIDTH // 2, 150,
+                                     (255, 220, 145, 255), 13, anchor_x="center", bold=True)
                 if self.interior_renderer.message_timer > 0:
                     arcade.draw_text(self.interior_renderer.message, WIDTH // 2, 175,
                                      (255, 220, 145, 255), 14, anchor_x="center", bold=True)
@@ -1741,9 +1788,22 @@ class GameView(arcade.View):
             if self.interior_renderer.helm_control and self.interior_mode == "first":
                 arcade.draw_text(
                     f"STANOWISKO STEROWE  |  {self.speed_level}/4  |  KURS {self.data.heading_degrees:05.1f}°",
-                    WIDTH // 2, 205, (255, 220, 145, 255), 15,
+                    WIDTH // 2, 285, (255, 220, 145, 255), 14,
                     anchor_x="center", bold=True
                 )
+                for x0, x1, y0, y1, label in (
+                    (790, 900, 205, 245, "KURS −"),
+                    (905, 1015, 205, 245, "KURS +"),
+                    (1020, 1110, 205, 245, "WOLNIEJ"),
+                    (1115, 1225, 205, 245, "SZYBCIEJ"),
+                    (790, 900, 155, 195, "WYNURZ"),
+                    (905, 1015, 155, 195, "ZANURZ"),
+                    (1020, 1225, 155, 195, "OPUŚĆ STER"),
+                ):
+                    arcade.draw_lrbt_rectangle_filled(x0, x1, y0, y1, (20, 72, 85, 245))
+                    arcade.draw_lrbt_rectangle_outline(x0, x1, y0, y1, (125, 180, 185, 255), 1)
+                    arcade.draw_text(label, (x0 + x1) / 2, y0 + 14, UI_COLORS["text"],
+                                     10, anchor_x="center", bold=True)
             arcade.draw_text("TAB: zmień widok   |   R: reset kamery   |   I: przełącz wnętrze   |   F1: instrukcja   |   ESC: powrót",
                              1225, 97, UI_COLORS["text"], 11, anchor_x="right")
             if self.help_open:
