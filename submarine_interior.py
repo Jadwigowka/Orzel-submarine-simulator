@@ -206,14 +206,14 @@ def _build_interior(cutaway=False, front_launchers=4, back_launchers=0):
             round_parts.cylinder((-9.7, 1.42, side), (9.7, 1.42, side), radius, color, segments=10)
     # Właz kiosku i stalowa drabinka prowadząca na pokład.
     # Drabinka jest odsunięta od głównego przejścia, z uchwytami po obu stronach.
-    for z in (0.92, 1.52):
+    for z in (-0.30, 0.30):
         round_parts.cylinder((1.45, -1.32, z), (1.45, 1.78, z),
                              0.045, (0.58, 0.58, 0.52), segments=10)
     for rung_y in (-1.12, -0.62, -0.12, 0.38, 0.88, 1.38, 1.68):
-        round_parts.cylinder((1.45, rung_y, 0.92), (1.45, rung_y, 1.52),
+        round_parts.cylinder((1.45, rung_y, -0.30), (1.45, rung_y, 0.30),
                              0.035, (0.72, 0.68, 0.55), segments=10)
-    _box(v, 1.12, 1.72, 0.78, 1.78, 1.84, 1.66, (0.36, 0.39, 0.36))
-    _box(v, 1.22, 1.84, 0.88, 1.68, 1.91, 1.56, (0.18, 0.22, 0.22))
+    _box(v, 1.12, 1.72, -0.46, 1.78, 1.84, 0.46, (0.36, 0.39, 0.36))
+    _box(v, 1.22, 1.84, -0.34, 1.68, 1.91, 0.34, (0.18, 0.22, 0.22))
     # Szafa broni i zamykane schowki wyposażenia osobistego.
     _box(v, -7.55, -1.45, 0.92, -6.55, 0.72, 1.48, (0.25, 0.29, 0.28))
     for shelf_y in (-1.08, -0.35, 0.38):
@@ -300,7 +300,7 @@ class SubmarineInteriorRenderer:
             ("PRZEDZIAŁ TORPEDOWY", 8.1, 0.0, "torpedoes"),
             ("MINY MORSKIE", 7.0, 0.9, "mines"),
             ("MAGAZYN BRONI", -7.0, 0.92, "weapons"),
-            ("DRABINKA / WŁAZ", 1.45, 1.22, "hatch"),
+            ("DRABINKA / WŁAZ", 1.45, 0.0, "hatch"),
         )
         self.helm_control = False
         self.move_target = None
