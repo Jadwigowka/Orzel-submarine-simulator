@@ -128,7 +128,12 @@ def mission_status(data: GameData) -> str:
     if not state.get("mission_selected", True):
         return "ACTIVE"
     mission_id = state.get("mission_id", "convoy")
-    at_port = data.depth <= 1.0 and port_distance(data) <= PORT_RADIUS_NM
+    at_port = (
+        data.depth <= 1.0
+        and port_distance(data) <= PORT_RADIUS_NM
+        and data.speed_level == 0
+        and data.interior_systems.get("engines") == "ZATRZYMANE"
+    )
     if mission_id == "patrol":
         if state.get("has_left_port") and data.game_minutes >= 180.0 and at_port:
             return "WON"
