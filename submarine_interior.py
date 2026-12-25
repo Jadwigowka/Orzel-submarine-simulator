@@ -378,8 +378,8 @@ def _build_deck():
     _box(v, -1.05, 2.35, -0.72, 1.35, 2.48, 0.72, (0.16, 0.21, 0.23))
     for z in (-0.62, 0.62):
         _box(v, -0.92, 1.35, z, 1.18, 2.05, z + 0.08, (0.12, 0.17, 0.18))
-    mesh.cylinder((0.60, 0.31, -0.85), (0.60, 0.43, -0.85), 0.48, BRASS, segments=24)
-    mesh.cylinder((0.60, 0.43, -0.85), (0.60, 0.47, -0.85), 0.39, DARK_STEEL, segments=24)
+    mesh.cylinder((0.60, 0.31, -1.38), (0.60, 0.43, -1.38), 0.48, BRASS, segments=24)
+    mesh.cylinder((0.60, 0.43, -1.38), (0.60, 0.47, -1.38), 0.39, DARK_STEEL, segments=24)
     mesh.cylinder((8.70, 0.31, 0.0), (8.70, 0.72, 0.0), 0.52, DARK_STEEL, segments=24)
     mesh.cylinder((8.70, 0.72, 0.0), (8.70, 0.88, 0.0), 0.34, BRASS, segments=20)
     mesh.cylinder((8.70, 0.83, 0.0), (10.45, 1.10, 0.0), 0.14, STEEL, segments=18)
