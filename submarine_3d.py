@@ -17,16 +17,28 @@ VISIBLE_UNITS = 1400.0
 COMMON = """
 uniform vec3 eye;
 uniform float underwater;
+uniform float weather_mode;
+uniform float daylight;
+uniform float visibility_nm;
 const vec3 SUN = vec3(0.45, 0.62, 0.64);
 vec3 sky_color(vec3 ray) {
-    if (underwater > 0.5) return vec3(0.02, 0.15, 0.21) + max(ray.y, 0.0) * vec3(0.05, 0.16, 0.18);
-    vec3 color = mix(vec3(0.72, 0.79, 0.81), vec3(0.22, 0.43, 0.63), smoothstep(0.0, 0.55, ray.y));
-    return color + vec3(1.0, 0.85, 0.6) * pow(max(dot(ray, normalize(SUN)), 0.0), 350.0);
+    if (underwater > 0.5) {
+        return vec3(0.008, 0.075, 0.12) + max(ray.y, 0.0) * vec3(0.025, 0.12, 0.17);
+    }
+    vec3 clear_sky = mix(vec3(0.68, 0.75, 0.79), vec3(0.18, 0.39, 0.61), smoothstep(-0.08, 0.62, ray.y));
+    vec3 night_sky = mix(vec3(0.012, 0.025, 0.055), vec3(0.025, 0.075, 0.13), smoothstep(-0.1, 0.55, ray.y));
+    vec3 color = mix(night_sky, clear_sky, clamp(daylight, 0.0, 1.0));
+    float overcast = clamp(weather_mode * 0.17, 0.0, 0.68);
+    color = mix(color, vec3(0.31, 0.36, 0.40), overcast);
+    float sun_strength = clamp(daylight * (1.0 - weather_mode * 0.18), 0.0, 1.0);
+    return color + vec3(1.0, 0.82, 0.58) * pow(max(dot(ray, normalize(SUN)), 0.0), 350.0) * sun_strength;
 }
 vec3 with_fog(vec3 color, vec3 world) {
-    float d = distance(eye, world) / (underwater > 0.5 ? 45.0 : 850.0);
+    float fog_range = underwater > 0.5 ? 42.0 : max(85.0, visibility_nm * 195.0 * 0.72);
+    float d = distance(eye, world) / fog_range;
     vec3 ray = normalize(world - eye);
-    return mix(sky_color(vec3(ray.x, max(ray.y, 0.0), ray.z) * 0.999), color, exp(-d * d));
+    vec3 fog_color = sky_color(vec3(ray.x, max(ray.y, 0.0), ray.z) * 0.999);
+    return mix(fog_color, color, exp(-d * d * 1.45));
 }
 """
 
@@ -88,32 +100,37 @@ SEA_FRAGMENT = """#version 330
 in vec3 world;
 out vec4 fragColor;
 uniform float time;
+uniform float sea_state;
 """ + COMMON + """
 void main() {
     vec2 p = world.xz;
     float d = distance(eye, world);
     vec2 slope = vec2(0.0);
     vec2 dir = vec2(1.0, 0.0);
-    float k = 0.35;
-    for (int i = 0; i < 5; i++) {
-        // Drobne fale gasną z odległością, żeby nie migotały.
+    float k = 0.28;
+    float wave_scale = 0.055 + sea_state * 0.018 + weather_mode * 0.012;
+    for (int i = 0; i < 6; i++) {
         float fade = exp(-d * k * 0.012);
-        slope += dir * cos(dot(dir, p) * k + time * sqrt(k) * 1.6 + float(i) * 1.7) * 0.075 * fade;
+        float phase = dot(dir, p) * k + time * sqrt(k) * (1.15 + sea_state * 0.10) + float(i) * 1.7;
+        slope += dir * cos(phase) * wave_scale * fade;
         dir = mat2(0.36, 0.93, -0.93, 0.36) * dir;
-        k *= 1.65;
+        k *= 1.58;
     }
     vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
     vec3 to_eye = normalize(eye - world);
     if (underwater > 0.5) {
-        fragColor = vec4(with_fog(vec3(0.16, 0.42, 0.47) + slope.x * 0.5, world), 0.75);
+        vec3 underwater_color = vec3(0.045, 0.22, 0.29) + slope.x * 0.28;
+        fragColor = vec4(with_fog(underwater_color, world), 0.82);
         return;
     }
     vec3 mirror = reflect(-to_eye, n);
     mirror.y = abs(mirror.y);
-    float fresnel = 0.04 + 0.70 * pow(1.0 - max(dot(n, to_eye), 0.0), 4.0);
-    vec3 water = vec3(0.03, 0.20, 0.27) + max(slope.x + slope.y, 0.0) * vec3(0.10, 0.22, 0.22);
-    vec3 color = mix(water, sky_color(mirror), fresnel);
-    fragColor = vec4(with_fog(color, world), 0.90);
+    float fresnel = 0.035 + (0.60 + sea_state * 0.025) * pow(1.0 - max(dot(n, to_eye), 0.0), 4.0);
+    float roughness = clamp(weather_mode * 0.12 + sea_state * 0.055, 0.0, 0.72);
+    vec3 water = vec3(0.018, 0.105, 0.15) + max(slope.x + slope.y, 0.0) * vec3(0.11, 0.20, 0.22);
+    water = mix(water, vec3(0.20, 0.25, 0.28), roughness * 0.48);
+    vec3 color = mix(water, sky_color(mirror), fresnel * (1.0 - roughness * 0.38));
+    fragColor = vec4(with_fog(color, world), 0.94);
 }
 """
 
@@ -256,7 +273,8 @@ class Submarine3DRenderer:
                         size=(radius + age * radius * 2,) * 3, tint=(shade, shade, shade, 0.45 * (1 - age)))
 
     def draw(self, depth_m=0.0, position=(0.0, 0.0), heading=0.0, contacts=(), torpedoes=(), moving=True,
-             periscope=False, periscope_yaw=0.0, periscope_pitch=0.0, periscope_fov=18.0):
+             periscope=False, periscope_yaw=0.0, periscope_pitch=0.0, periscope_fov=18.0,
+             weather="clear", day_phase="day", visibility_nm=18.0, sea_state=1):
         """position w Mm na mapie, heading w stopniach świata mapy."""
         x, z = self.to_scene(*position)
         angle = -math.radians(heading)
@@ -299,8 +317,16 @@ class Submarine3DRenderer:
         )
 
         under = 1.0 if eye[1] < 0 else 0.0
+        weather_codes = {"clear": 0.0, "cloudy": 1.0, "rain": 2.0, "fog": 3.0, "storm": 4.0}
+        weather_mode = weather_codes.get(str(weather).lower(), 0.0)
+        daylight = 1.0 if str(day_phase).lower() == "day" else 0.12
+        visibility_nm = max(0.5, min(30.0, float(visibility_nm)))
         for program in (self.program, self.sea_program, self.sky_program):
             program["underwater"] = under
+            program["weather_mode"] = weather_mode
+            program["daylight"] = daylight
+            program["visibility_nm"] = visibility_nm
+        self.sea_program["sea_state"] = max(1.0, min(5.0, float(sea_state)))
         self.program["eye"] = self.sea_program["eye"] = tuple(eye)
         self.sky_program["forward"] = forward
         self.sky_program["right"] = tuple(c * tan_y * aspect for c in right)
