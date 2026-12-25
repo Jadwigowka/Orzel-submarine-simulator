@@ -512,7 +512,7 @@ class BoatSelection(arcade.View):
             # Podgląd korzysta z danych przygotowanych przy tworzeniu ekranu.
             preview_data = self.boat_preview_data[self.preview_key]
 
-            draw_panel(28, 300, 438, 285)
+            draw_panel(28, 260, 438, 330)
             arcade.draw_text(preview_data.boat, 52, 545, UI_COLORS["text"], 23, bold=True)
             arcade.draw_text(f"Typ: {preview_data.type}", 52, 505, UI_COLORS["muted"], 17)
             draw_fitted(
@@ -520,20 +520,34 @@ class BoatSelection(arcade.View):
                 f"{preview_data.water_displacement[1]} t pod wodą",
                 52, 465, UI_COLORS["text"], 15, 390
             )
-            arcade.draw_text(f"Załoga: {preview_data.crew_capacity}", 52, 430, UI_COLORS["text"], 16)
             arcade.draw_text(
-                f"Prędkość maksymalna: {preview_data.speed[0]} w.",
-                52, 395, UI_COLORS["text"], 16
+                f"Załoga: {preview_data.crew_capacity}   |   Oficerowie: {preview_data.officer_capacity}",
+                52, 430, UI_COLORS["text"], 15
             )
             arcade.draw_text(
-                f"Wyrzutnie: {preview_data.front_torpedo_launchers} dziobowe / "
-                f"{preview_data.back_torpedo_launchers} rufowe",
-                52, 360, UI_COLORS["text"], 14
+                f"Prędkość: {preview_data.speed[0]} w. naw. / {preview_data.speed[-1]} w. pod wodą",
+                52, 395, UI_COLORS["text"], 14
             )
             arcade.draw_text(
-                f"Torpedy w magazynie: {preview_data.torpedos_in_magazine}",
-                52, 325, UI_COLORS["text"], 15
+                f"Wyrzutnie: {preview_data.torpedo_launchers}  "
+                f"({preview_data.front_torpedo_launchers} dziobowe / "
+                f"{preview_data.back_torpedo_launchers} rufowe)",
+                52, 360, UI_COLORS["text"], 13
             )
+            arcade.draw_text(
+                f"Pojemność magazynu: {preview_data.max_torpedo_in_magazine} torped",
+                52, 325, UI_COLORS["text"], 14
+            )
+            profiles = {
+                "orzel": "Profil: duży okręt oceaniczny",
+                "sep": "Profil: duży okręt oceaniczny",
+                "wilk": "Profil: jednostka średnia, wyrzutnie dziobowe i rufowe",
+                "rys": "Profil: jednostka średnia, wyrzutnie dziobowe i rufowe",
+                "sokol": "Profil: jednostka typu U, wyrzutnie dziobowe",
+                "dzik": "Profil: jednostka typu U, wyrzutnie dziobowe",
+                "jastrzab": "Profil: jednostka typu S-1, wyrzutnie dziobowe",
+            }
+            draw_fitted(profiles[self.preview_key], 52, 290, UI_COLORS["muted"], 12, 390)
         else:
             draw_panel(28, 420, 390, 145)
             arcade.draw_text(
