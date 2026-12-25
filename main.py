@@ -2045,8 +2045,11 @@ class GameView(arcade.View):
                 add("Kliknij stanowisko, aby do niego podejść   |   PPM — powrót do rozglądania", WIDTH // 2, 74, muted, 11,
                     anchor_x="center", key="bar-hint")
             else:
-                add("WASD — ruch   |   F / LPM — obsługa   |   PPM — lista stanowisk   |   TAB — ekwipunek   |   "
-                    "M — mapa   |   L — dziennik   |   F1 — pomoc   |   I — widok zewnętrzny", WIDTH // 2, 16, muted, 11,
+                hint = ("WASD — ruch po pokładzie   |   SHIFT — bieg   |   F przy włazie — zejście   |   "
+                        "F przy dziale — obsługa   |   I — widok zewnętrzny") if interior.mode == "deck" else (
+                        "WASD — ruch   |   F / LPM — obsługa   |   PPM — lista stanowisk   |   TAB — ekwipunek   |   "
+                        "M — mapa   |   L — dziennik   |   F1 — pomoc   |   I — widok zewnętrzny")
+                add(hint, WIDTH // 2, 16, muted, 11,
                     anchor_x="center", key="interior-hint")
         message = interior.message if interior.message_timer > 0 else self.notice if self.notice_timer > 0 else ""
         if message:
