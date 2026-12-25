@@ -657,6 +657,9 @@ class SubmarineInteriorRenderer:
         self.deck_gun_recoil = max(0.0, self.deck_gun_recoil - delta_time * 2.8)
         advance_crew_walkers(self.crew_walkers, delta_time, -13.2, 13.2,
                              blocked_x=self.position[0] if self.level == 0 else None)
+        if self.mode == "deck":
+            speed_factor = min(1.0, float(getattr(self.game_data, "speed_level", 0)) / 4.0)
+            self.deck_roll_phase += delta_time * (1.3 + speed_factor * 2.0)
 
         # Animacja wspinania przez właz. Kamera unosi się ponad kiosk, po czym
         # widok gry przełącza gracza na pokład; podczas ruchu dodajemy lekkie kołysanie.
@@ -765,9 +768,11 @@ class SubmarineInteriorRenderer:
                 sway = math.sin(self.walk_phase * 0.5) * (0.025 if self.is_running else 0.012)
             if self.mode == "deck":
                 speed_factor = min(1.0, float(getattr(self.game_data, "speed_level", 0)) / 4.0)
-                self.deck_roll_phase += 0.035 + speed_factor * 0.12
                 bob += math.sin(self.deck_roll_phase * 1.7) * (0.018 + speed_factor * 0.055)
                 sway += math.sin(self.deck_roll_phase * 0.8) * speed_factor * 0.035
+                deck_roll = math.sin(self.deck_roll_phase) * (0.012 + speed_factor * 0.035)
+            else:
+                deck_roll = 0.0
             cp = (self.position[0] + sway, self.position[1] + bob, self.position[2])
             if self.mode == "deck" and self.deck_gun_recoil > 0.0:
                 kick = self.deck_gun_recoil * 0.28
@@ -791,8 +796,22 @@ class SubmarineInteriorRenderer:
             length = math.sqrt(sum(v * v for v in direction))
             direction = tuple(v / length for v in direction)
             fov, far = 58.0, 70.0
+        camera_up = (0.0, 1.0, 0.0)
+        if self.mode == "deck" and abs(deck_roll) > 1e-6:
+            right = (-direction[2], 0.0, direction[0])
+            right_len = math.sqrt(sum(value * value for value in right)) or 1.0
+            right = tuple(value / right_len for value in right)
+            base_up = (
+                right[1] * direction[2] - right[2] * direction[1],
+                right[2] * direction[0] - right[0] * direction[2],
+                right[0] * direction[1] - right[1] * direction[0],
+            )
+            up_len = math.sqrt(sum(value * value for value in base_up)) or 1.0
+            base_up = tuple(value / up_len for value in base_up)
+            camera_up = tuple(base_up[i] * math.cos(deck_roll) + right[i] * math.sin(deck_roll)
+                              for i in range(3))
         camera = arcade.camera.CameraData(
-            position=cp, forward=direction, up=(0.0, 1.0, 0.0)
+            position=cp, forward=direction, up=camera_up
         )
         projection = arcade.camera.PerspectiveProjectionData(
             aspect=aspect, fov=fov, near=0.05, far=far
