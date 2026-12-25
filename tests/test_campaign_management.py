@@ -19,11 +19,13 @@ from campaign_management import (
     crew_members,
     crew_readiness,
     ensure_campaign_data,
+    assign_role,
     hire_member,
     promote_member,
     record_mission,
     repair_system,
     treat_crew,
+    service_ship,
 )
 
 
@@ -59,6 +61,14 @@ class CampaignManagementTests(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("etat", message)
 
+    def test_selected_crew_member_can_change_station(self):
+        data = self.make_game()
+        sailor = next(member for member in crew_members(data) if not member["officer"])
+        previous_role = sailor["role"]
+        ok, _ = assign_role(data, sailor["id"])
+        self.assertTrue(ok)
+        self.assertNotEqual(sailor["role"], previous_role)
+
     def test_promotion_requires_an_open_officer_post(self):
         data = self.make_game()
         sailor = next(member for member in crew_members(data) if not member["officer"])
@@ -77,6 +87,19 @@ class CampaignManagementTests(unittest.TestCase):
         ok, _ = repair_system(data, "Silniki diesla")
         self.assertTrue(ok)
         self.assertEqual(data.campaign_state["maintenance"]["Silniki diesla"], 85)
+
+    def test_dock_repairs_hull_flooding_and_oxygen(self):
+        data = self.make_game()
+        data.hull_integrity = 80
+        data.flooding_percent = 20
+        ok, _ = service_ship(data, "hull")
+        self.assertTrue(ok)
+        self.assertEqual(data.hull_integrity, 100)
+        self.assertEqual(data.flooding_percent, 0)
+        data.oxygen_percent = 50
+        ok, _ = service_ship(data, "oxygen")
+        self.assertTrue(ok)
+        self.assertEqual(data.oxygen_percent, 100)
 
     def test_mission_selection_and_report_reward(self):
         data = self.make_game()
