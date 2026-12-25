@@ -985,7 +985,8 @@ class GameView(arcade.View):
             self.time_scale = {1: 5, 5: 20}.get(self.time_scale, 1)
         elif not self.interior_active and symbol == arcade.key.B:
             if (port_distance(self.data) <= PORT_RADIUS_NM and self.data.depth <= 1.0
-                    and self.data.speed_level == 0):
+                    and self.data.speed_level == 0
+                    and self.data.interior_systems["engines"] == "ZATRZYMANE"):
                 self.window.show_view(PortManagementView(self.data, self))
             else:
                 service_in_port(self.data)
@@ -1133,6 +1134,8 @@ class GameView(arcade.View):
         advance_enemies(self.data, delta_time)
         advance_torpedoes(self.data, delta_time)
         self._navigate(delta_time)
+        if port_distance(self.data) > PORT_RADIUS_NM:
+            self.data.campaign_state["has_left_port"] = True
 
     def _navigate(self, delta_time):
         turn_input = 0
