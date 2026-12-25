@@ -605,18 +605,18 @@ class Starting_port_selection(arcade.View):
     def on_mouse_press(self, x, y, button, modifiers):
         if button != arcade.MOUSE_BUTTON_LEFT:
             return
-        if 35 <= x <= 815 and 180 <= y <= 590:
-            column = int((x - 35) // 195)
-            row = int((590 - y) // 82)
-            index = row * 4 + column
-            if 0 <= index < len(self.PORT_CHOICES) and column < 4:
-                self.selected = self.PORT_CHOICES[index]
-                self.game_data.starting_port = self.selected
-                self.game_data.current_port = self.selected
-                self.game_data.world_latitude, self.game_data.world_longitude = port_position(self.selected)
+        for index, name in enumerate(self.PORT_CHOICES):
+            column, row = index % 4, index // 4
+            x0, y0 = 35 + column * 195, 520 - row * 82
+            if x0 <= x <= x0 + 180 and y0 <= y <= y0 + 58:
+                self.selected = name
+                self.game_data.starting_port = name
+                self.game_data.current_port = name
+                self.game_data.world_latitude, self.game_data.world_longitude = port_position(name)
                 self.game_data.position_x_nm = 0.0
                 self.game_data.position_y_nm = 0.0
                 self.window.show_view(GameCreation(self.game_data))
+                return
         elif 875 <= x <= 1225 and 130 <= y <= 190:
             self.window.show_view(GameCreation(self.game_data))
 
