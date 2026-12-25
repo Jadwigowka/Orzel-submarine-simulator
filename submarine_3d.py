@@ -157,6 +157,9 @@ EFFECTS = {  # czas trwania [s], wysokość, barwa
     "SHELL": (2.0, 3.0, (0.85, 0.92, 0.95)),
     "DEPTH_CHARGE": (3.5, 7.0, (0.80, 0.90, 0.94)),
     "TORPEDO_HIT": (4.0, 9.0, (1.0, 0.62, 0.25)),
+    "GUN_HIT": (2.0, 4.0, (1.0, 0.70, 0.35)),
+    "MINE_HIT": (4.0, 10.0, (0.95, 0.80, 0.55)),
+    "AIR_ATTACK": (3.0, 6.0, (0.85, 0.90, 0.92)),
 }
 
 
@@ -219,6 +222,9 @@ class Submarine3DRenderer:
         return x_nm * UNITS_PER_NM, -y_nm * UNITS_PER_NM
 
     def add_effect(self, kind, x_nm, y_nm):
+        # Nieznane zdarzenie nie może przerwać gry; po prostu nie ma efektu.
+        if kind not in EFFECTS:
+            return
         self.effects.append([kind, 0.0, *self.to_scene(x_nm, y_nm)])
 
     def update(self, delta_time):

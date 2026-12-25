@@ -1,6 +1,7 @@
 # Importy
 import math
 import copy
+from pathlib import Path
 import arcade
 import arcade.gui
 from arcade import shape_list
@@ -25,6 +26,13 @@ from world_map import (PORTS, NAVAL_BASES, LAND_POLYGONS, ensure_world_position,
 WIDTH = 1280  # Szerokość
 HEIGHT = 720  # Wyskość
 TITLE = "Orzeł - The Submarine Simulator"  # Tytuł okna
+BASE_DIR = Path(__file__).resolve().parent
+
+
+def asset(relative_path):
+    """Ścieżka zasobu niezależna od katalogu, z którego uruchomiono grę."""
+    return BASE_DIR / relative_path
+
 # Zmienne
 
 
@@ -151,7 +159,7 @@ class MainMenu(arcade.View):  # główne menu
     def __init__(self):  # inicjalizacja
         super().__init__()
         self.manager = arcade.gui.UIManager()
-        self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")  # Załadowania tła
+        self.background = arcade.load_texture(asset("assets/backgrounds/background_1.jpg"))  # Załadowania tła
         self.button_layout = arcade.gui.UIBoxLayout(
             vertical=True,
             space_between=16,
@@ -259,7 +267,7 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
         self.start_mission_button = make_button(text="ROZPOCZNIJ MISJĘ", width=250)
         self.back_button = make_button(text="Wróć", width=250)  # Powrót do menu
         self.message = ""
-        self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")  # Tło
+        self.background = arcade.load_texture(asset("assets/backgrounds/background_1.jpg"))  # Tło
 
         @self.select_boat.event("on_click")
         def on_select_boat(event):  # Przejście do wyboru okrętu
@@ -363,34 +371,18 @@ class BoatSelection(arcade.View):
         self.boat_to_hover = None
 
         # Tło domyślne
-        self.default_background = arcade.load_texture(
-            "assets/backgrounds/background_1.jpg"
-        )
+        self.default_background = arcade.load_texture(asset("assets/backgrounds/background_1.jpg"))
 
         self.background = self.default_background
 
         # Tła poszczególnych okrętów
-        self.orzel_background = arcade.load_texture(
-            "assets/backgrounds/pictures_of_boats/background_orzel.jpg"
-        )
-        self.sep_background = arcade.load_texture(
-            "assets/backgrounds/pictures_of_boats/background_sep.jpg"
-        )
-        self.wilk_background = arcade.load_texture(
-            "assets/backgrounds/pictures_of_boats/background_wilk.jpg"
-        )
-        self.sokol_background = arcade.load_texture(
-            "assets/backgrounds/pictures_of_boats/background_sokol.jpg"
-        )
-        self.dzik_background = arcade.load_texture(
-            "assets/backgrounds/pictures_of_boats/background_dzik.jpg"
-        )
-        self.jastrzab_background = arcade.load_texture(
-            "assets/backgrounds/pictures_of_boats/background_jastrzab.jpg"
-        )
-        self.rys_background = arcade.load_texture(
-            "assets/backgrounds/pictures_of_boats/background_rys.jpg"
-        )
+        self.orzel_background = arcade.load_texture(asset("assets/backgrounds/pictures_of_boats/background_orzel.jpg"))
+        self.sep_background = arcade.load_texture(asset("assets/backgrounds/pictures_of_boats/background_sep.jpg"))
+        self.wilk_background = arcade.load_texture(asset("assets/backgrounds/pictures_of_boats/background_wilk.jpg"))
+        self.sokol_background = arcade.load_texture(asset("assets/backgrounds/pictures_of_boats/background_sokol.jpg"))
+        self.dzik_background = arcade.load_texture(asset("assets/backgrounds/pictures_of_boats/background_dzik.jpg"))
+        self.jastrzab_background = arcade.load_texture(asset("assets/backgrounds/pictures_of_boats/background_jastrzab.jpg"))
+        self.rys_background = arcade.load_texture(asset("assets/backgrounds/pictures_of_boats/background_rys.jpg"))
 
         # Układ przycisków
         self.button_layout = arcade.gui.UIBoxLayout(
@@ -666,7 +658,7 @@ class CaptainSelection(arcade.View):
         super().__init__()
         self.game_data = game_data
         self.manager = arcade.gui.UIManager()
-        self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")
+        self.background = arcade.load_texture(asset("assets/backgrounds/background_1.jpg"))
         self.historical_commanders = HISTORICAL_COMMANDERS.get(self.game_data.boat, [])
         self.commander_index = -1
         self.message = ""
@@ -814,7 +806,7 @@ class GameView(arcade.View):
         ensure_mine_inventory(self.data)
         if legacy_campaign:
             self.data.campaign_state["mission_selected"] = True
-        self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")
+        self.background = arcade.load_texture(asset("assets/backgrounds/background_1.jpg"))
         self.pressed_keys = set()
         # Zachowaj nastawę prędkości z wczytanej kampanii.
         self.speed_level = data.speed_level
@@ -2092,7 +2084,7 @@ class MenuPanelView(arcade.View):
     def __init__(self, title, lines, buttons, color=UI_COLORS["text"]):
         super().__init__()
         self.title, self.lines, self.title_color = title, list(lines), color
-        self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")
+        self.background = arcade.load_texture(asset("assets/backgrounds/background_1.jpg"))
         self.manager = arcade.gui.UIManager()
         self.buttons = []
         layout = arcade.gui.UIBoxLayout(vertical=True, space_between=14, x=(WIDTH - 300) // 2, y=130)
