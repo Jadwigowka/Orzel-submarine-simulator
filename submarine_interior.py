@@ -668,7 +668,7 @@ class SubmarineInteriorRenderer:
             if self.hatch_exit_remaining <= 0.0:
                 self.mode = "deck"
                 self.level = 2
-                self.position = [0.60, 2.65, -1.48]
+                self.position = [0.60, 2.65, -1.20]
                 self.yaw, self.pitch = math.pi / 2, 0.0
                 self.deck_entry_remaining = 0.45
                 self.request = "deck"
