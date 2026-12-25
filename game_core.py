@@ -9,6 +9,8 @@ from dataclasses import dataclass
 import math
 from typing import Final
 
+from historical_data import commander_matches_boat
+
 
 @dataclass(frozen=True)
 class ShipSpec:
@@ -125,11 +127,13 @@ class GameData:
         self.speed = list(spec.speed_knots)
 
         # Nie zostawiamy historycznego dowódcy przypisanego do innej jednostki.
-        if self.captain:
-            from historical_data import HISTORICAL_COMMANDERS
-            known = {name for names in HISTORICAL_COMMANDERS.values() for name in names}
-            if self.captain in known and self.captain not in HISTORICAL_COMMANDERS.get(spec.name, []):
-                self.captain = None
+        if self.captain and not commander_matches_boat(self.captain, spec.name):
+            self.captain = None
+
+
+def compass_degrees(heading_degrees: float) -> float:
+    """Zamienia kąt świata (0 = wschód) na kurs kompasowy (0 = północ)."""
+    return (heading_degrees + 90.0) % 360.0
 
 
 def advance_navigation(
@@ -264,6 +268,8 @@ def advance_sonar(data: GameData, delta_time: float) -> None:
     data.sonar_scan_timer += delta_time
 
     for contact in data.sonar_contacts:
+        if contact.get("sunk", False):
+            continue
         heading = math.radians(float(contact["course"]))
         distance_nm = float(contact["speed"]) * delta_time / 3600.0
         contact["x_nm"] = float(contact["x_nm"]) + math.cos(heading) * distance_nm
@@ -278,6 +284,10 @@ def advance_sonar(data: GameData, delta_time: float) -> None:
         and data.interior_systems.get("engines") == "PRACUJĄ" else 0.0
     )
     for contact in data.sonar_contacts:
+        if contact.get("sunk", False):
+            contact["confidence"] = 0.0
+            contact["detected"] = False
+            continue
         distance = math.hypot(float(contact["x_nm"]) - data.position_x_nm,
                               float(contact["y_nm"]) - data.position_y_nm)
         passive_range = max(1.5, 7.0 + float(contact["noise"]) * 2.5 - own_noise * 1.4)
@@ -328,6 +338,11 @@ def select_sonar_target(data: GameData, direction: int = 1):
     return target
 
 
+TORPEDO_SPEED_KNOTS: Final = 40.0
+TORPEDO_RUN_SECONDS: Final = 1200.0
+TORPEDO_RANGE_NM: Final = TORPEDO_SPEED_KNOTS * TORPEDO_RUN_SECONDS / 3600.0
+
+
 def fire_torpedo(data: GameData) -> bool:
     """Wystrzeliwuje torpedę po sprawdzeniu wykrycia, zasięgu i sektorów wyrzutni."""
     target = next((item for item in data.sonar_contacts
@@ -342,7 +357,7 @@ def fire_torpedo(data: GameData) -> bool:
     dx = float(target["x_nm"]) - data.position_x_nm
     dy = float(target["y_nm"]) - data.position_y_nm
     distance = math.hypot(dx, dy)
-    if distance > 15.0:
+    if distance > TORPEDO_RANGE_NM:
         data.last_torpedo_message = "CEL POZA ZASIĘGIEM: %.1f Mm" % distance
         return False
     bearing = math.degrees(math.atan2(-dy, dx)) % 360.0
@@ -361,8 +376,8 @@ def fire_torpedo(data: GameData) -> bool:
         "y_nm": data.position_y_nm,
         "course": launch_course,
         "target_id": target["id"],
-        "speed": 40.0,
-        "remaining_seconds": 1200.0,
+        "speed": TORPEDO_SPEED_KNOTS,
+        "remaining_seconds": TORPEDO_RUN_SECONDS,
         "launcher": launcher,
     })
     data.torpedos_in_magazine -= 1

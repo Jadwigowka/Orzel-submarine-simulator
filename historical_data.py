@@ -15,3 +15,9 @@ HISTORICAL_COMMANDERS = {
     "ORP Jastrząb": ["Bolesław Romanowski"],
     "ORP Ryś": [],
 }
+
+
+def commander_matches_boat(name, boat):
+    """Historyczny dowódca pasuje tylko do swoich okrętów; inne nazwiska są dowolne."""
+    known = {item for names in HISTORICAL_COMMANDERS.values() for item in names}
+    return name not in known or name in HISTORICAL_COMMANDERS.get(boat, [])

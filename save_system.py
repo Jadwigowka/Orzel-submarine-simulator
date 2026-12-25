@@ -8,10 +8,11 @@ from pathlib import Path
 from typing import Any
 
 from game_core import GameData, SHIPS, DEFAULT_INTERIOR_SYSTEMS
-from historical_data import HISTORICAL_COMMANDERS
+from historical_data import commander_matches_boat
 
 SAVE_VERSION = 1
 DEFAULT_SAVE_PATH = Path("saves/autosave.json")
+MAX_CAPTAIN_LENGTH = 80
 ALLOWED_DIFFICULTIES = {"Easy", "Normal", "Hard"}
 
 
@@ -22,7 +23,10 @@ class SaveError(ValueError):
 def _finite_number(value: Any, field: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise SaveError(f"Nieprawidłowe pole: {field}")
-    result = float(value)
+    try:
+        result = float(value)
+    except OverflowError as exc:
+        raise SaveError(f"Nieprawidłowa wartość liczbowa: {field}") from exc
     if not math.isfinite(result):
         raise SaveError(f"Nieprawidłowa wartość liczbowa: {field}")
     return result
@@ -81,9 +85,9 @@ def from_dict(payload: Any) -> GameData:
     captain = payload.get("captain")
     port = payload.get("starting_port")
     difficulty = payload.get("difficulty", "Normal")
-    if captain is not None and (not isinstance(captain, str) or len(captain) > 80):
+    if captain is not None and (not isinstance(captain, str) or len(captain) > MAX_CAPTAIN_LENGTH):
         raise SaveError("Nieprawidłowe nazwisko kapitana.")
-    if captain in {name for names in HISTORICAL_COMMANDERS.values() for name in names} and captain not in HISTORICAL_COMMANDERS.get(SHIPS[ship_key].name, []):
+    if captain is not None and not commander_matches_boat(captain, SHIPS[ship_key].name):
         raise SaveError("Historyczny dowódca nie pasuje do wybranego okrętu.")
     if port is not None and (not isinstance(port, str) or len(port) > 80):
         raise SaveError("Nieprawidłowy port startowy.")
@@ -238,8 +242,11 @@ def from_dict(payload: Any) -> GameData:
 
 def save_game(data: GameData, path: str | Path = DEFAULT_SAVE_PATH) -> Path:
     destination = Path(path)
+    state = to_dict(data)
+    # Nie nadpisujemy dobrego zapisu stanem, którego nie da się później wczytać.
+    from_dict(state)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    payload = json.dumps(to_dict(data), ensure_ascii=False, indent=2)
+    payload = json.dumps(state, ensure_ascii=False, indent=2)
     temporary = destination.with_suffix(destination.suffix + ".tmp")
     try:
         temporary.write_text(payload, encoding="utf-8")
@@ -259,6 +266,6 @@ def load_game(path: str | Path = DEFAULT_SAVE_PATH) -> GameData:
         payload = json.loads(source.read_text(encoding="utf-8"))
     except FileNotFoundError as exc:
         raise SaveError("Nie znaleziono pliku zapisu.") from exc
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError) as exc:
         raise SaveError(f"Nie można odczytać zapisu: {exc}") from exc
     return from_dict(payload)

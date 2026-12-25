@@ -5,9 +5,9 @@ import arcade
 import arcade.gui
 from submarine_3d import Submarine3DRenderer
 from submarine_interior import SubmarineInteriorRenderer
-from game_core import GameData, advance_navigation, advance_systems, advance_sonar, advance_torpedoes, set_engine_state, set_propulsion_mode, set_sonar_mode, trigger_active_sonar, select_sonar_target, fire_torpedo
-from historical_data import HISTORICAL_COMMANDERS
-from save_system import save_game, load_game, SaveError
+from game_core import GameData, compass_degrees, advance_navigation, advance_systems, advance_sonar, advance_torpedoes, set_engine_state, set_propulsion_mode, set_sonar_mode, trigger_active_sonar, select_sonar_target, fire_torpedo
+from historical_data import HISTORICAL_COMMANDERS, commander_matches_boat
+from save_system import save_game, load_game, SaveError, MAX_CAPTAIN_LENGTH
 
 # Importy
 
@@ -635,6 +635,12 @@ class CaptainSelection(arcade.View):
             if not name:
                 self.message = "Wpisz nazwisko lub wybierz oficera z kartoteki."
                 return
+            if len(name) > MAX_CAPTAIN_LENGTH:
+                self.message = f"Nazwisko może mieć najwyżej {MAX_CAPTAIN_LENGTH} znaków."
+                return
+            if self.game_data.boat and not commander_matches_boat(name, self.game_data.boat):
+                self.message = "Ten historyczny dowódca nie służył na wybranym okręcie."
+                return
             self.game_data.captain = name
             self.window.show_view(GameCreation(self.game_data))
 
@@ -808,12 +814,16 @@ class GameView(arcade.View):
             self.renderer.on_mouse_motion(x, y, dx, dy)
 
     def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
+        if self.map_active:
+            return
         if self.interior_active and self.interior_renderer:
             self.interior_renderer.on_mouse_drag(x, y, dx, dy, buttons, modifiers)
         elif self.renderer:
             self.renderer.on_mouse_drag(x, y, dx, dy, buttons, modifiers)
 
     def on_mouse_scroll(self, x, y, scroll_x, scroll_y):
+        if self.map_active:
+            return
         if self.interior_active and self.interior_renderer:
             self.interior_renderer.on_mouse_scroll(x, y, scroll_x, scroll_y)
         elif self.renderer:
@@ -862,6 +872,9 @@ class GameView(arcade.View):
         elif symbol == arcade.key.I:
             if self.interior_renderer:
                 self.interior_active = not self.interior_active
+                if self.map_active:
+                    self.map_active = False
+                    self._set_mouse_capture(True)
             else:
                 self.interior_error = self.interior_error or "Renderer wnętrza nie został uruchomiony."
 
@@ -940,14 +953,13 @@ class GameView(arcade.View):
 
     def on_update(self, delta_time):
         self.scene_time += delta_time
-        self.data.game_minutes += delta_time
+        self.data.game_minutes += delta_time / 60.0
         self.engine_warning_timer = max(0.0, self.engine_warning_timer - delta_time)
         advance_systems(self.data, delta_time)
         advance_sonar(self.data, delta_time)
         advance_torpedoes(self.data, delta_time)
         if self.interior_active and self.interior_renderer:
             self.interior_renderer.update(delta_time, self.pressed_keys)
-            return
         turn_input = 0
         throttle_input = 0
         if self.data.autopilot and self.data.waypoint_x_nm is not None:
@@ -964,11 +976,13 @@ class GameView(arcade.View):
                 error = (desired_heading - self.data.heading_degrees + 180.0) % 360.0 - 180.0
                 turn_input = 1 if error > 2.0 else -1 if error < -2.0 else 0
                 throttle_input = 1
-        if not self.data.autopilot:
+        # We wnętrzu klawisze ruchu sterują postacią, a okręt prowadzi autopilot.
+        if not self.data.autopilot and not self.interior_active:
+            # Kąt świata rośnie zgodnie z ruchem wskazówek zegara (na sterburtę).
             if arcade.key.A in self.pressed_keys or arcade.key.LEFT in self.pressed_keys:
-                turn_input += 1
-            if arcade.key.D in self.pressed_keys or arcade.key.RIGHT in self.pressed_keys:
                 turn_input -= 1
+            if arcade.key.D in self.pressed_keys or arcade.key.RIGHT in self.pressed_keys:
+                turn_input += 1
             if arcade.key.W in self.pressed_keys or arcade.key.UP in self.pressed_keys:
                 throttle_input += 1
             if arcade.key.S in self.pressed_keys or arcade.key.DOWN in self.pressed_keys:
@@ -1033,8 +1047,8 @@ class GameView(arcade.View):
         for i in range(11):
             x = left + i * (right-left) / 10
             arcade.draw_line(x, bottom, x, top, (57, 91, 91, 180), 1)
-        for i in range(6):
-            y = bottom + i * (top-bottom) / 5
+        for value in range(-20, 21, 10):
+            y = bottom + (value + 24.0) / 48.0 * (top-bottom)
             arcade.draw_line(left, y, right, y, (57, 91, 91, 180), 1)
         arcade.draw_lrbt_rectangle_outline(left, right, bottom, top, (170, 190, 177, 255), 2)
         def project(px, py):
@@ -1077,9 +1091,9 @@ class GameView(arcade.View):
         for i in range(11):
             x = left + i * (right-left) / 10
             arcade.draw_text(str(i*10-50), x, 83, UI_COLORS['muted'], 9, anchor_x='center')
-        for i in range(6):
-            y = bottom + i * (top-bottom) / 5
-            arcade.draw_text(str(i*10-24), 75, y-4, UI_COLORS['muted'], 9, anchor_x='center')
+        for value in range(-20, 21, 10):
+            y = bottom + (value + 24.0) / 48.0 * (top-bottom)
+            arcade.draw_text(str(value), 75, y-4, UI_COLORS['muted'], 9, anchor_x='center')
         arcade.draw_text('X [Mm]', right, 83, UI_COLORS['muted'], 10, anchor_x='right')
         arcade.draw_text('Y [Mm]', 75, top+8, UI_COLORS['muted'], 10, anchor_x='center')
         current_speed = self.max_speed * self.speed_level / 4
@@ -1097,8 +1111,8 @@ class GameView(arcade.View):
             target_range = math.hypot(dx, dy)
             target_bearing = math.degrees(math.atan2(-dy, dx)) % 360.0
             relative_bearing = (target_bearing - self.data.heading_degrees + 180.0) % 360.0 - 180.0
-            target_solution = f"CEL {selected_target['id']} | DYSTANS {target_range:.1f} Mm | NAMIAR {target_bearing:.0f}° | KĄT WZGLĘDNY {relative_bearing:+.0f}°"
-        arcade.draw_text(f'{self.data.boat} | KURS {((self.data.heading_degrees + 90) % 360):05.1f}° | {current_speed:.1f} w. | ZANURZENIE {self.data.depth:.0f} m', WIDTH//2, 645, UI_COLORS['muted'], 13, anchor_x='center')
+            target_solution = f"CEL {selected_target['id']} | DYSTANS {target_range:.1f} Mm | NAMIAR {compass_degrees(target_bearing):03.0f}° | KĄT WZGLĘDNY {relative_bearing:+.0f}°"
+        arcade.draw_text(f'{self.data.boat} | KURS {compass_degrees(self.data.heading_degrees):05.1f}° | {current_speed:.1f} w. | ZANURZENIE {self.data.depth:.0f} m', WIDTH//2, 645, UI_COLORS['muted'], 13, anchor_x='center')
         arcade.draw_text(target_solution + f" | TORPEDY W BIEGU: {len(self.data.active_torpedoes)}", WIDTH//2, 625, UI_COLORS['text'], 11, anchor_x='center')
         arcade.draw_text(f'AUTOPILOT: {autopilot_label} | SONAR: {sonar_label} | KONTAKTY: {detected_count} | DO CELU: {distance:.1f} Mm | {self.map_message} | {self.data.last_torpedo_message}', WIDTH//2, 55, UI_COLORS['text'], 10, anchor_x='center')
         arcade.draw_text('LPM: TRASA   P: AUTOPILOT   H: SONAR   J: PING   T: WYBIERZ CEL   SPACJA: STRZAŁ   M: POWRÓT', WIDTH//2, 28, UI_COLORS['muted'], 11, anchor_x='center')
@@ -1247,13 +1261,14 @@ class GameView(arcade.View):
 
         if self.renderer:
             try:
+                # Mapa: +Y to północ; scena 3D: +Z to południe. Stąd zmiana znaków.
                 self.renderer.draw(
                     self.data.depth,
                     position=(
                         self.data.position_x_nm * 10.0,
-                        self.data.position_y_nm * 10.0
+                        -self.data.position_y_nm * 10.0
                     ),
-                    heading=math.radians(self.data.heading_degrees)
+                    heading=-math.radians(self.data.heading_degrees)
                 )
             except Exception as error:
                 print(f"Błąd renderowania zewnętrznego 3D: {error}")
@@ -1316,7 +1331,7 @@ class GameView(arcade.View):
             WIDTH // 2, 83, UI_COLORS["text"], 12, anchor_x="center", bold=True
         )
         arcade.draw_text(
-            f"Silniki: {self.data.interior_systems['engines']}   |   Prędkość: {current_speed:.1f} w.   |   Kurs: {self.data.heading_degrees:05.1f}°   |   Pozycja: {self.data.position_x_nm:+.2f}, {self.data.position_y_nm:+.2f} Mm   |   0 = stop",
+            f"Silniki: {self.data.interior_systems['engines']}   |   Prędkość: {current_speed:.1f} w.   |   Kurs: {compass_degrees(self.data.heading_degrees):05.1f}°   |   Pozycja: {self.data.position_x_nm:+.2f}, {self.data.position_y_nm:+.2f} Mm   |   0 = stop",
             WIDTH // 2, 55, UI_COLORS["muted"], 12, anchor_x="center"
         )
 

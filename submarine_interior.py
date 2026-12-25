@@ -179,18 +179,25 @@ class SubmarineInteriorRenderer:
     def set_mode(self, mode):
         # Przełączenie kamery nie resetuje pozycji ani kierunku patrzenia.
         self.mode = mode
+        self._clamp_pitch()
 
     def reset_camera(self):
         self.yaw = 0.0
         self.pitch = 0.0
         self.distance = 25.0
+        self._clamp_pitch()
+
+    def _clamp_pitch(self):
+        # Przekrój dodaje 0.55 rad; suma musi zostać poniżej pionu (pi/2).
+        low, high = (-0.9, 0.9) if self.mode == "first" else (0.12, 0.95)
+        self.pitch = max(low, min(high, self.pitch))
 
     def _rotate_camera(self, dx, dy):
-        self.yaw -= dx * 0.006
-        if self.mode == "first":
-            self.pitch = max(-0.9, min(0.9, self.pitch + dy * 0.005))
-        else:
-            self.pitch = max(0.12, min(1.15, self.pitch + dy * 0.005))
+        # W pierwszej osobie ruch myszy w prawo obraca wzrok w prawo;
+        # w przekroju kamera krąży wokół modelu.
+        self.yaw += dx * 0.006 if self.mode == "first" else -dx * 0.006
+        self.pitch += dy * 0.005
+        self._clamp_pitch()
 
     def on_mouse_motion(self, x, y, dx, dy):
         self._rotate_camera(dx, dy)
