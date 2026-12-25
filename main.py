@@ -1148,6 +1148,7 @@ class GameView(arcade.View):
                 if self.renderer:
                     self.renderer.add_effect(event["kind"], event["x_nm"], event["y_nm"])
             self.data.combat_events.clear()
+            self.combat_event_cursor = 0
         messages = (self.data.last_system_warning, self.data.last_torpedo_message)
         for new, old in zip(messages, self._last_messages):
             if new and new != old:
@@ -1608,7 +1609,7 @@ class GameView(arcade.View):
         minutes = int(data.game_minutes)
         captain, _ = fit_text(data.captain or "—", 12, 180)
         self.labels.add(
-            f"{data.boat}   |   {captain}   |   {data.starting_port}: {port_distance(data):.1f} Mm   |   {data.money} zł",
+            f"{data.boat}   |   {captain}   |   {data.current_port or data.starting_port}: {port_distance(data):.1f} Mm   |   {data.money} zł",
             38, 646, UI_COLORS["muted"], 12
         )
         if is_hunted(data):
@@ -1635,6 +1636,7 @@ class GameView(arcade.View):
             ("Zanurzenie / zadane", f"{data.depth:.0f} / {data.ballast_level * 2:.0f} m", None),
             ("Czas misji", f"{minutes // 60:02d}:{minutes % 60:02d}   x{self.time_scale}", None),
             ("Torpedy", f"{data.torpedos_in_magazine}/{data.max_torpedo_in_magazine}", None),
+            ("Amunicja działa", f"{data.gun_ammo} szt.  |  {data.gun_cooldown:.1f} s", None),
             ("Napęd", ("ELEKTR." if data.electric_motor or data.depth > 1 else "DIESEL") + " " + data.interior_systems["engines"], None),
             ("Sonar", sonar, None),
             ("Kadłub", f"{data.hull_integrity:.0f}%", data.hull_integrity),
