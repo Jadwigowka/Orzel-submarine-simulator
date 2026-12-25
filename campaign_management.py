@@ -297,7 +297,7 @@ def choose_mission(data, mission_id: str) -> tuple[bool, str]:
     if mission_id not in MISSIONS:
         return False, "Nieznany rozkaz."
     data.campaign_state["mission_id"] = mission_id
-    data.campaign_state["mission_selected"] = True
+    data.campaign_state["mission_selected"] = False
     return True, f"Wybrano rozkaz: {MISSIONS[mission_id]['name']}."
 
 
