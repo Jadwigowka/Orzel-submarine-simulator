@@ -1158,10 +1158,15 @@ class GameView(arcade.View):
         "radio": {arcade.key.G: ("radio_toggle", None)},
     }
     TURN_KEYS = (arcade.key.A, arcade.key.D, arcade.key.LEFT, arcade.key.RIGHT)
-    WALK_KEYS = TURN_KEYS + (arcade.key.W, arcade.key.S, arcade.key.UP, arcade.key.DOWN)
+    WALK_KEYS = TURN_KEYS + (
+        arcade.key.W, arcade.key.S, arcade.key.UP, arcade.key.DOWN,
+        arcade.key.LSHIFT, arcade.key.RSHIFT,
+    )
 
     def _interior_key(self, symbol):
         interior = self.interior_renderer
+        if interior.hatch_exit_remaining > 0.0:
+            return
         if interior.inventory_open:
             if symbol in (arcade.key.TAB, arcade.key.ESCAPE, arcade.key.F):
                 interior.inventory_open = False
@@ -1224,11 +1229,13 @@ class GameView(arcade.View):
         self.map_active = False
         self.cursor_free = False
         self.pressed_keys.clear()
+        # Powrót z pokładu odbywa się przez kiosk, nie w miejscu starej kamery.
+        self.interior_renderer.hatch_exit_remaining = 0.0
+        self.interior_renderer.place_at("ladder_down", face=False)
         return True
 
     def _enter_tower(self):
         if self._enter_interior():
-            self.interior_renderer.place_at("ladder_down", face=False)
             self.interior_renderer._say("KIOSK — drabinka w dół prowadzi do centrali nawigacyjnej.", 5.0)
 
     def _handle_interior_request(self):
@@ -1240,7 +1247,10 @@ class GameView(arcade.View):
             self.map_active = True
             self.pressed_keys.clear()
         elif request == "exit":
-            self._leave_interior("Wyszedłeś przez właz kiosku na pokład. Okręt stoi na powierzchni.")
+            if self.data.speed_level > 0:
+                self._leave_interior("Wyszedłeś przez właz na pokład podczas ruchu okrętu.")
+            else:
+                self._leave_interior("Wyszedłeś przez właz kiosku na pokład. Okręt stoi na powierzchni.")
 
     EXTERIOR_KEYS = {
         arcade.key.G: ("engine_toggle", None), arcade.key.V: ("propulsion_toggle", None),
@@ -1419,6 +1429,8 @@ class GameView(arcade.View):
         if self.interior_active and self.interior_renderer:
             self.interior_renderer.update(delta_time, () if self._overlay_open or self.periscope_active
                                           else self.pressed_keys)
+            self._handle_interior_request()
+            self._sync_mouse()
 
         # Normalna symulacja używa krótkich kroków, by torpedy nie przeskakiwały celów.
         remaining = delta_time * self.time_scale
