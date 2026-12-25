@@ -434,6 +434,7 @@ class SubmarineInteriorRenderer:
         self.hatch_exit_start_yaw = self.yaw
         self.deck_entry_remaining = 0.0
         self.deck_roll_phase = 0.0
+        self.deck_gun_recoil = 0.0
         # Prośba do widoku gry: "deck", "enter_submarine", "map" albo "optics".
         self.request = None
         if game_data is not None:
@@ -653,6 +654,7 @@ class SubmarineInteriorRenderer:
     def update(self, delta_time, pressed_keys):
         if self.message_timer > 0:
             self.message_timer = max(0.0, self.message_timer - delta_time)
+        self.deck_gun_recoil = max(0.0, self.deck_gun_recoil - delta_time * 2.8)
         advance_crew_walkers(self.crew_walkers, delta_time, -13.2, 13.2,
                              blocked_x=self.position[0] if self.level == 0 else None)
 
@@ -767,6 +769,10 @@ class SubmarineInteriorRenderer:
                 bob += math.sin(self.deck_roll_phase * 1.7) * (0.018 + speed_factor * 0.055)
                 sway += math.sin(self.deck_roll_phase * 0.8) * speed_factor * 0.035
             cp = (self.position[0] + sway, self.position[1] + bob, self.position[2])
+            if self.mode == "deck" and self.deck_gun_recoil > 0.0:
+                kick = self.deck_gun_recoil * 0.28
+                cp = (cp[0] - math.cos(self.yaw) * kick, cp[1] + kick * 0.22,
+                      cp[2] - math.sin(self.yaw) * kick)
             direction = (
                 math.cos(self.yaw) * math.cos(self.pitch),
                 math.sin(self.pitch),
