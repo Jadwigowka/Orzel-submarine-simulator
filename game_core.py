@@ -59,7 +59,7 @@ class GameData:
         self.captain: str | None = None
         self.starting_port: str | None = None
         self.difficulty = "Normal"
-        self.crew: dict = {}
+        self.crew: dict = {}\n        self.campaign_state: dict = {}
         self.boat: str | None = None
         self.depth = 0.0
         self.location_x = None
