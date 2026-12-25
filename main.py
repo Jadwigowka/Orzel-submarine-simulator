@@ -2009,6 +2009,18 @@ class GameView(arcade.View):
     def draw_interior_hud(self):
         interior, data = self.interior_renderer, self.data
         add, text, muted, gold = self.labels.add, UI_COLORS["text"], UI_COLORS["muted"], (255, 220, 145, 255)
+        if interior.mode == "deck":
+            weather = data.campaign_state.get("world", {}).get("weather", "clear")
+            if weather in ("rain", "storm"):
+                count = 34 if weather == "rain" else 58
+                streaks = []
+                for index in range(count):
+                    x = (index * 197 + int(self.scene_time * 115)) % WIDTH
+                    y = (index * 311 - int(self.scene_time * (240 + index % 5 * 30))) % HEIGHT
+                    streaks.extend(((x, y), (x - 7, y - 16)))
+                arcade.draw_lines(streaks, (175, 205, 215, 105 if weather == "rain" else 165), 1.2)
+            elif weather == "fog":
+                arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (175, 195, 195, 30))
         draw_panel(20, 652, 640, 54)
         add(interior._room_name(), 38, 682, text, 14, bold=True)
         add(f"{self.max_speed * self.speed_level / 4:.1f} w.   KURS {compass_degrees(data.heading_degrees):03.0f}°   "
