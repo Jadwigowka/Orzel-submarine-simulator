@@ -744,7 +744,8 @@ class GameView(arcade.View):
         self.data = data
         self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")
         self.pressed_keys = set()
-        self.speed_level = 0
+        # Zachowaj nastawę prędkości z wczytanej kampanii.
+        self.speed_level = data.speed_level
         self.max_speed = float(data.speed[0]) if data.speed else 0.0
         self.depth_step = 5.0
         self.scene_time = 0.0
