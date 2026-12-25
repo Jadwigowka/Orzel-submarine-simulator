@@ -984,10 +984,12 @@ class GameView(arcade.View):
         elif symbol == arcade.key.X:
             self.time_scale = {1: 5, 5: 20}.get(self.time_scale, 1)
         elif not self.interior_active and symbol == arcade.key.B:
-            if (port_distance(self.data) <= PORT_RADIUS_NM and self.data.depth <= 1.0
-                    and self.data.speed_level == 0
-                    and self.data.interior_systems["engines"] == "ZATRZYMANE"):
+            docked = (port_distance(self.data) <= PORT_RADIUS_NM
+                      and self.data.depth <= 1.0 and self.data.speed_level == 0)
+            if docked and self.data.interior_systems["engines"] == "ZATRZYMANE":
                 self.window.show_view(PortManagementView(self.data, self))
+            elif docked:
+                self._notify("ZATRZYMAJ SILNIKI (G), ABY OTWORZYĆ BAZĘ.")
             else:
                 service_in_port(self.data)
                 self._notify(self.data.last_system_warning)
@@ -1484,7 +1486,7 @@ class GameView(arcade.View):
             self.labels.add("ESKORTA NAS TROPI", 135, 600, (255, 255, 255, 255), 13, anchor_x="center", bold=True)
         elif port_distance(data) <= PORT_RADIUS_NM:
             draw_rounded_box(20, 590, 330, 32, (25, 95, 110, 230), 8)
-            self.labels.add("PORT — B: naprawa, paliwo i torpedy", 185, 600, (255, 255, 255, 255), 12, anchor_x="center")
+            self.labels.add("PORT — B: OTWÓRZ BAZĘ MORSKĄ", 185, 600, (255, 255, 255, 255), 12, anchor_x="center")
 
         notice = "SILNIKI SĄ ZATRZYMANE — naciśnij G" if self.engine_warning_timer > 0 else (
             self.notice if self.notice_timer > 0 else "")
@@ -1524,7 +1526,7 @@ class GameView(arcade.View):
         draw_panel(20, 16, 1240, 98)
         for y, line in (
             (86, "G: silniki     1–4 / 0: prędkość / stop     W/S: naprzód / wstecz     A/D: ster     E/Q: zanurz / wynurz     V: napęd"),
-            (60, "H: sonar     J: ping     T: wybór celu     SPACJA: torpeda     M: mapa     P: autopilot     B: obsługa w porcie"),
+            (60, "H: sonar     J: ping     T: wybór celu     SPACJA: torpeda     M: mapa     P: autopilot     B: menu bazy portowej"),
             (34, "X: przyspieszenie czasu     I: wnętrze     Mysz: kamera     R: reset kamery     F5: zapis     ESC: pauza"),
         ):
             self.labels.add(line, 640, y, UI_COLORS["text"], 12, anchor_x="center")
