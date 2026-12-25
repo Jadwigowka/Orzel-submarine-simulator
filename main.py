@@ -617,7 +617,7 @@ class Starting_port_selection(arcade.View):
                 self.game_data.position_y_nm = 0.0
                 self.window.show_view(GameCreation(self.game_data))
                 return
-        elif 875 <= x <= 1225 and 130 <= y <= 190:
+        if 875 <= x <= 1225 and 130 <= y <= 190:
             self.window.show_view(GameCreation(self.game_data))
 
     def on_draw(self):
