@@ -526,7 +526,7 @@ class PortManagementView(arcade.View):
     def on_mouse_press(self, x, y, button, modifiers):
         if button != arcade.MOUSE_BUTTON_LEFT:
             return
-        if 24 <= y <= 66:
+        if 565 <= y <= 607:
             for index, key in enumerate(TAB_KEYS):
                 left = 28 + index * 205
                 if left <= x <= left + 195:
