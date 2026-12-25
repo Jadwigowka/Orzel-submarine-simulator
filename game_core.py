@@ -394,8 +394,10 @@ def advance_sonar(data: GameData, delta_time: float) -> None:
         active_detected = data.active_ping_timer > 0 and distance <= 18.0
         passive_detected = data.sonar_mode == "PASSIVE" and distance <= passive_range
         # Obserwatorzy na mostku albo peryskop.
+        visibility = float(world_state.get("visibility_nm", LOOKOUT_RANGE_NM))
         sighted = (data.depth <= PERISCOPE_DEPTH_M
-                   and distance <= LOOKOUT_RANGE_NM * (0.5 + 0.5 * periscope_condition / 100.0))
+                   and distance <= min(LOOKOUT_RANGE_NM, visibility)
+                   * (0.5 + 0.5 * periscope_condition / 100.0))
         if active_detected or passive_detected or sighted:
             contact["confidence"] = min(
                 100.0, float(contact["confidence"]) + scan_step * (15.0 + sonar_skill * 0.06)
