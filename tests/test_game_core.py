@@ -1,7 +1,59 @@
 import math
 import unittest
 
-from game_core import GameData, SHIPS, advance_navigation, fire_deck_gun, set_engine_state, advance_systems, apply_damage, set_propulsion_mode, advance_sonar, set_sonar_mode, trigger_active_sonar, initialize_sonar_contacts, select_sonar_target, fire_torpedo, advance_torpedoes, current_max_speed
+from game_core import GameData, SHIPS, advance_navigation, fire_deck_gun, set_engine_state, advance_systems, apply_damage, set_propulsion_mode, advance_sonar, set_sonar_mode, trigger_active_sonar, initialize_sonar_contacts, select_sonar_target, fire_torpedo, advance_torpedoes, current_max_speed, teleport_near_nearest_enemy
+
+
+class EnemyTeleportCheatTests(unittest.TestCase):
+    def setUp(self):
+        self.data = GameData()
+        self.data.position_x_nm = 0.0
+        self.data.position_y_nm = 0.0
+        self.data.speed_level = 3
+        self.data.depth = 20.0
+        self.data.sonar_contacts = [
+            {"id": "FAR", "name": "Dalsza eskorta", "kind": "ESCORT",
+             "x_nm": 8.0, "y_nm": 0.0, "course": 0.0, "sunk": False},
+            {"id": "NEAR", "name": "Bliska eskorta", "kind": "ESCORT",
+             "x_nm": 2.0, "y_nm": 0.0, "course": 90.0, "sunk": False},
+            {"id": "MERCHANT", "kind": "MERCHANT",
+             "x_nm": 0.1, "y_nm": 0.0, "sunk": False},
+        ]
+
+    def test_teleports_within_100_metres_of_nearest_active_escort(self):
+        success, message = teleport_near_nearest_enemy(self.data)
+        self.assertTrue(success)
+        nearest = self.data.sonar_contacts[1]
+        distance_m = math.hypot(
+            self.data.position_x_nm - nearest["x_nm"],
+            self.data.position_y_nm - nearest["y_nm"],
+        ) * 1852.0
+        self.assertAlmostEqual(distance_m, 75.0, places=5)
+        self.assertEqual(self.data.selected_target_id, "NEAR")
+        self.assertTrue(nearest["detected"])
+        self.assertIn("Bliska eskorta", message)
+
+    def test_ignores_sunk_escorts_and_fails_without_active_enemy(self):
+        self.data.sonar_contacts = [
+            {"id": "SUNK", "kind": "ESCORT", "x_nm": 1.0, "y_nm": 0.0, "sunk": True}
+        ]
+        success, message = teleport_near_nearest_enemy(self.data)
+        self.assertFalse(success)
+        self.assertIn("Brak aktywnych", message)
+
+    def test_teleport_stops_boat_and_clears_navigation(self):
+        self.data.campaign_state["navigation_route"] = [{"x": 1, "y": 2}]
+        success, _ = teleport_near_nearest_enemy(self.data)
+        self.assertTrue(success)
+        self.assertEqual(self.data.speed_level, 0)
+        self.assertEqual(self.data.depth, 0.0)
+        self.assertFalse(self.data.autopilot)
+        self.assertIsNone(self.data.waypoint_x_nm)
+        self.assertEqual(self.data.campaign_state["navigation_route"], [])
+
+    def test_rejects_distance_over_100_metres(self):
+        with self.assertRaises(ValueError):
+            teleport_near_nearest_enemy(self.data, 101.0)
 
 
 class ShipDataTests(unittest.TestCase):
