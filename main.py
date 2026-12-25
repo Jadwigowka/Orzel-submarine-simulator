@@ -1429,8 +1429,9 @@ class GameView(arcade.View):
         if self.interior_active and self.interior_renderer:
             self.interior_renderer.update(delta_time, () if self._overlay_open or self.periscope_active
                                           else self.pressed_keys)
-            self._handle_interior_request()
-            self._sync_mouse()
+            if self.interior_renderer.request:
+                self._handle_interior_request()
+                self._sync_mouse()
 
         # Normalna symulacja używa krótkich kroków, by torpedy nie przeskakiwały celów.
         remaining = delta_time * self.time_scale
