@@ -304,6 +304,12 @@ class SubmarineInteriorRenderer:
         )
         self.helm_control = False
         self.move_target = None
+        # Flagi muszą istnieć od razu: TAB i interakcja z włazem
+        # odwołują się do nich zanim gracz otworzy ekwipunek lub podejdzie do wyjścia.
+        self.inventory_open = False
+        self.exit_requested = False
+        if game_data is not None:
+            ensure_inventory(game_data)
         self.crew_walkers = []
         crew = list(getattr(game_data, "crew", {}).values()) if game_data is not None else []
         crew = [member for member in crew if isinstance(member, dict)]
