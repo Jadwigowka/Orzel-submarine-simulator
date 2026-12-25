@@ -45,9 +45,10 @@ def asset(relative_path):
 
 
 UI_COLORS = {
-    "panel": (7, 27, 44, 225), "button": (18, 68, 91, 255),
-    "hover": (28, 112, 137, 255), "text": (235, 246, 248, 255),
-    "muted": (177, 204, 211, 255)
+    # Paleta przyrządów okrętowych: granat, stal, morski turkus i biel.
+    "panel": (5, 20, 33, 242), "button": (18, 52, 70, 255),
+    "hover": (28, 112, 126, 255), "text": (239, 244, 238, 255),
+    "muted": (158, 183, 190, 255)
 }
 
 def make_button(text, width=250, height=52):
@@ -2216,8 +2217,8 @@ class GameView(arcade.View):
         )
         for index, (label, value, health) in enumerate(rows):
             y = 644 - index * 25
-            self.labels.add(label, 950, y, UI_COLORS["muted"], 12)
-            self.labels.add(value, 1240, y, UI_COLORS["text"], 12, anchor_x="right")
+            self.labels.add(label, 950, y, UI_COLORS["muted"], 13)
+            self.labels.add(value, 1240, y, UI_COLORS["text"], 13, anchor_x="right")
             if health is not None:
                 color = (95, 200, 150, 255) if health > 50 else (235, 185, 90, 255) if health > 25 else (225, 80, 65, 255)
                 arcade.draw_lrbt_rectangle_filled(950, 1240, y - 9, y - 5, (30, 55, 70, 255))
