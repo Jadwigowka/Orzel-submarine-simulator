@@ -349,6 +349,47 @@ class PortManagementView(arcade.View):
         self.message = message
         self.message_color = GREEN if success else RED
 
+    def _start_mission(self):
+        ensure_campaign_data(self.data)
+        total, officers, morale = crew_readiness(self.data)
+        if total < max(6, int(self.data.crew_capacity * 0.4)):
+            self._notify(False, "Za mało marynarzy. Uzupełnij obsadę przed rejsem.")
+            return
+        if officers < min(2, self.data.officer_capacity):
+            self._notify(False, "Rejs wymaga co najmniej dwóch oficerów.")
+            return
+        wages = sum(int(member.get("salary", 0)) for member in crew_members(self.data))
+        if self.data.money >= wages:
+            self.data.money -= wages
+            wage_message = f"Rozliczono żołd: {wages} zł."
+        else:
+            for member in crew_members(self.data):
+                member["morale"] = max(10, int(member.get("morale", 80)) - 12)
+            wage_message = "Brak środków na pełny żołd — morale załogi spadło."
+        try:
+            from game_core import initialize_sonar_contacts
+            self.data.sonar_contacts = []
+            initialize_sonar_contacts(self.data)
+        except Exception as error:
+            self._notify(False, f"Nie udało się przygotować kontaktów: {error}")
+            return
+        self.data.position_x_nm = 0.0
+        self.data.position_y_nm = 0.0
+        self.data.heading_degrees = 0.0
+        self.data.depth = 0.0
+        self.data.speed_level = 0
+        self.data.game_minutes = 0.0
+        self.data.autopilot = False
+        self.data.waypoint_x_nm = None
+        self.data.waypoint_y_nm = None
+        self.data.active_torpedoes = []
+        self.data.selected_target_id = None
+        self.data.sonar_mode = "OFF"
+        self.data.interior_systems["engines"] = "ZATRZYMANE"
+        self.data.campaign_state["mission_selected"] = True
+        self._notify(True, wage_message)
+        self.window.show_view(self.return_view)
+
     def _actions(self):
         if self.tab == "crew":
             return [
@@ -375,6 +416,7 @@ class PortManagementView(arcade.View):
                 (30, 82, 220, 42, "ATAK NA KONWÓJ", lambda: self._notify(*choose_mission(self.data, "convoy"))),
                 (260, 82, 220, 42, "PATROL BOJOWY", lambda: self._notify(*choose_mission(self.data, "patrol"))),
                 (490, 82, 220, 42, "ROZPOZNANIE", lambda: self._notify(*choose_mission(self.data, "recon"))),
+                (720, 82, 260, 42, "ZATWIERDŹ I WYJDŹ", self._start_mission),
             ]
         return []
 
@@ -399,8 +441,8 @@ class PortManagementView(arcade.View):
             if bx <= x <= bx + bw and by <= y <= by + bh:
                 action()
                 return
-        if self.tab == "workshop" and 300 <= x <= 1190 and 190 <= y <= 550:
-            index = int((550 - y) // 48)
+        if self.tab == "workshop" and 1020 <= x <= 1210 and 190 <= y <= 550:
+            index = round((440 - y) / 43)
             names = list(self.data.campaign_state["maintenance"])
             if 0 <= index < len(names):
                 self._notify(*repair_system(self.data, names[index]))
@@ -528,7 +570,7 @@ class PortManagementView(arcade.View):
             arcade.draw_text("Uwaga: warianty patrolu i rozpoznania są kontraktami kampanii; ich cele są rozliczane po powrocie.",
                              42, 170, GOLD, 10)
         elif self.tab == "reports":
-            history = state["mission_history"]
+            history = list(reversed(state["mission_history"]))
             arcade.draw_text("DZIENNIK KAMPANII", 42, 515, TEXT, 18, bold=True)
             arcade.draw_text(
                 f"Ukończone misje: {state['missions_completed']}   •   Łączne nagrody: {state['total_earned']} zł"
@@ -537,7 +579,7 @@ class PortManagementView(arcade.View):
             if not history:
                 arcade.draw_text("Brak raportów. Pierwszy raport pojawi się po zakończeniu misji.",
                                  55, 420, GOLD, 13)
-            for row, report in enumerate(reversed(history[self.scroll:self.scroll + 8])):
+            for row, report in enumerate(history[self.scroll:self.scroll + 8]):
                 y = 430 - row * 42
                 result = "SUKCES" if report.get("outcome") == "WON" else "NIEPOWODZENIE"
                 color = GREEN if report.get("outcome") == "WON" else RED
