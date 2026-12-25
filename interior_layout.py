@@ -124,7 +124,7 @@ STATIONS = (
     Station("DRABINKA DO KIOSKU", -0.40, 1.05, "ladder_up", (-0.40, 0.50)),
     Station("DRABINKA DO CENTRALI", -0.40, 0.85, "ladder_down", (-0.40, 0.30), 1),
     Station("WŁAZ WYJŚCIOWY", 0.60, -0.85, "hatch", (0.60, -0.30), 1),
-    Station("WŁAZ DO OKRĘTU", 0.60, -1.38, "deck_hatch", (0.60, -1.48), 2),
+    Station("WŁAZ DO OKRĘTU", 0.60, -1.38, "deck_hatch", (0.60, -1.20), 2),
     Station("DZIAŁO POKŁADOWE", 8.70, 0.0, "deck_gun", (8.05, -0.92), 2),
 )
 STATION_BY_KEY = {station.key: station for station in STATIONS}
@@ -145,7 +145,9 @@ SOLIDS = FURNITURE + _wall_solids()
 def bounds(level=0):
     """Granice poruszania się (x0, x1, z0, z1) dla środka postaci."""
     r = PLAYER_RADIUS
-    if level:
+    if level == 2:
+        x0, x1, z0, z1 = -14.0, 14.0, -1.28, 1.28
+    elif level:
         x0, x1, z0, z1 = TOWER_BOUNDS
     else:
         x0, x1, z0, z1 = -HALF_LENGTH, HALF_LENGTH, -HALF_WIDTH, HALF_WIDTH
@@ -161,6 +163,14 @@ def is_free(x, z, level=0, radius=PLAYER_RADIUS):
     x0, x1, z0, z1 = bounds(level)
     if not (x0 - 1e-6 <= x <= x1 + 1e-6 and z0 - 1e-6 <= z <= z1 + 1e-6):
         return False
+    if level == 2:
+        obstacles = ((-1.18, 1.48, -0.88, 0.88), (8.15, 9.35, -0.62, 0.62))
+        for x0, x1, z0, z1 in obstacles:
+            dx = x - max(x0, min(x1, x))
+            dz = z - max(z0, min(z1, z))
+            if dx * dx + dz * dz < radius * radius - 1e-9:
+                return False
+        return True
     for solid in SOLIDS:
         if solid.level != level:
             continue
