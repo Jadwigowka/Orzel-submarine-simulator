@@ -12,6 +12,7 @@ from combat_ai import (PORT_RADIUS_NM, PORT_SAFE_ZONE_NM, advance_enemies, is_hu
                        mission_status, objective_text, port_distance, service_in_port)
 from historical_data import HISTORICAL_COMMANDERS, commander_matches_boat
 from save_system import save_game, load_game, SaveError, MAX_CAPTAIN_LENGTH
+from campaign_management import PortManagementView, ensure_campaign_data, record_mission, advance_crew
 
 # Importy
 
@@ -153,9 +154,10 @@ class MainMenu(arcade.View):  # główne menu
             y=205
         )
 
-        self.new_game_button = make_button(text="NOWA GRA", width=280, height=58)  # Przycisk nowej gry
-        self.load_game_button = make_button(text="WCZYTAJ GRĘ", width=280, height=58)  # Przycisk wczytywania gry
-        self.exit_button = make_button(text="WYJŚCIE", width=280, height=58)  # Przycisk wyjścia
+        self.new_game_button = make_button(text="NOWA GRA", width=280, height=58)
+        self.load_game_button = make_button(text="WCZYTAJ GRĘ", width=280, height=58)
+        self.test_game_button = make_button(text="TEST GRY", width=280, height=58)
+        self.exit_button = make_button(text="WYJŚCIE", width=280, height=58)
         self.message = ""
 
         @self.new_game_button.event("on_click")
@@ -172,12 +174,27 @@ class MainMenu(arcade.View):  # główne menu
                 return
             self.window.show_view(GameView(game_data))
 
+        @self.test_game_button.event("on_click")
+        def on_test_game(event):
+            # Szybki, odrębny scenariusz do sprawdzenia sterowania i podstawowej rozgrywki.
+            game_data = GameData()
+            game_data.set_boat("orzel")
+            game_data.starting_port = "Gdynia"
+            game_data.captain = "Dowódca testowy"
+            game_data.difficulty = "Easy"
+            ensure_campaign_data(game_data)
+            game_data.campaign_state["mission_selected"] = True
+            from game_core import initialize_sonar_contacts
+            initialize_sonar_contacts(game_data)
+            self.window.show_view(GameView(game_data))
+
         @self.exit_button.event("on_click")
-        def on_exit_game(event):  # Zamknięcie aplikacji
+        def on_exit_game(event):
             self.window.close()
 
         self.button_layout.add(self.new_game_button)
         self.button_layout.add(self.load_game_button)
+        self.button_layout.add(self.test_game_button)
         self.button_layout.add(self.exit_button)
         self.button_layout.do_layout()
         self.manager.add(self.button_layout)
@@ -198,7 +215,10 @@ class MainMenu(arcade.View):  # główne menu
             arcade.rect.LBWH(0, 0, WIDTH, HEIGHT)
         )
 
-        draw_button_group(self.new_game_button, self.load_game_button, self.exit_button)
+        draw_button_group(
+            self.new_game_button, self.load_game_button,
+            self.test_game_button, self.exit_button
+        )
         self.manager.draw()
         draw_panel(240, 630, 800, 66)
         arcade.draw_text(
@@ -262,6 +282,8 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
             if missing:
                 self.message = "Uzupełnij: " + ", ".join(missing) + "."
                 return
+            ensure_campaign_data(self.game_data)
+            self.game_data.campaign_state["mission_selected"] = True
             self.window.show_view(GameView(self.game_data))
 
         @self.back_button.event("on_click")
@@ -509,7 +531,7 @@ class BoatSelection(arcade.View):
             # Podgląd korzysta z danych przygotowanych przy tworzeniu ekranu.
             preview_data = self.boat_preview_data[self.preview_key]
 
-            draw_panel(28, 300, 438, 285)
+            draw_panel(28, 260, 438, 330)
             arcade.draw_text(preview_data.boat, 52, 545, UI_COLORS["text"], 23, bold=True)
             arcade.draw_text(f"Typ: {preview_data.type}", 52, 505, UI_COLORS["muted"], 17)
             draw_fitted(
@@ -517,20 +539,34 @@ class BoatSelection(arcade.View):
                 f"{preview_data.water_displacement[1]} t pod wodą",
                 52, 465, UI_COLORS["text"], 15, 390
             )
-            arcade.draw_text(f"Załoga: {preview_data.crew_capacity}", 52, 430, UI_COLORS["text"], 16)
             arcade.draw_text(
-                f"Prędkość maksymalna: {preview_data.speed[0]} w.",
-                52, 395, UI_COLORS["text"], 16
+                f"Załoga: {preview_data.crew_capacity}   |   Oficerowie: {preview_data.officer_capacity}",
+                52, 430, UI_COLORS["text"], 15
             )
             arcade.draw_text(
-                f"Wyrzutnie: {preview_data.front_torpedo_launchers} dziobowe / "
-                f"{preview_data.back_torpedo_launchers} rufowe",
-                52, 360, UI_COLORS["text"], 14
+                f"Prędkość: {preview_data.speed[0]} w. naw. / {preview_data.speed[-1]} w. pod wodą",
+                52, 395, UI_COLORS["text"], 14
             )
             arcade.draw_text(
-                f"Torpedy w magazynie: {preview_data.torpedos_in_magazine}",
-                52, 325, UI_COLORS["text"], 15
+                f"Wyrzutnie: {preview_data.torpedo_launchers}  "
+                f"({preview_data.front_torpedo_launchers} dziobowe / "
+                f"{preview_data.back_torpedo_launchers} rufowe)",
+                52, 360, UI_COLORS["text"], 13
             )
+            arcade.draw_text(
+                f"Pojemność magazynu: {preview_data.max_torpedo_in_magazine} torped",
+                52, 325, UI_COLORS["text"], 14
+            )
+            profiles = {
+                "orzel": "Profil: duży okręt oceaniczny",
+                "sep": "Profil: duży okręt oceaniczny",
+                "wilk": "Profil: jednostka średnia, wyrzutnie dziobowe i rufowe",
+                "rys": "Profil: jednostka średnia, wyrzutnie dziobowe i rufowe",
+                "sokol": "Profil: jednostka typu U, wyrzutnie dziobowe",
+                "dzik": "Profil: jednostka typu U, wyrzutnie dziobowe",
+                "jastrzab": "Profil: jednostka typu S-1, wyrzutnie dziobowe",
+            }
+            draw_fitted(profiles[self.preview_key], 52, 290, UI_COLORS["muted"], 12, 390)
         else:
             draw_panel(28, 420, 390, 145)
             arcade.draw_text(
@@ -692,7 +728,6 @@ class CaptainSelection(arcade.View):
             font_size=18, text_color=arcade.color.BLACK
         )
         self.historical_button = make_button(text="NASTĘPNY OFICER", width=330, height=46)
-        self.test_button = make_button(text="TEST KARTY", width=330, height=46)
         self.save_button = make_button(text="WYBIERZ DOWÓDCĘ", width=330, height=46)
         self.back_button = make_button(text="WRÓĆ", width=330, height=46)
 
@@ -704,17 +739,6 @@ class CaptainSelection(arcade.View):
             self.commander_index = (self.commander_index + 1) % len(self.historical_commanders)
             self.name_input.text = self.historical_commanders[self.commander_index]
             self.message = "Załadowano akta oficera. Zapisz wybór, aby przypisać go do kampanii."
-
-        @self.test_button.event("on_click")
-        def on_test(event):
-            # Test prezentacji nie zmienia danych kampanii ani wybranego dowódcy.
-            if not self.historical_commanders:
-                self.message = "TEST: kartoteka działa. Brak historycznych danych dla tej jednostki."
-                return
-            sample = self.historical_commanders[0]
-            self.name_input.text = sample
-            self.commander_index = 0
-            self.message = "TEST: przykładowa karta oficera. Kampania nie została zmieniona."
 
         @self.save_button.event("on_click")
         def on_save(event):
@@ -740,7 +764,6 @@ class CaptainSelection(arcade.View):
         )
         self.layout.add(self.name_input)
         self.layout.add(self.historical_button)
-        self.layout.add(self.test_button)
         self.layout.add(self.save_button)
         self.layout.add(self.back_button)
         self.layout.do_layout()
@@ -818,8 +841,7 @@ class CaptainSelection(arcade.View):
         field = self.name_input.rect
         arcade.draw_lrbt_rectangle_filled(field.left, field.right, field.bottom, field.top, (235, 238, 235, 255))
         draw_button_group(
-            self.historical_button, self.test_button,
-            self.save_button, self.back_button
+            self.historical_button, self.save_button, self.back_button
         )
         self.manager.draw()
         arcade.draw_text(
@@ -836,6 +858,10 @@ class GameView(arcade.View):
     def __init__(self, data: GameData):
         super().__init__()
         self.data = data
+        legacy_campaign = not bool(getattr(data, "campaign_state", {}))
+        ensure_campaign_data(self.data)
+        if legacy_campaign:
+            self.data.campaign_state["mission_selected"] = True
         self.background = arcade.load_texture("assets/backgrounds/background_1.jpg")
         self.pressed_keys = set()
         # Zachowaj nastawę prędkości z wczytanej kampanii.
@@ -966,7 +992,15 @@ class GameView(arcade.View):
         elif symbol == arcade.key.X:
             self.time_scale = {1: 5, 5: 20}.get(self.time_scale, 1)
         elif not self.interior_active and symbol == arcade.key.B:
-            service_in_port(self.data)
+            docked = (port_distance(self.data) <= PORT_RADIUS_NM
+                      and self.data.depth <= 1.0 and self.data.speed_level == 0)
+            if docked and self.data.interior_systems["engines"] == "ZATRZYMANE":
+                self.window.show_view(PortManagementView(self.data, self))
+            elif docked:
+                self._notify("ZATRZYMAJ SILNIKI (G), ABY OTWORZYĆ BAZĘ.")
+            else:
+                service_in_port(self.data)
+                self._notify(self.data.last_system_warning)
         elif not self.interior_active and symbol == arcade.key.M:
             self.map_active = not self.map_active
             self.pressed_keys.clear()
@@ -1104,11 +1138,14 @@ class GameView(arcade.View):
 
     def _simulate(self, delta_time):
         self.data.game_minutes += delta_time / 60.0
+        advance_crew(self.data, delta_time)
         advance_systems(self.data, delta_time)
         advance_sonar(self.data, delta_time)
         advance_enemies(self.data, delta_time)
         advance_torpedoes(self.data, delta_time)
         self._navigate(delta_time)
+        if port_distance(self.data) > PORT_RADIUS_NM:
+            self.data.campaign_state["has_left_port"] = True
 
     def _navigate(self, delta_time):
         turn_input = 0
@@ -1457,7 +1494,7 @@ class GameView(arcade.View):
             self.labels.add("ESKORTA NAS TROPI", 135, 600, (255, 255, 255, 255), 13, anchor_x="center", bold=True)
         elif port_distance(data) <= PORT_RADIUS_NM:
             draw_rounded_box(20, 590, 330, 32, (25, 95, 110, 230), 8)
-            self.labels.add("PORT — B: naprawa, paliwo i torpedy", 185, 600, (255, 255, 255, 255), 12, anchor_x="center")
+            self.labels.add("PORT — B: OTWÓRZ BAZĘ MORSKĄ", 185, 600, (255, 255, 255, 255), 12, anchor_x="center")
 
         notice = "SILNIKI SĄ ZATRZYMANE — naciśnij G" if self.engine_warning_timer > 0 else (
             self.notice if self.notice_timer > 0 else "")
@@ -1497,7 +1534,7 @@ class GameView(arcade.View):
         draw_panel(20, 16, 1240, 98)
         for y, line in (
             (86, "G: silniki     1–4 / 0: prędkość / stop     W/S: naprzód / wstecz     A/D: ster     E/Q: zanurz / wynurz     V: napęd"),
-            (60, "H: sonar     J: ping     T: wybór celu     SPACJA: torpeda     M: mapa     P: autopilot     B: obsługa w porcie"),
+            (60, "H: sonar     J: ping     T: wybór celu     SPACJA: torpeda     M: mapa     P: autopilot     B: menu bazy portowej"),
             (34, "X: przyspieszenie czasu     I: wnętrze     Mysz: kamera     R: reset kamery     F5: zapis     ESC: pauza"),
         ):
             self.labels.add(line, 640, y, UI_COLORS["text"], 12, anchor_x="center")
@@ -1565,6 +1602,7 @@ class PauseView(MenuPanelView):
 
 class MissionEndView(MenuPanelView):
     def __init__(self, data, won):
+        record_mission(data, "WON" if won else "LOST")
         escorts = sum(1 for item in data.sonar_contacts if item["kind"] == "ESCORT" and item.get("sunk"))
         merchants = sum(1 for item in data.sonar_contacts if item["kind"] == "MERCHANT" and item.get("sunk"))
         minutes = int(data.game_minutes)
@@ -1574,8 +1612,13 @@ class MissionEndView(MenuPanelView):
              "Okręt wrócił do portu po wykonaniu zadania." if won else "Okręt nie wrócił z patrolu.",
              f"Zatopione statki handlowe: {merchants}   |   eskorty: {escorts}",
              f"Czas misji: {minutes // 60:02d}:{minutes % 60:02d}   |   Kadłub: {data.hull_integrity:.0f}%   |   Środki: {data.money} zł"],
-            (("NOWA GRA", lambda: self.window.show_view(GameCreation(GameData()))),
-             ("MENU GŁÓWNE", lambda: self.window.show_view(MainMenu()))),
+            ((("BAZA MORSKA", lambda: self.window.show_view(
+                  PortManagementView(data, GameView(data)))),
+              ("NOWA GRA", lambda: self.window.show_view(GameCreation(GameData()))),
+              ("MENU GŁÓWNE", lambda: self.window.show_view(MainMenu())))
+             if won else
+             (("NOWA GRA", lambda: self.window.show_view(GameCreation(GameData()))),
+              ("MENU GŁÓWNE", lambda: self.window.show_view(MainMenu())))),
             (140, 230, 175, 255) if won else (240, 120, 100, 255),
         )
 

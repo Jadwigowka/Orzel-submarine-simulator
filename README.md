@@ -8,7 +8,7 @@ Leave port, sink both merchant ships and return to within 0.5 nautical miles of 
 
 - **Escorts** spot a surfaced boat from about 5 nm, and a submerged one only at short range; running slow and below 60 m makes you harder to hear. An active ping reveals you from about 10 nm. Escorts use guns against a surfaced boat and depth charges against a submerged one, then search your last known position. Difficulty changes their range and damage.
 - **Merchants** run away when they see you on the surface.
-- **Port** is a safe zone (1.5 nm). Stop on the surface within 0.5 nm and press `B` to refuel, repair and rearm. Repairs and torpedoes cost money; sinking ships earns it.
+- **Port** is a safe zone (1.5 nm). Stop on the surface within 0.5 nm, stop the engines and press `B` to open the naval-base menu. Repairs, supplies and torpedoes cost money; sinking ships earns it.
 - Press `X` to run time at x1, x5 or x20. It returns to x1 when you are detected or attacked.
 
 ## Current prototype
@@ -39,7 +39,7 @@ The interior is procedural and currently represents a generic early prototype. I
 | Map left-click | Place waypoint |
 | `P` | Engage / disengage autopilot |
 | `X` | Time acceleration x1 / x5 / x20 |
-| `B` | Port service |
+| `B` | Open naval-base management when safely docked |
 | `F5` / `Esc` | Save / pause menu |
 
 The 3D submarine now follows the campaign's map position and turns its bow toward the movement direction. Fixed navigation buoys and a surface wake provide visible motion references. The engine state must be `PRACUJĄ` before selecting a speed level. Pressing `G` starts the engines and engages the first ahead setting; pressing it again stops the engines.
@@ -153,3 +153,24 @@ python3 main.py
 Press `F5` during a mission to save; `WCZYTAJ GRĘ` (load game) in the main menu loads the autosave from `saves/autosave.json`. Saves are versioned and validated before being loaded.
 
 The 3D renderers require a compatible OpenGL driver. Runtime testing on the target computer is still necessary.
+
+
+## Campaign management and naval base
+
+When the submarine is stopped, surfaced and within 0.5 nm of its home port, press `B` to open the naval-base management screen. The base has five sections:
+
+- **Crew:** an initial roster of sailors and officers, recruitment, officer vacancies, promotions and dismissals. Crew members have rank, post, salary, skill, morale, fatigue and health.
+- **Supplies:** food, spare parts, medical kits and torpedo replenishment.
+- **Workshop:** repairs for the hull and flooding, plus fuel, batteries, oxygen and individual ship systems. System condition and specialist crew affect speed, sonar, navigation and torpedo operation.
+- **Orders:** choose a convoy attack, patrol or reconnaissance contract, read its briefing and explicitly confirm departure.
+- **Reports:** completed missions, rewards, crew count and hull condition.
+
+The crew simulation consumes food over mission time, increases fatigue at sea and restores it in port. Poor provisioning and exhaustion reduce morale; medical kits treat the most injured crew member. Crew members can be assigned to different posts, promoted and dismissed. Specialist officers and ratings contribute to navigation, sonar, engine and torpedo performance. A sortie also settles a proportional crew-payroll charge.
+
+Patrol contracts require three hours of simulated patrol time and a return to port. Reconnaissance contracts require at least two detected contacts and a return to port. The original convoy contract retains its merchant-ship objective. Successful missions add their contract reward and a report to the campaign journal.
+
+The campaign state, crew roster, supplies, maintenance, selected contract and mission history are included in the existing JSON save. Older version-1 saves remain readable; missing campaign fields are initialized when the campaign is opened.
+
+## Ship selection improvements
+
+The ship selector now presents crew and officer capacity, surface and submerged speed, forward and aft launchers, magazine capacity and a short operational profile for each available boat. The figures come from the existing ship specifications in `game_core.py`; they are not intended to replace historical source verification.

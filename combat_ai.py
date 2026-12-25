@@ -121,20 +121,53 @@ def merchants_left(data: GameData) -> int:
 
 
 def mission_status(data: GameData) -> str:
-    """Zwraca ACTIVE, WON albo LOST."""
+    """Zwraca ACTIVE, WON albo LOST dla aktualnego kontraktu kampanii."""
     if data.hull_integrity <= 0 or data.flooding_percent >= 100:
         return "LOST"
-    if data.sonar_contacts and merchants_left(data) == 0 and data.depth <= 1.0 \
-            and port_distance(data) <= PORT_RADIUS_NM:
+    state = getattr(data, "campaign_state", {})
+    if not state.get("mission_selected", True):
+        return "ACTIVE"
+    mission_id = state.get("mission_id", "convoy")
+    at_port = (
+        data.depth <= 1.0
+        and port_distance(data) <= PORT_RADIUS_NM
+        and data.speed_level == 0
+        and data.interior_systems.get("engines") == "ZATRZYMANE"
+    )
+    if mission_id == "patrol":
+        if state.get("has_left_port") and data.game_minutes >= 180.0 and at_port:
+            return "WON"
+        return "ACTIVE"
+    if mission_id == "recon":
+        discovered = sum(1 for item in data.sonar_contacts if item.get("detected"))
+        if state.get("has_left_port") and discovered >= 2 and at_port:
+            return "WON"
+        return "ACTIVE"
+    if data.sonar_contacts and merchants_left(data) == 0 and at_port:
         return "WON"
     return "ACTIVE"
 
 
 def objective_text(data: GameData) -> str:
+    state = getattr(data, "campaign_state", {})
+    if not state.get("mission_selected", True):
+        return "CEL: wybierz rozkaz w bazie morskiej (B)"
+    mission_id = state.get("mission_id", "convoy")
+    distance = port_distance(data)
+    if mission_id == "patrol":
+        if data.game_minutes < 180.0:
+            remaining = max(0, int(180.0 - data.game_minutes))
+            return f"CEL: patroluj akwen ({remaining} min) — wróć do portu"
+        return f"CEL: wróć do portu ({distance:.1f} Mm)"
+    if mission_id == "recon":
+        discovered = sum(1 for item in data.sonar_contacts if item.get("detected"))
+        if discovered < 2:
+            return f"CEL: rozpoznaj kontakty ({discovered}/2)"
+        return f"CEL: wróć do portu ({distance:.1f} Mm)"
     left = merchants_left(data)
     if left:
         return f"CEL: zatop statki handlowe (pozostało: {left})"
-    return f"CEL: wróć do portu ({port_distance(data):.1f} Mm)"
+    return f"CEL: wróć do portu ({distance:.1f} Mm)"
 
 
 def service_in_port(data: GameData) -> bool:

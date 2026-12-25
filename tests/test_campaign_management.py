@@ -1,0 +1,160 @@
+import sys
+import types
+import unittest
+
+try:
+    import arcade  # noqa: F401
+except ModuleNotFoundError:
+    arcade_stub = types.ModuleType("arcade")
+    arcade_stub.View = object
+    sys.modules["arcade"] = arcade_stub
+
+from game_core import GameData, current_max_speed
+from combat_ai import mission_status, objective_text
+from save_system import from_dict, to_dict
+from campaign_management import (
+    advance_crew,
+    buy_supply,
+    choose_mission,
+    crew_members,
+    crew_readiness,
+    ensure_campaign_data,
+    assign_role,
+    hire_member,
+    promote_member,
+    record_mission,
+    repair_system,
+    treat_crew,
+    service_ship,
+)
+
+
+class CampaignManagementTests(unittest.TestCase):
+    def make_game(self):
+        data = GameData()
+        data.set_boat("orzel")
+        data.captain = "Jan Grudziński"
+        ensure_campaign_data(data)
+        return data
+
+    def test_initial_roster_respects_ship_complement(self):
+        data = self.make_game()
+        total, officers, morale = crew_readiness(data)
+        self.assertGreater(total, 0)
+        self.assertLessEqual(total, data.crew_capacity)
+        self.assertEqual(officers, data.officer_capacity)
+        self.assertGreaterEqual(morale, 0)
+
+    def test_recruit_sailor_and_enforce_capacity(self):
+        data = self.make_game()
+        before = len(crew_members(data))
+        ok, _ = hire_member(data, officer=False)
+        self.assertTrue(ok)
+        self.assertEqual(len(crew_members(data)), before + 1)
+        data.crew_capacity = len(crew_members(data))
+        ok, _ = hire_member(data, officer=False)
+        self.assertFalse(ok)
+
+    def test_officer_capacity_is_enforced(self):
+        data = self.make_game()
+        ok, message = hire_member(data, officer=True)
+        self.assertFalse(ok)
+        self.assertIn("etat", message)
+
+    def test_selected_crew_member_can_change_station(self):
+        data = self.make_game()
+        sailor = next(member for member in crew_members(data) if not member["officer"])
+        previous_role = sailor["role"]
+        ok, _ = assign_role(data, sailor["id"])
+        self.assertTrue(ok)
+        self.assertNotEqual(sailor["role"], previous_role)
+
+    def test_promotion_requires_an_open_officer_post(self):
+        data = self.make_game()
+        sailor = next(member for member in crew_members(data) if not member["officer"])
+        ok, _ = promote_member(data, sailor["id"])
+        self.assertFalse(ok)
+        data.officer_capacity += 1
+        ok, _ = promote_member(data, sailor["id"])
+        self.assertTrue(ok)
+        self.assertTrue(data.crew[sailor["id"]]["officer"])
+
+    def test_supplies_and_workshop_repairs(self):
+        data = self.make_game()
+        data.campaign_state["maintenance"]["Silniki diesla"] = 50
+        ok, _ = buy_supply(data, "spare_parts")
+        self.assertTrue(ok)
+        ok, _ = repair_system(data, "Silniki diesla")
+        self.assertTrue(ok)
+        self.assertEqual(data.campaign_state["maintenance"]["Silniki diesla"], 85)
+
+    def test_dock_repairs_hull_flooding_and_oxygen(self):
+        data = self.make_game()
+        data.hull_integrity = 80
+        data.flooding_percent = 20
+        ok, _ = service_ship(data, "hull")
+        self.assertTrue(ok)
+        self.assertEqual(data.hull_integrity, 100)
+        self.assertEqual(data.flooding_percent, 0)
+        data.oxygen_percent = 50
+        ok, _ = service_ship(data, "oxygen")
+        self.assertTrue(ok)
+        self.assertEqual(data.oxygen_percent, 100)
+
+    def test_mission_selection_and_report_reward(self):
+        data = self.make_game()
+        ok, _ = choose_mission(data, "patrol")
+        self.assertTrue(ok)
+        self.assertFalse(data.campaign_state["mission_selected"])
+        record_mission(data, "WON")
+        self.assertEqual(data.campaign_state["missions_completed"], 1)
+        self.assertEqual(data.campaign_state["mission_history"][-1]["mission"], "Patrol bojowy")
+        self.assertEqual(data.money, 4950)
+
+    def test_food_consumption_and_medical_treatment(self):
+        data = self.make_game()
+        food_before = data.campaign_state["supplies"]["food"]
+        data.position_x_nm = 1.0
+        advance_crew(data, 3600)
+        self.assertEqual(data.campaign_state["supplies"]["food"], food_before - 2)
+        member = crew_members(data)[0]
+        member["health"] = 50
+        ok, _ = treat_crew(data)
+        self.assertTrue(ok)
+        self.assertEqual(member["health"], 75)
+
+    def test_engine_maintenance_changes_performance(self):
+        data = self.make_game()
+        healthy = current_max_speed(data)
+        data.campaign_state["maintenance"]["Silniki diesla"] = 50
+        damaged = current_max_speed(data)
+        self.assertLess(damaged, healthy)
+
+    def test_patrol_and_reconnaissance_require_return_to_port(self):
+        data = self.make_game()
+        data.campaign_state.update({
+            "mission_id": "patrol", "mission_selected": True, "has_left_port": True
+        })
+        data.game_minutes = 180
+        data.campaign_state["has_left_port"] = False
+        self.assertEqual(mission_status(data), "ACTIVE")
+        data.campaign_state["has_left_port"] = True
+        data.interior_systems["engines"] = "PRACUJĄ"
+        self.assertEqual(mission_status(data), "ACTIVE")
+        data.interior_systems["engines"] = "ZATRZYMANE"
+        self.assertEqual(mission_status(data), "WON")
+        data.campaign_state.update({"mission_id": "recon", "has_left_port": True})
+        data.sonar_contacts = [{"detected": True}, {"detected": True}]
+        self.assertEqual(mission_status(data), "WON")
+
+    def test_campaign_state_survives_save_round_trip(self):
+        data = self.make_game()
+        data.campaign_state["supplies"]["food"] = 23
+        data.campaign_state["mission_id"] = "recon"
+        restored = from_dict(to_dict(data))
+        self.assertEqual(restored.campaign_state["supplies"]["food"], 23)
+        self.assertEqual(restored.campaign_state["mission_id"], "recon")
+
+
+if __name__ == "__main__":
+    unittest.main()
