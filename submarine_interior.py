@@ -713,7 +713,8 @@ class SubmarineInteriorRenderer:
         )
         scene = self._scene()
         self.program["eye"] = tuple(cp)
-        self.program["ambient"] = 0.55 if self.mode == "first" else 0.75
+        # Jaśniejsze, chłodniejsze światło poprawia czytelność ciasnych przedziałów.
+        self.program["ambient"] = 0.70 if self.mode == "first" else 0.80
         self.ctx.screen.use()
         self.ctx.viewport = (0, 0, *self.ctx.screen.size)
         self.ctx.screen.clear(color_normalized=(0.018, 0.055, 0.075, 1.0), depth=1.0)
