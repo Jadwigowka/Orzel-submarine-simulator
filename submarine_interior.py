@@ -10,6 +10,7 @@ import arcade
 from arcade import gl
 
 from ship_models import Mesh
+from crew_movement import advance_crew_walkers
 
 
 VERTEX_SHADER = """#version 330
@@ -194,24 +195,6 @@ def _launcher(mesh, inner, outer, z):
     mesh.cylinder((inner, -0.55, z), (outer, -0.55, z), 0.27, (0.45, 0.49, 0.48), segments=20)
     mesh.cylinder((inner - 0.08 * direction, -0.55, z), (inner, -0.55, z), 0.31, (0.70, 0.56, 0.28), segments=20)
     mesh.cylinder((inner - 0.18 * direction, -0.55, z), (inner - 0.08 * direction, -0.55, z), 0.06, (0.62, 0.20, 0.14), segments=10)
-
-
-def _advance_crew_walkers(walkers, delta_time, left=-9.0, right=9.0):
-    """Przesuwa marynarzy po głównym korytarzu i odbija ich od końców przedziałów."""
-    if delta_time < 0 or not math.isfinite(delta_time):
-        raise ValueError("Czas ruchu załogi musi być skończony i nieujemny.")
-    for walker in walkers:
-        x = float(walker.get("x", left))
-        direction = 1 if walker.get("direction", 1) >= 0 else -1
-        speed = max(0.0, float(walker.get("speed", 0.5)))
-        x += direction * speed * delta_time
-        if x >= right:
-            x, direction = right, -1
-        elif x <= left:
-            x, direction = left, 1
-        walker["x"] = x
-        walker["direction"] = direction
-        walker["walk_phase"] = (float(walker.get("walk_phase", 0.0)) + delta_time * speed * 7.0) % (2 * math.pi)
 
 
 class SubmarineInteriorRenderer:
@@ -419,7 +402,7 @@ class SubmarineInteriorRenderer:
     def update(self, delta_time, pressed_keys):
         if self.message_timer > 0:
             self.message_timer = max(0.0, self.message_timer - delta_time)
-        _advance_crew_walkers(self.crew_walkers, delta_time)
+        advance_crew_walkers(self.crew_walkers, delta_time)
         self._update_crew_geometry()
         if self.mode != "first" or self.helm_control:
             return
