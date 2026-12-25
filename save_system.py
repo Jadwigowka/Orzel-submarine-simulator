@@ -41,7 +41,7 @@ def to_dict(data: GameData) -> dict[str, Any]:
         "ship": ship_key,
         "captain": data.captain,
         "starting_port": data.starting_port,
-        "current_port": data.current_port,
+        "current_port": data.current_port or data.starting_port or "Gdynia",
         "world_latitude": data.world_latitude,
         "world_longitude": data.world_longitude,
         "world_waypoint_port": data.world_waypoint_port,
