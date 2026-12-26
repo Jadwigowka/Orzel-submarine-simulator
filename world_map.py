@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 import zlib
 
+# Współrzędne portów oznaczają punkt nawigacyjny w obrębie portu, nie zawsze środek miasta.
 PORTS = {
     "Gdynia": (54.5189, 18.5305, "Polska"),
     "Hel": (54.6080, 18.8010, "Polska"),
@@ -16,7 +17,7 @@ PORTS = {
     "Rotterdam": (51.9244, 4.4777, "Holandia"),
     "Antwerpia": (51.2194, 4.4025, "Belgia"),
     "Rosyth": (56.0340, -3.4380, "Szkocja"),
-    "Scapa Flow": (58.9630, -2.9650, "Szkocja"),
+    "Scapa Flow": (58.9000, -3.0500, "Szkocja"),
     "Portsmouth": (50.8198, -1.0880, "Anglia"),
     "Plymouth": (50.3755, -4.1427, "Anglia"),
     "Brest": (48.3904, -4.4861, "Francja"),
@@ -49,7 +50,7 @@ PORTS = {
 
 # Historycznie istotne bazy i kotwicowiska morskie Europy; status zależy od daty kampanii.
 NAVAL_BASES = {
-    "Scapa Flow": (58.9630, -2.9650, "Wielka Brytania", "ALLIED", "Główna baza Home Fleet"),
+    "Scapa Flow": (58.9000, -3.0500, "Wielka Brytania", "ALLIED", "Główna baza Home Fleet"),
     "Loch Ewe": (57.8650, -5.6900, "Wielka Brytania", "ALLIED", "Kotwicowisko konwojów"),
     "Rosyth": (56.0340, -3.4380, "Wielka Brytania", "ALLIED", "Stocznia i baza floty"),
     "Portsmouth": (50.8198, -1.0880, "Wielka Brytania", "ALLIED", "Baza Royal Navy"),
@@ -226,9 +227,75 @@ def _cell_center(cell):
     return lat0 + (cell[0] + 0.5) * dlat, lon0 + (cell[1] + 0.5) * dlon
 
 
+# Wąskie kanały portowe są dużo węższe niż komórki siatki 1,2 Mm.
+# Ich przebieg jest przybliżony punktami podejścia; bez tego raster może zamknąć
+# wejście do portu i odciąć akwen od otwartego morza.
+_NAVIGABLE_CORRIDORS = (
+    # Półszerokość jest powiększona do rozdzielczości mapy, nie odwzorowuje szerokości toru z mapy morskiej.
+    (0.65, (
+        (54.5189, 18.5305),  # Gdynia — port
+        (54.5362, 18.5317),  # główne wejście do portu
+        (54.5342, 18.6640),  # GD Light Buoy / bezpieczna woda
+    )),
+    (0.65, (
+        (54.4517, 18.6950),  # podejście do Gdańska / pława NP
+        (54.4083, 18.6667),  # wejście do Nowego Portu
+        (54.3900, 18.6800),  # kanał portowy
+        (54.3700, 18.6700),  # Martwa Wisła
+        (54.3520, 18.6466),  # punkt portowy
+    )),
+    (0.65, (
+        (58.7000, -1.8000),  # zewnętrzny punkt podejścia na południe od Orkadów
+        (58.7000, -2.3000),
+        (58.7000, -2.8000),
+        (58.7500, -2.9500),
+        (58.7800, -3.0300),
+        (58.8200, -3.0600),  # środek wejścia do Hoxa Sound
+        (58.8400, -3.0700),  # przejście na zachód od Nevi Skerry
+        (58.8700, -3.0600),
+        (58.9000, -3.0500),  # Scapa Flow — akwen główny
+    )),
+    (0.65, (
+        (53.931883, 14.282717),  # wejście do portu z podejścia morskiego
+        (53.9230, 14.2700),
+        (53.9100, 14.2470),      # Świnoujście
+    )),
+    (0.65, (
+        (38.661833, -9.310167),  # ujście Tagu / wejście do estuarium
+        (38.6800, -9.2600),
+        (38.7000, -9.2000),
+        (38.7223, -9.1393),     # Lizbona
+    )),
+)
+
+
+def _distance_to_segment_nm(latitude, longitude, start, end):
+    mean_lat = math.radians((latitude + start[0] + end[0]) / 3.0)
+    scale_x = 60.0 * math.cos(mean_lat)
+    px = (longitude - start[1]) * scale_x
+    py = (latitude - start[0]) * 60.0
+    bx = (end[1] - start[1]) * scale_x
+    by = (end[0] - start[0]) * 60.0
+    length_sq = bx * bx + by * by
+    if length_sq <= 1e-12:
+        return math.hypot(px, py)
+    projection = max(0.0, min(1.0, (px * bx + py * by) / length_sq))
+    return math.hypot(px - projection * bx, py - projection * by)
+
+
+def _inside_navigable_corridor(latitude, longitude):
+    for half_width, points in _NAVIGABLE_CORRIDORS:
+        for start, end in zip(points, points[1:]):
+            if _distance_to_segment_nm(latitude, longitude, start, end) <= half_width:
+                return True
+    return False
+
+
 def is_sea(latitude, longitude):
     """Czy punkt jest żeglowny; poza Europą brak danych, więc zwraca True."""
     lat0, lon0, dlat, dlon, rows, cols = SEA_GRID
+    if _inside_navigable_corridor(latitude, longitude):
+        return True
     row, column = int((latitude - lat0) / dlat * FINE), int((longitude - lon0) / dlon * FINE)
     if latitude < lat0 or longitude < lon0 or row >= rows * FINE or column >= cols * FINE:
         return True
@@ -238,20 +305,23 @@ def is_sea(latitude, longitude):
 
 @lru_cache(maxsize=65536)
 def _clear_leg(start, end):
-    """Czy odcinek (na mapie Merkatora) biegnie w całości przez morze."""
-    (x1, y1), (x2, y2) = mercator(*start), mercator(*end)
-    cells, cols = _sea(), SEA_GRID[5]
-    samples = max(2, int(max(abs(start[0] - end[0]) / SEA_GRID[2], abs(start[1] - end[1]) / SEA_GRID[3]) * FINE * 2))
-    index = 0
-    while index <= samples:
-        point = inverse_mercator(x1 + (x2 - x1) * index / samples, y1 + (y2 - y1) * index / samples)
-        cell = _cell(*point)
-        if cell is not None and cells[cell[0] * cols + cell[1]] != 1:
+    """Czy odcinek (na mapie Merkatora) biegnie w całości przez morze.
+
+    Sprawdzamy każdy punkt próbkowania także w komórkach oznaczonych jako otwarte
+    morze. Gruba klasyfikacja komórki nie może ukryć wąskiego cypla lub mierzei,
+    na które później wpłynąłby autopilot.
+    """
+    # Planer musi sprawdzać ten sam tor, którym porusza się okręt w advance_navigation().
+    # Ruch jest liczony po wielkim kole, nie po prostej na mapie Merkatora.
+    distance, bearing = distance_and_bearing(*start, *end)
+    # Odtwarzamy też dokładnie siatkę próbek używaną przez test ruchu (int(distance / 0,1)).
+    # Drugi przebieg z ceil daje odstęp nie większy niż 0,1 Mm.
+    sample_counts = {max(1, int(distance / 0.1)), max(1, math.ceil(distance / 0.1))}
+    for samples in sample_counts:
+        for index in range(samples + 1):
+            point = advance_position(*start, bearing, distance * index / samples)
             if not is_sea(*point):
                 return False
-            index += 1
-        else:
-            index += FINE // 2  # otwarte morze: wystarczy rzadsze próbkowanie
     return True
 
 
@@ -284,15 +354,156 @@ def _nearest_sea_cell(position, limit=6):
     return best[1] if best else None
 
 
-def sea_route(start, goal):
+def _fine_cell(position):
+    """Indeks komórki dokładnej siatki żeglowności."""
+    lat0, lon0, dlat, dlon, rows, cols = SEA_GRID
+    row = math.floor((position[0] - lat0) / (dlat / FINE))
+    column = math.floor((position[1] - lon0) / (dlon / FINE))
+    if 0 <= row < rows * FINE and 0 <= column < cols * FINE:
+        return row, column
+    return None
+
+
+def _fine_cell_center(cell):
+    lat0, lon0, dlat, dlon, _rows, _cols = SEA_GRID
+    return (
+        lat0 + (cell[0] + 0.5) * dlat / FINE,
+        lon0 + (cell[1] + 0.5) * dlon / FINE,
+    )
+
+
+def _fine_sea_route(start, goal, padding=24):
+    """Lokalny A* na dokładnej siatce dla krótkich tras przybrzeżnych."""
+    first, last = _fine_cell(start), _fine_cell(goal)
+    if first is None or last is None or not is_sea(*start) or not is_sea(*goal):
+        return None
+    if first == last:
+        return [goal] if _clear_leg(start, goal) else None
+
+    lat0, _lon0, dlat, dlon, rows, cols = SEA_GRID
+    fine_dlat, fine_dlon = dlat / FINE, dlon / FINE
+    min_row = max(0, min(first[0], last[0]) - padding)
+    max_row = min(rows * FINE - 1, max(first[0], last[0]) + padding)
+    min_col = max(0, min(first[1], last[1]) - padding)
+    max_col = min(cols * FINE - 1, max(first[1], last[1]) + padding)
+
+    def point(cell):
+        if cell == first:
+            return start
+        if cell == last:
+            return goal
+        return _fine_cell_center(cell)
+
+    mean_lat = (start[0] + goal[0]) / 2
+    step_y = fine_dlat * 60.0
+    step_x = fine_dlon * 60.0 * max(0.05, math.cos(math.radians(mean_lat)))
+
+    def heuristic(cell):
+        return math.hypot((last[0] - cell[0]) * step_y,
+                          (last[1] - cell[1]) * step_x)
+
+    queue = [(heuristic(first), 0.0, first)]
+    costs = {first: 0.0}
+    parents = {}
+    closed = set()
+    directions = (
+        (-1, 0), (1, 0), (0, -1), (0, 1),
+        (-1, -1), (-1, 1), (1, -1), (1, 1),
+    )
+
+    while queue:
+        _estimate, cost_so_far, cell = heapq.heappop(queue)
+        if cell in closed:
+            continue
+        if cell == last:
+            break
+        closed.add(cell)
+        current_point = point(cell)
+        for dr, dc in directions:
+            neighbour = (cell[0] + dr, cell[1] + dc)
+            if not (min_row <= neighbour[0] <= max_row and min_col <= neighbour[1] <= max_col):
+                continue
+            if neighbour in closed:
+                continue
+            next_point = point(neighbour)
+            if not is_sea(*next_point):
+                continue
+            # Ruch po przekątnej jest dozwolony tylko wtedy, gdy oba pola ortogonalne
+            # również są wodą — nie można ścinać narożników lądu.
+            if dr and dc:
+                horizontal = _fine_cell_center((cell[0], neighbour[1]))
+                vertical = _fine_cell_center((neighbour[0], cell[1]))
+                if not is_sea(*horizontal) or not is_sea(*vertical):
+                    continue
+            step = math.hypot(dr * step_y, dc * step_x)
+            candidate = cost_so_far + step
+            if candidate < costs.get(neighbour, math.inf):
+                costs[neighbour] = candidate
+                parents[neighbour] = cell
+                heapq.heappush(queue, (candidate + heuristic(neighbour), candidate, neighbour))
+    else:
+        return None
+
+    path = [last]
+    while path[-1] != first:
+        parent = parents.get(path[-1])
+        if parent is None:
+            return None
+        path.append(parent)
+    points = [start] + [point(cell) for cell in reversed(path[1:-1])] + [goal]
+    if any(not _clear_leg(first_point, second_point)
+           for first_point, second_point in zip(points, points[1:])):
+        return None
+
+    route = []
+    index = 0
+    while index < len(points) - 1:
+        following = index + 1
+        for candidate in range(len(points) - 1, index, -1):
+            if _clear_leg(points[index], points[candidate]):
+                following = candidate
+                break
+        # Każda krawędź sąsiednich komórek została już sprawdzona w A*.
+        route.append(points[following])
+        index = following
+    return route
+
+
+@lru_cache(maxsize=128)
+def sea_route(start, goal, _use_port_gates=True):
     """Punkty trasy omijającej ląd (bez startu, z celem); None, gdy drogi nie ma.
 
     A* na siatce ok. 10 Mm, potem usunięcie punktów, które można minąć prosto.
     """
+    if _use_port_gates:
+        port_gates = {
+            "Scapa Flow": ((58.7000, -1.8000), (58.8200, -3.0600)),
+            "Świnoujście": ((53.931883, 14.282717),),
+            "Lizbona": ((38.661833, -9.310167),),
+        }
+        for port_name, gates in port_gates.items():
+            port = PORTS.get(port_name)
+            if port and distance_and_bearing(*goal, *port[:2])[0] <= 0.2:
+                checkpoints = (start, *gates, goal)
+                legs = [
+                    sea_route(checkpoints[index], checkpoints[index + 1], False)
+                    for index in range(len(checkpoints) - 1)
+                ]
+                if all(legs):
+                    return [point for leg in legs for point in leg]
+                return None
     if _cell(*start) is None or _cell(*goal) is None:
         return [goal]  # poza obszarem danych: odcinek bezpośredni
     if _clear_leg(start, goal):
         return [goal]
+    distance = distance_and_bearing(*start, *goal)[0]
+    if distance <= 200.0:
+        # Dłuższe podejścia przybrzeżne również omijamy dokładną siatką,
+        # zwiększając obszar wyszukiwania tylko wtedy, gdy ciaśniejszy nie wystarcza.
+        for padding in (24, 48, 96):
+            fine_route = _fine_sea_route(start, goal, padding=padding)
+            if fine_route is not None:
+                return fine_route
     first, last = _nearest_sea_cell(start), _nearest_sea_cell(goal)
     if first is None or last is None:
         return None
@@ -350,7 +561,17 @@ def sea_route(start, goal):
             reach = reach + 1 if reach < 12 else reach + 4
         if index + 1 < len(points) - 1 and _clear_leg(points[index], points[-1]):
             following = len(points) - 1
-        route.append(points[following])
+        if _clear_leg(points[index], points[following]):
+            route.append(points[following])
+        else:
+            # Nie akceptuj kosztownego skrótu przez mierzeję z siatki makro.
+            # Zastąp zablokowany krótki odcinek lokalnym A* po dokładnej masce wody.
+            fine_leg = _fine_sea_route(points[index], points[following], padding=24)
+            if fine_leg is None:
+                fine_leg = _fine_sea_route(points[index], points[following], padding=48)
+            if fine_leg is None:
+                return None
+            route.extend(fine_leg)
         index = following
     return route
 
