@@ -9,6 +9,7 @@ import math
 
 import arcade
 
+from display_layout import logical_point, use_logical_canvas
 from ship_inventory import add_item, consume_item, ensure_inventory
 from world_map import keep_contacts_at_sea, port_position
 
@@ -770,6 +771,7 @@ class PortManagementView(arcade.View):
     def on_mouse_press(self, x, y, button, modifiers):
         if button != arcade.MOUSE_BUTTON_LEFT:
             return
+        x, y = logical_point(self.window, x, y)
         if 565 <= y <= 607:
             for index, key in enumerate(TAB_KEYS):
                 left = 28 + index * 205
@@ -816,6 +818,7 @@ class PortManagementView(arcade.View):
 
     def on_draw(self):
         self.clear()
+        use_logical_canvas(self.window)
         arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, BG)
         arcade.draw_lrbt_rectangle_filled(20, 1260, 620, 700, PANEL)
         arcade.draw_text("BAZA MORSKA  /  CENTRUM DOWODZENIA", 42, 664,
