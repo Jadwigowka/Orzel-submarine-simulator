@@ -2254,6 +2254,7 @@ class GameView(arcade.View):
         if station == "navigation":
             return (f"KURS {compass_degrees(data.heading_degrees):05.1f}°   |   PRĘDKOŚĆ {speed} (telegraf {self.speed_level}/4)   |   "
                     f"ZANURZENIE {data.depth:.0f} m, zadane {data.ballast_level * 2:.0f} m",
+                    f"TRYM {data.trim_degrees:+.1f}° (dziób {data.ballast_forward:.0f}% / rufa {data.ballast_aft:.0f}%)   |   "
                     f"BIEG: {direction}   |   SILNIKI: {systems['engines']}   |   "
                     f"AUTOPILOT: {'WŁĄCZONY' if data.autopilot else 'WYŁĄCZONY'}")
         if station == "engines":
@@ -2856,6 +2857,8 @@ class GameView(arcade.View):
             ("Prędkość", f"{speed:.1f} / {self.max_speed:.1f} w.", None),
             ("Kurs", f"{compass_degrees(data.heading_degrees):05.1f}°", None),
             ("Zanurzenie / zadane", f"{data.depth:.1f} / {data.ballast_level * 2:.0f} m", None),
+            ("Balast dziób / rufa", f"{data.ballast_forward:.0f}% / {data.ballast_aft:.0f}%", None),
+            ("Trym / głębokość końców", f"{data.trim_degrees:+.1f}° / {data.bow_depth_m:.1f}–{data.stern_depth_m:.1f} m", None),
             ("Czas misji", f"{minutes // 60:02d}:{minutes % 60:02d}   "
              + (f"przewijanie {self.time_skip_remaining / 3600:.1f} h" if self.time_skip_remaining > 0 else f"x{self.time_scale}"), None),
             ("Zegar okrętowy", f"{int(clock // 60) % 24:02d}:{int(clock % 60):02d}", None),
