@@ -9,7 +9,7 @@ Leave port, sink both merchant ships and return to within 0.5 nautical miles of 
 - **Escorts** spot a surfaced boat from about 5 nm, and a submerged one only at short range; running slow and below 60 m makes you harder to hear. An active ping reveals you from about 10 nm. Escorts use guns against a surfaced boat and depth charges against a submerged one, then search your last known position. Difficulty changes their range and damage.
 - **Merchants** run away when they see you on the surface.
 - **Port** is a safe zone (1.5 nm). Stop on the surface within 0.5 nm, stop the engines and press `B` to open the naval-base menu. Repairs, supplies and torpedoes cost money; sinking ships earns it.
-- Press `X` to run time at x1, x5 or x20. It returns to x1 when you are detected or attacked.
+- Press `X` to cycle through x1, x5, x20, x60, x120, x240, x360, x720 and x1440. Detection or combat returns the simulation to x1.
 
 ## Current prototype
 
@@ -38,7 +38,7 @@ The interior is procedural and currently represents a generic early prototype. I
 | `M` | Open / close tactical map |
 | Map left-click | Place waypoint |
 | `P` | Engage / disengage autopilot |
-| `X` | Cycle time acceleration x1 / x5 / x20 / x60 / x120 / x240 / x360 |
+| `X` | Cycle time acceleration x1 / x5 / x20 / x60 / x120 / x240 / x360 / x720 / x1440 |
 | `B` | Open naval-base management when safely docked |
 | `F5` / `Esc` | Save / pause menu |
 
@@ -151,6 +151,8 @@ Run locally:
 ```bash
 python3 main.py
 ```
+
+The game opens in a resizable 1920×1080 Full HD window. The interface keeps its 16:9 logical layout and scales to smaller or larger window sizes without stretching; non-16:9 sizes use centred letterboxing.
 
 Press `F5` during a mission to save; `WCZYTAJ GRĘ` (load game) in the main menu loads the autosave from `saves/autosave.json`. Saves are versioned and validated before being loaded.
 
