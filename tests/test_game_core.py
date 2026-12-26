@@ -358,6 +358,22 @@ class SubmarineSystemsTests(unittest.TestCase):
         self.assertEqual(self.data.ballast_forward, 5.0)
         self.assertLess(self.data.campaign_state["maintenance"]["Hydraulika"], 100.0)
 
+    def test_power_loss_halts_normal_ballast_while_emergency_blow_remains_available(self):
+        self.data.campaign_state = {"maintenance": {"Hydraulika": 100.0}}
+        self.data.depth = 20.0
+        self.data.battery_percent = 0.0
+        self.data.ballast_forward_target = 50.0
+        advance_systems(self.data, 1.0)
+        self.assertEqual(self.data.ballast_forward, 0.0)
+        self.assertEqual(self.data.ballast_forward_target, 0.0)
+        self.assertIn("BRAK ZASILANIA", self.data.last_system_warning)
+        self.data.ballast_forward = 30.0
+        self.data.ballast_aft = 20.0
+        self.data.ballast_emergency_blow = True
+        advance_systems(self.data, 1.0)
+        self.assertEqual(self.data.ballast_forward, 26.0)
+        self.assertEqual(self.data.ballast_aft, 16.0)
+
     def test_hydraulic_failure_halts_normal_ballast_but_not_emergency_blow(self):
         self.data.campaign_state = {"maintenance": {"Hydraulika": 0.0}}
         self.data.ballast_forward_target = 50.0
