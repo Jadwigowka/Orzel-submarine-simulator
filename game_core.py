@@ -93,6 +93,7 @@ class GameData:
         self.position_y_nm = 0.0
         self.heading_degrees = 0.0
         self.speed_level = 0
+        self.reverse_gear = False
         self.waypoint_x_nm: float | None = None
         self.waypoint_y_nm: float | None = None
         self.autopilot = False
@@ -239,7 +240,8 @@ def advance_navigation(
 
     data.speed_level = max(0, min(4, int(data.speed_level)))
     max_speed = current_max_speed(data)
-    current_speed = max_speed * data.speed_level / 4
+    reverse_ratio = 0.35 if getattr(data, "reverse_gear", False) else 1.0
+    current_speed = max_speed * data.speed_level / 4 * reverse_ratio
     if current_speed <= 0:
         return
 
@@ -252,7 +254,8 @@ def advance_navigation(
     ) % 360.0
 
     if throttle_input:
-        distance_nm = current_speed * delta_time / 3600.0 * throttle_input
+        direction = -1.0 if getattr(data, "reverse_gear", False) else 1.0
+        distance_nm = current_speed * delta_time / 3600.0 * throttle_input * direction
         heading = math.radians(data.heading_degrees)
         new_x = data.position_x_nm + math.cos(heading) * distance_nm
         new_y = data.position_y_nm - math.sin(heading) * distance_nm
