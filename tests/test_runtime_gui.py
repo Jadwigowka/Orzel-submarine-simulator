@@ -3,6 +3,8 @@ import unittest
 
 from world_map import PORTS
 from tests.gui_support import GuiTestCase
+import interior_layout as layout
+from torpedo_system import reload_torpedo, flood_torpedo_tubes
 from ship_inventory import weapon_state
 
 try:
@@ -39,7 +41,16 @@ class FirstPersonTests(GuiTestCase):
         self.interior = self.view.interior_renderer
 
     def visit(self, key):
-        """Dojście do stanowiska pieszo, bez teleportacji."""
+        """Dojście pieszo; jeśli trzeba, przejście przez właściwą drabinkę."""
+        target = layout.STATION_BY_KEY[key]
+        if target.level != self.interior.level:
+            ladder_key = "ladder_down" if self.interior.level == 1 else "ladder_up"
+            self.interior.go_to(key)
+            self.run_frames(16.0)
+            self.assertEqual(self.interior.nearby_station().key, ladder_key)
+            self.press(K.F)
+            self.run_frames(1.6)
+            self.assertEqual(self.interior.level, target.level)
         self.interior.go_to(key)
         self.run_frames(16.0)
         self.assertEqual(self.interior.path, [])
@@ -51,6 +62,9 @@ class FirstPersonTests(GuiTestCase):
         self.draw()
 
     def test_wasd_moves_relative_to_the_camera(self):
+        self.visit("ladder_up")
+        self.interior.position = [-8.0, layout.eye_y(0), 0.0]
+        self.interior.yaw = 0.0
         x, _, z = self.interior.position
         self.hold(K.W, 1.0)
         self.assertGreater(self.interior.position[0], x + 2.0)
@@ -75,8 +89,10 @@ class FirstPersonTests(GuiTestCase):
         self.assertNotEqual(tuple(self.interior.position), before)
 
     def test_walking_through_all_compartments(self):
+        self.visit("ladder_up")
         rooms = set()
         self.interior.position[0], self.interior.position[2] = -13.0, 0.0
+        self.interior.yaw = 0.0
         for _ in range(400):
             self.view.pressed_keys = {K.W}
             self.view.on_update(1 / 30)
@@ -136,6 +152,8 @@ class FirstPersonTests(GuiTestCase):
         self.press(K.T, K.F)
         self.draw()
         self.interior.place_at("torpedoes")
+        self.assertTrue(reload_torpedo(self.data, "DZIÓB")[0])
+        self.assertTrue(flood_torpedo_tubes(self.data, "DZIÓB")[0])
         self.press(K.F, K.SPACE)
         self.assertEqual(self.data.active_torpedoes, [])
         self.press(K.U, K.SPACE)
@@ -143,6 +161,7 @@ class FirstPersonTests(GuiTestCase):
         self.assertEqual(len(self.data.active_torpedoes), 1)
 
     def test_cursor_mode_and_station_bar(self):
+        self.visit("ladder_up")
         self.event("on_mouse_press", 640, 360, 4, 0)
         self.assertFalse(self.view.mouse_captured)
         self.draw()
@@ -204,6 +223,8 @@ class FirstPersonTests(GuiTestCase):
         target.update(x_nm=-3.0, y_nm=0.0, detected=True, confidence=100.0)
         self.view._panel_click(300, 280)
         self.assertEqual(self.data.selected_target_id, target["id"])
+        self.assertTrue(reload_torpedo(self.data, "RUFA")[0])
+        self.assertTrue(flood_torpedo_tubes(self.data, "RUFA")[0])
         self.press(K.U, K.SPACE)
         self.assertEqual(self.data.active_torpedoes[-1]["launcher"], "RUFA")
         self.draw()
@@ -246,8 +267,9 @@ class FirstPersonTests(GuiTestCase):
         self.data.depth = 0.0
         self.assertEqual(self.interior.nearby_station().key, "deck_hatch")
         self.press(K.F)
+        self.run_frames(0.7)  # właz musi się otworzyć przed rozpoczęciem przejścia
         self.assertIsNotNone(self.interior.ladder_transition)
-        self.run_frames(2.6)
+        self.run_frames(2.0)
         self.assertEqual(self.interior.mode, "first")
         self.assertEqual(self.interior.level, 1)
         self.assertEqual(self.interior.nearby_station().key, "hatch")
@@ -361,6 +383,8 @@ class PeriscopeRuntimeTests(GuiTestCase):
         self.event("on_mouse_press", 640, 360, 1, 0)
         self.assertAlmostEqual(target["range_nm"], 1.5, delta=0.1)
         self.assertAlmostEqual(target["bearing"], 180.0)
+        self.assertTrue(reload_torpedo(self.data, "DZIÓB")[0])
+        self.assertTrue(flood_torpedo_tubes(self.data, "DZIÓB")[0])
         self.press(K.T, K.U, K.SPACE)
         self.draw()
         self.assertEqual(len(self.data.active_torpedoes), 1)
@@ -372,6 +396,8 @@ class PeriscopeRuntimeTests(GuiTestCase):
         self.assertTrue(self.view.interior_active)
 
     def test_periscope_screen_buttons_arm_and_fire_torpedo(self):
+        self.assertTrue(reload_torpedo(self.data, "DZIÓB")[0])
+        self.assertTrue(flood_torpedo_tubes(self.data, "DZIÓB")[0])
         self.data.depth = 8.0
         self.data.ballast_level = 4.0
         self.press(K.F, K.P)
@@ -453,7 +479,7 @@ class TimeControlTests(GuiTestCase):
         for _ in range(4):
             self.press(K.X)
             scales.append(self.view.time_scale)
-        self.assertEqual(scales, [5, 20, 60, 1])
+        self.assertEqual(scales, [5, 20, 60, 120])
 
     def test_journal_opens_in_every_view(self):
         self.press(K.L)
