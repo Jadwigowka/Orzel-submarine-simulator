@@ -32,6 +32,8 @@ class SaveSystemTests(unittest.TestCase):
         data.crew_morale = 76.0
         data.ballast_forward = 24.0
         data.ballast_aft = 40.0
+        data.ballast_forward_target = 30.0
+        data.ballast_aft_target = 45.0
         data.electric_motor = True
         initialize_sonar_contacts(data)
         data.sonar_mode = "PASSIVE"
@@ -66,9 +68,11 @@ class SaveSystemTests(unittest.TestCase):
         self.assertEqual(restored.hull_integrity, 83.0)
         self.assertEqual(restored.flooding_percent, 4.0)
         self.assertEqual(restored.crew_morale, 76.0)
-        self.assertEqual(restored.ballast_level, 32.0)
+        self.assertEqual(restored.ballast_level, 37.5)
         self.assertEqual(restored.ballast_forward, 24.0)
         self.assertEqual(restored.ballast_aft, 40.0)
+        self.assertEqual(restored.ballast_forward_target, 30.0)
+        self.assertEqual(restored.ballast_aft_target, 45.0)
         self.assertTrue(restored.electric_motor)
         self.assertEqual(restored.sonar_mode, "PASSIVE")
         self.assertEqual(len(restored.sonar_contacts), 4)
@@ -106,12 +110,15 @@ class SaveSystemTests(unittest.TestCase):
 
     def test_legacy_save_migrates_ballast_to_both_tanks(self):
         payload = to_dict(self.make_game())
-        payload.pop("ballast_forward")
-        payload.pop("ballast_aft")
+        for field in ("ballast_forward", "ballast_aft",
+                      "ballast_forward_target", "ballast_aft_target"):
+            payload.pop(field)
         payload["ballast_level"] = 37.5
         restored = from_dict(payload)
         self.assertEqual(restored.ballast_forward, 37.5)
         self.assertEqual(restored.ballast_aft, 37.5)
+        self.assertEqual(restored.ballast_forward_target, 37.5)
+        self.assertEqual(restored.ballast_aft_target, 37.5)
 
     def test_rejects_incomplete_ballast_state(self):
         payload = to_dict(self.make_game())
@@ -122,6 +129,18 @@ class SaveSystemTests(unittest.TestCase):
     def test_rejects_out_of_range_ballast_tank(self):
         payload = to_dict(self.make_game())
         payload["ballast_forward"] = 101
+        with self.assertRaises(SaveError):
+            from_dict(payload)
+
+    def test_rejects_incomplete_ballast_targets(self):
+        payload = to_dict(self.make_game())
+        payload.pop("ballast_aft_target")
+        with self.assertRaises(SaveError):
+            from_dict(payload)
+
+    def test_rejects_out_of_range_ballast_target(self):
+        payload = to_dict(self.make_game())
+        payload["ballast_forward_target"] = -1
         with self.assertRaises(SaveError):
             from_dict(payload)
 
