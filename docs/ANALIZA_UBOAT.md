@@ -1009,7 +1009,7 @@ Oficjalne aktualizacje UBOAT rozszerzyły pogodę z warstwy wizualnej do systemu
 Źródła:
 - „Kalendarz Morski” 1932, „Służba ostrzegawcza na wybrzeżu polskiem”, s. 148–152: https://jbc.bj.uj.edu.pl/Content/962834/NDIGCZAS095771_1932_001.pdf#page=151.
 - Oświadczenie rządowe z 3.09.1934 r. w sprawie przystąpienia Polski do Konwencji SOLAS 1929, art. 2 ust. 4 i art. 35: https://eli.gov.pl/api/acts/DU/1934/815/text/I/D19340815.pdf#page=32.
-- Wyciąg z dziennika korespondencyjnego ORP „Orzeł”, archiwum PISM, MAR.A.V.9/5: https://pism.org.uk/img/archiwum/dokumenty/MAR/MAR_A_R5_9/MAR_A_V_9_05.pdf#page=73.
+- Wyciąg z dziennika korespondencyjnego ORP „Orzeł”, archiwum PISM, MAR.A.V.9/5: https://pism.org.uk/img/archiwum/dokumenty/MAR/MAR_A_R5_9/MAR_A_R5_09_05.pdf#page=73.
 
 **Stan pogody w Orle (main):**
 - `world_simulation.py` ma pięć stanów: clear, cloudy, rain, fog, storm. Każdy ma jedną stałą widzialność, mnożnik prędkości, poziom hałasu i stan morza.
