@@ -1427,7 +1427,9 @@ class GameView(arcade.View):
             self.data.campaign_state["navigation_route_index"] = 0
             self._notify("CHEAT: przeniesiono okręt do Scapa Flow.")
         elif symbol == arcade.key.KEY_7:
-            self.data.depth = self.data.ballast_level = 0.0
+            self.data.depth = 0.0
+            from ballast_model import reset_tanks
+            reset_tanks(self.data)
             self.data.speed_level = 0
             self.data.autopilot = False
             self._notify("CHEAT: awaryjne wynurzenie i zatrzymanie okrętu.")
