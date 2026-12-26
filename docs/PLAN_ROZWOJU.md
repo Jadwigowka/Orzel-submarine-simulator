@@ -123,7 +123,7 @@
 
 **Gałąź:** `fix/audyt-stabilizacja`  
 **PR:** [#3 — Audyt i stabilizacja](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/3), otwarty i niescalony.  
-**Ostatni potwierdzony commit:** `d66ab22f7fdab099985c098dd6669e7d9352e324`.
+**Ostatni potwierdzony commit funkcjonalny:** `02669e28c7f2e68dda06985a7ce60f2fa8f18581`.
 
 ### Ostatnio wykonane
 - [x] Samoloty patrolowe mają model 3D i własny symbol na mapie taktycznej z kursem.
@@ -132,10 +132,12 @@
 - [x] Eskorty i lotnictwo stosują tę samą geograficzną regułę ochrony portowej.
 - [x] Wnętrze otrzymało testowalną geometrię zalania: objętość wody, powierzchnię i refleksy; ślady przebicia są rysowane po obu burtach.
 - [x] HUD pokazuje bieg wsteczny oraz ograniczoną prędkość astern.
+- [x] Dodano strzelanie torpedami bez blokady celu: dziobem po kursie okrętu, rufą po kursie przeciwnym; torpeda może trafić jednostkę na swojej trasie bez wcześniejszego wykrycia.
+- [x] Zachowano dotychczasowe rozwiązanie przechwycenia dla wykrytego i wybranego kontaktu.
 - [x] Dodano testy symboli samolotów, widoczności kontaktów, geometrii uszkodzeń, cofania i ochrony portów.
 
 ### Automatyczna kontrola jakości
-- **284 testy uruchomione, 38 pominiętych** z powodu braku środowiska graficznego.
+- **289 testów uruchomionych, 38 pominiętych** z powodu braku środowiska graficznego.
 - Pozostałe testy zakończyły się sukcesem.
 - Kontrola składni i kompilacja plików Python zakończyły się sukcesem.
 - Ostatni commit gałęzi został porównany z pobranym SHA: gałąź jest aktualna.
@@ -146,6 +148,7 @@
 - Rzeczywiste dopasowanie modelu samolotu do położenia patrolu i jego widoczność z kamery.
 - Wygląd zalania oraz pęknięć kadłuba w widoku pierwszoosobowym.
 - Ruch wsteczny, sterowanie w kiosku i animacje na komputerze docelowym.
+- Odpalenie torped na wprost z obu przedziałów oraz ich zachowanie w rzeczywistym oknie gry.
 
 ## Najbliższa kolejność prac
 
@@ -154,6 +157,7 @@
 3. Naprawić sterowanie z kiosku oraz obsługę peryskopu bojowego z właściwego stanowiska.
 4. Naprawić przejścia, stanowiska, drabinkę i animowane włazy.
 5. Zweryfikować ekwipunek, broń osobistą VIS, amunicję i możliwość strzelania na pokładzie.
+6. Przetestować w runtime strzał torpedą bez blokady celu z dziobu i rufy.
 6. Zweryfikować odwrócony bieg, model uszkodzeń przestrzennych i ich wpływ na przedziały.
 7. Uporządkować wnętrze według planu ORP Orzeł.
 8. Zweryfikować systemy okrętowe, czas, pogodę i załogę.

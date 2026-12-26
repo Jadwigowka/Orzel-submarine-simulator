@@ -2207,8 +2207,11 @@ class GameView(arcade.View):
             aft = station == "torpedoes_aft"
             launcher_name = "RUFOWE" if aft else "DZIOBOWE"
             launcher_count = data.back_torpedo_launchers if aft else data.front_torpedo_launchers
-            target = next((item for item in data.sonar_contacts if item["id"] == data.selected_target_id), None)
-            aim = "BRAK CELU — SPACJA ODPALA TORPEDĘ NA WPROST"
+            target = next((item for item in data.sonar_contacts
+                            if item.get("id") == data.selected_target_id
+                            and item.get("detected") and not item.get("sunk", False)), None)
+            aim = (f"BRAK BLOKADY — STRZAŁ NA WPROST: "
+                   f"{compass_degrees((data.heading_degrees + (180 if aft else 0)) % 360):03.0f}°")
             if target:
                 aim = self._contact_line(target)
                 solution = intercept_solution(data, target)
