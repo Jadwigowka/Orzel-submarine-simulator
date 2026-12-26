@@ -1434,6 +1434,9 @@ class GameView(arcade.View):
         if self.cheats_open:
             return
         interior = self.interior_renderer if self.interior_active and not self.periscope_active else None
+        if interior and (interior.ladder_transition is not None or interior.hatch_exit_pending
+                         or interior.hatch_entry_pending):
+            return
         if button == arcade.MOUSE_BUTTON_RIGHT:
             if interior and not self._overlay_open and not interior.active_station and not interior.inventory_open:
                 self.cursor_free = not self.cursor_free
