@@ -108,6 +108,8 @@ class GameData:
         # Procentowe napełnienie zbiorników trymowych; pojemności historyczne nieustalone.
         self.ballast_forward = 0.0
         self.ballast_aft = 0.0
+        self.ballast_forward_target = 0.0
+        self.ballast_aft_target = 0.0
         self.electric_motor = False
         self.last_system_warning = ""
         self.sonar_mode = "OFF"
@@ -123,24 +125,29 @@ class GameData:
 
     @property
     def ballast_level(self) -> float:
-        """Średni poziom balastu — kompatybilny ze starszymi systemami."""
-        return (self.ballast_forward + self.ballast_aft) / 2.0
+        """Średnia nastawa obu zbiorników — zgodność ze starym API."""
+        return (self.ballast_forward_target + self.ballast_aft_target) / 2.0
 
     @ballast_level.setter
     def ballast_level(self, value: float) -> None:
-        """Starsze rozkazy ustawiają oba zbiorniki równomiernie."""
+        """Starsze rozkazy ustawiają nastawę obu zbiorników równomiernie."""
         level = float(value)
         if not math.isfinite(level):
             raise ValueError("Poziom balastu musi być liczbą skończoną")
         level = max(0.0, min(100.0, level))
-        self.ballast_forward = level
-        self.ballast_aft = level
+        self.ballast_forward_target = level
+        self.ballast_aft_target = level
 
     @property
     def trim_degrees(self) -> float:
         """Umowny kąt trymu; dodatni oznacza cięższą rufę."""
         from ballast_model import trim_degrees
         return trim_degrees(self)
+
+    @property
+    def target_trim_degrees(self) -> float:
+        from ballast_model import target_trim_degrees
+        return target_trim_degrees(self)
 
     @property
     def bow_depth_m(self) -> float:
@@ -389,9 +396,10 @@ def advance_systems(data: GameData, delta_time: float) -> None:
     pump_rate = 0.05 if data.battery_percent > 0 else 0.01
     from damage_model import advance_compartment_flooding
     advance_compartment_flooding(data, delta_time, pump_rate if data.flooding_percent > 0 else 0.0)
-    from ballast_model import normalize_tanks, target_depth as calculate_target_depth
+    from ballast_model import advance_tanks, normalize_tanks, target_depth as calculate_target_depth
     normalize_tanks(data)
-    # Średni balast steruje zanurzeniem; różnica napełnienia daje niezależny trym.
+    advance_tanks(data, delta_time)
+    # Średni rzeczywisty poziom balastu steruje zanurzeniem; różnica daje trym.
     target_depth = min(
         MAX_DEPTH_M,
         calculate_target_depth(data) + max(0.0, data.flooding_percent - 50.0) * 2.0,
