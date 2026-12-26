@@ -17,7 +17,7 @@ PORTS = {
     "Rotterdam": (51.9244, 4.4777, "Holandia"),
     "Antwerpia": (51.2194, 4.4025, "Belgia"),
     "Rosyth": (56.0340, -3.4380, "Szkocja"),
-    "Scapa Flow": (58.9630, -2.9650, "Szkocja"),
+    "Scapa Flow": (58.9000, -3.0500, "Szkocja"),
     "Portsmouth": (50.8198, -1.0880, "Anglia"),
     "Plymouth": (50.3755, -4.1427, "Anglia"),
     "Brest": (48.3904, -4.4861, "Francja"),
@@ -50,7 +50,7 @@ PORTS = {
 
 # Historycznie istotne bazy i kotwicowiska morskie Europy; status zależy od daty kampanii.
 NAVAL_BASES = {
-    "Scapa Flow": (58.9630, -2.9650, "Wielka Brytania", "ALLIED", "Główna baza Home Fleet"),
+    "Scapa Flow": (58.9000, -3.0500, "Wielka Brytania", "ALLIED", "Główna baza Home Fleet"),
     "Loch Ewe": (57.8650, -5.6900, "Wielka Brytania", "ALLIED", "Kotwicowisko konwojów"),
     "Rosyth": (56.0340, -3.4380, "Wielka Brytania", "ALLIED", "Stocznia i baza floty"),
     "Portsmouth": (50.8198, -1.0880, "Wielka Brytania", "ALLIED", "Baza Royal Navy"),
@@ -243,6 +243,14 @@ _NAVIGABLE_CORRIDORS = (
         (54.3900, 18.6800),  # kanał portowy
         (54.3700, 18.6700),  # Martwa Wisła
         (54.3520, 18.6466),  # punkt portowy
+    )),
+    (0.65, (
+        (58.7600, -3.1000),  # podejście od południa przez Pentland Firth
+        (58.7900, -3.0800),
+        (58.8200, -3.0600),  # środek wejścia do Hoxa Sound
+        (58.8400, -3.0700),  # przejście na zachód od Nevi Skerry
+        (58.8700, -3.0600),
+        (58.9000, -3.0500),  # Scapa Flow — akwen główny
     )),
 )
 
