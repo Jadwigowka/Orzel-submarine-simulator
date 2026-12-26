@@ -725,3 +725,27 @@ Porównanie publikacji Muzeum Marynarki Wojennej, IPN i dyskusji technicznych wy
 - „Nasze Sygnały”, nr 166 (1990), s. 36, „O.R.P. Orzeł”: https://muzeummw.pl/wp-content/uploads/2022/11/NS-166-1990.1-6.pdf#page=36.
 - Muzeum Marynarki Wojennej, „Biuletyn Historyczny” nr 14 (1995), fragment o wyposażeniu „Orła” i „Sępa”: https://muzeummw.pl/wp-content/uploads/2020/07/NR_14_1995.pdf#page=73.
 - Forum Okrętów Wojennych, dyskusja „Szumonamierniki na okrętach II RP”, 2014 — wyłącznie jako trop badawczy, nie źródło rozstrzygające: https://www.fow.pl/forum/viewtopic.php?start=16&t=7851.
+
+### 12.18 Korespondencja adm. Czernickiego — mocniejszy trop, ale nie dowód instalacji na Orle
+
+Dyskusja na Forum Okrętów Wojennych z października 2014 r. przytacza fragment pisma adm. Czernickiego do kmdr. Rymszewicza oraz odpowiedź z brytyjskiej Admiralicji. Nie udało się w tej sesji dotrzeć do oryginału pisma w archiwum, więc cytat traktuję jako reprodukcję wtórną, ale wskazuje konkretny kierunek kwerendy.
+
+W cytowanym piśmie Czernicki prosił o ustalenie, jakich urządzeń brytyjska marynarka używa do podsłuchu i łączności podwodnej. Wymieniono trzy klasy:
+1. Oscylatory do łączności podwodnej: 2100 okresów/s, około 100 liter/min i zasięg około 15 Mm.
+2. Stacje ultradźwiękowe do sondażu poziomego/detekcji i łączności podwodnej kluczem oraz telefonicznie; oczekiwano dokładności namiaru około 1°, nasłuchu szumów jednostek w ruchu co najmniej 2000 m, sondażu poziomego co najmniej 1000 m i łączności kluczem około 5000 m.
+3. Wielomikrofonowe aparaty podsłuchowe (multispoty), z dokładnością namiaru 1–2° i zasięgiem 4–6 km.
+
+Według cytowanej odpowiedzi brytyjskiej:
+- producent oscylatorów nie został ujawniony, ponieważ urządzenia wytwarzano dla Admiralicji i były tajne;
+- stacje ultradźwiękowe do sondowania dostarczała francuska firma SCAM;
+- w odniesieniu do multispotów Brytyjczycy nie podali własnego dostawcy, ale wspomnieli o próbach niemieckich aparatów Atlas-Werke.
+
+**Ograniczenie interpretacji:** pismo dotyczy rozpoznania rynku i parametrów urządzeń, nie jest wykazem wyposażenia ORP „Orzeł” ani protokołem odbioru. Forum dyskutuje, czy podobne rozwiązania zastosowano na okrętach typu Orzeł, a część rekonstrukcji opiera na planie i danych ORP „Sęp” z 1948 r. To cenna hipoteza badawcza, ale nie potwierdzenie modeli na Orle w 1939 r.
+
+**Co można bezpiecznie wykorzystać w projekcie już teraz:**
+- historycznie uzasadnione są odrębne funkcje: pasywny nasłuch wielomikrofonowy, aktywne sondowanie/detekcja, pomiar głębokości i łączność akustyczna;
+- parametry z pisma Czernickiego są wymaganiami/benchmarkiem z korespondencji, nie zmierzonymi osiągami sprzętu Orła;
+- nie przenosić do gry 15 Mm, 2 km, 1 km, 5 km, 4–6 km ani dokładności 1° jako parametrów urządzeń Orła bez potwierdzenia ich montażu i warunków pomiaru;
+- następna kwerenda powinna dotrzeć do oryginalnego pisma Czernickiego, odpowiedzi Admiralicji oraz rysunku z oznaczeniami 78, 81, 98 i 99, a następnie porównać je z planem generalnym i dokumentacją stoczniową.
+
+Źródło cytatu i dalszej dyskusji: Forum Okrętów Wojennych, „Szumonamierniki na okrętach II RP”, posty z 15–19.10.2014 r.: https://www.fow.pl/forum/viewtopic.php?start=16&t=7851. Oryginał korespondencji nie został tu niezależnie zweryfikowany.
