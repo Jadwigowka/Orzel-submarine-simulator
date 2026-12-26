@@ -357,19 +357,19 @@ def _build_interior(cutaway=False, front_launchers=4, back_launchers=0, damage_s
         _box(v, 0.03, y1 - 0.12, -0.10, 0.37, y1 - 0.02, 0.10, (1.45, 1.35, 1.10))
         _gauge(mesh, 1.30, y0 + 1.6, z0 + 0.01)
         # Ręczne sterowanie i telegraf wewnątrz kiosku.
-        _box(v, -0.94, y0, 0.14, -0.36, y0 + 0.52, 0.54, (0.19, 0.24, 0.25))
-        mesh.cylinder((-0.65, y0 + 0.78, 0.25), (-0.65, y0 + 0.78, 0.42),
+        _box(v, 0.86, y0, -0.56, 1.44, y0 + 0.52, -0.14, (0.19, 0.24, 0.25))
+        mesh.cylinder((1.15, y0 + 0.78, -0.35), (1.15, y0 + 0.78, -0.18),
                       0.29, (0.42, 0.34, 0.19), segments=24)
-        mesh.cylinder((-0.65, y0 + 0.78, 0.24), (-0.65, y0 + 0.78, 0.43),
+        mesh.cylinder((1.15, y0 + 0.78, -0.36), (1.15, y0 + 0.78, -0.17),
                       0.055, BRASS, segments=12)
         for angle in (0.0, math.pi / 2, math.pi, math.pi * 1.5):
-            ex = -0.65 + math.cos(angle) * 0.24
+            ex = 1.15 + math.cos(angle) * 0.24
             ey = y0 + 0.78 + math.sin(angle) * 0.24
-            mesh.cylinder((-0.65, y0 + 0.78, 0.33), (ex, ey, 0.33),
+            mesh.cylinder((1.15, y0 + 0.78, -0.25), (ex, ey, -0.25),
                           0.025, DARK_STEEL, segments=8)
         for index, color in enumerate((GREEN_LAMP, RED_LAMP, (0.82, 0.67, 0.28))):
-            mesh.cylinder((-0.88 + index * 0.20, y0 + 0.58, 0.18),
-                          (-0.88 + index * 0.20, y0 + 0.66, 0.18),
+            mesh.cylinder((0.82 + index * 0.20, y0 + 0.58, -0.55),
+                          (0.82 + index * 0.20, y0 + 0.66, -0.55),
                           0.045, color, segments=10)
     v.extend(mesh.data)
     if damage_state:
