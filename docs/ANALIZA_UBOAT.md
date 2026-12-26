@@ -428,3 +428,21 @@ To dobry wzorzec atomowego zatwierdzania zasobu: sama animacja transportu nie do
 - dotychczasowe testy przeładunku torped pozostają zielone i zachowanie w grze nie zmienia się.
 
 **Decyzja architektoniczna:** nie przepisywać teraz crew_movement.py ani obsługi torped. Najpierw wydzielić model zadań i rezerwacji, a obecny przeładunek potraktować jako sprawdzony przypadek referencyjny. To ogranicza ryzyko regresji i tworzy wspólną podstawę dla kuchni, oficerów, działa i obsługi awarii.
+
+
+### 12.6 Podejrzenie zamiany położenia przedziałów akumulatorowych
+
+Zestawienie źródeł ujawnia możliwą niezgodność, którą trzeba sprawdzić przed migracją modelu uszkodzeń:
+
+- publikacja Muzeum Historycznego w Lubinie podaje kolejność od dziobu: przedział torpedowy, przedni akumulatorowy (pomieszczenie bosmańskie), tylny akumulatorowy (pomieszczenie oficerskie), centrala, urządzenia pomocnicze, diesle, silniki elektryczne, rufowy torpedowy;
+- w interior_layout.py dodatnie współrzędne x są stroną dziobową: wyrzutnie dziobowe są przy x=13.10, rufowe przy x=-13.10;
+- damage_model.py lokuje petty_battery w zakresie x=-5.0…-1.5 (po rufowej stronie centrali), a officer_battery w zakresie x=4.0…8.5 (po dziobowej stronie centrali).
+
+Jeżeli te zakresy mają odwzorowywać rzeczywiste położenie przedziałów, nazwy/położenia obu sekcji akumulatorowych są prawdopodobnie zamienione względem opisu historycznego. To nie jest jeszcze potwierdzona diagnoza: współrzędne damage_model.py mogą być uproszczonymi granicami modelu uszkodzeń, a nie pełnym rzutem wnętrza. Należy porównać je z interior_layout.py, planem w wysokiej rozdzielczości i testami przypisywania trafień.
+
+**Nie poprawiać tego przez proste zamienienie etykiet.** Przed zmianą trzeba ustalić, czy klucze petty_battery/officer_battery występują w zapisach kampanii, interfejsie lub innych modułach i czy ich znaczenie jest używane do obliczeń. Bezpieczna migracja może wymagać zachowania starych kluczy i przemapowania ich do nowych identyfikatorów, zamiast zmiany ich znaczenia w miejscu.
+
+Źródła:
+- Muzeum Historyczne w Lubinie, *ORP „Orzeł” nie powrócił*, strony 10–11: https://www.bibliotekamiedziowa.pl/Content/7193/08_MH_2023_ORZEL_NIE_POWROCIL_1.pdf
+- interior_layout.py: stacje WYRZUTNIE DZIOBOWE (x=13.10) i WYRZUTNIE RUFOWE (x=-13.10).
+- damage_model.py: definicja COMPARTMENTS i przedziały współrzędnych sekcji.
