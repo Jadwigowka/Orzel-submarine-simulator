@@ -145,6 +145,8 @@ def to_dict(data: GameData) -> dict[str, Any]:
         "flooding_percent": float(data.flooding_percent),
         "crew_morale": float(data.crew_morale),
         "ballast_level": float(data.ballast_level),
+        "ballast_forward": float(data.ballast_forward),
+        "ballast_aft": float(data.ballast_aft),
         "electric_motor": bool(data.electric_motor),
         "sonar_mode": data.sonar_mode,
         "sonar_contacts": data.sonar_contacts,
@@ -269,12 +271,28 @@ def from_dict(payload: Any) -> GameData:
     )
     data.interior_systems = clean_systems
     for field in ("fuel_percent", "battery_percent", "oxygen_percent",
-                  "hull_integrity", "flooding_percent", "crew_morale", "ballast_level"):
-        default = 0 if field in {"flooding_percent", "ballast_level"} else 100
+                  "hull_integrity", "flooding_percent", "crew_morale"):
+        default = 0 if field == "flooding_percent" else 100
         value = _finite_number(payload.get(field, default), field)
         if not 0 <= value <= 100:
             raise SaveError(f"Pole {field} musi mieścić się w zakresie 0–100.")
         setattr(data, field, value)
+    has_forward = "ballast_forward" in payload
+    has_aft = "ballast_aft" in payload
+    if has_forward != has_aft:
+        raise SaveError("Zapis zbiorników balastowych jest niekompletny.")
+    if has_forward:
+        for field in ("ballast_forward", "ballast_aft"):
+            value = _finite_number(payload[field], field)
+            if not 0 <= value <= 100:
+                raise SaveError(f"Pole {field} musi mieścić się w zakresie 0–100.")
+            setattr(data, field, value)
+    else:
+        # Migracja zapisu sprzed rozdzielenia zbiorników: stary poziom staje się średnią.
+        legacy_level = _finite_number(payload.get("ballast_level", 0.0), "ballast_level")
+        if not 0 <= legacy_level <= 100:
+            raise SaveError("Pole ballast_level musi mieścić się w zakresie 0–100.")
+        data.ballast_level = legacy_level
     electric_motor = payload.get("electric_motor", False)
     if not isinstance(electric_motor, bool):
         raise SaveError("Nieprawidłowy tryb napędu.")
