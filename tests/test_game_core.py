@@ -323,6 +323,36 @@ class SubmarineSystemsTests(unittest.TestCase):
         self.assertEqual(self.data.trim_degrees, expected_trim)
         self.assertGreater(self.data.stern_depth_m, self.data.bow_depth_m)
 
+    def test_quick_dive_increases_descent_rate(self):
+        self.data.ballast_forward_target = 100.0
+        self.data.ballast_aft_target = 100.0
+        self.data.ballast_fast_dive = True
+        advance_systems(self.data, 1.0)
+        self.assertAlmostEqual(self.data.depth, 2.4)
+        self.assertEqual(self.data.ballast_forward, 2.0)
+        self.assertEqual(self.data.ballast_aft, 2.0)
+
+    def test_emergency_blow_increases_ascent_rate(self):
+        self.data.depth = 100.0
+        self.data.ballast_forward = 50.0
+        self.data.ballast_aft = 50.0
+        self.data.ballast_forward_target = 0.0
+        self.data.ballast_aft_target = 0.0
+        self.data.ballast_emergency_blow = True
+        advance_systems(self.data, 1.0)
+        self.assertAlmostEqual(self.data.depth, 97.0)
+        self.assertAlmostEqual(self.data.compressed_air_percent, 98.0)
+
+    def test_compressed_air_recharges_only_at_surface_in_port_with_engines(self):
+        self.data.current_port = "Gdynia"
+        self.data.compressed_air_percent = 50.0
+        set_engine_state(self.data, True)
+        advance_systems(self.data, 100.0)
+        self.assertAlmostEqual(self.data.compressed_air_percent, 52.0)
+        self.data.depth = 5.0
+        advance_systems(self.data, 100.0)
+        self.assertAlmostEqual(self.data.compressed_air_percent, 52.0)
+
     def test_legacy_ballast_setter_levels_both_tanks(self):
         self.data.ballast_level = 42.0
         self.assertEqual(self.data.ballast_forward_target, 42.0)
