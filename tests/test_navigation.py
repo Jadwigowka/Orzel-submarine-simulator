@@ -2,7 +2,7 @@
 import unittest
 
 from game_core import GameData, autopilot_goal, initialize_sonar_contacts
-from world_map import (PORTS, _clear_leg, distance_and_bearing, dock_at, ensure_world_position,
+from world_map import (PORTS, _clear_leg, _sea_route_leg, distance_and_bearing, dock_at, ensure_world_position,
                        inverse_mercator, is_sea, local_to_world, mercator, nearby_port,
                        port_position, rhumb_bearing, sea_route, world_to_local)
 
@@ -41,6 +41,16 @@ class SeaRouteTests(unittest.TestCase):
             self.assertTrue(_clear_leg(first, second), (first, second))
         self.assertGreater(length, 780)
         self.assertLess(length, 880)
+
+    def test_each_lisbon_route_gate_leg_is_reachable(self):
+        legs = (
+            (port_position("Gdynia"), (56.06, 12.64)),
+            ((56.06, 12.64), (51.00, 1.50)),
+            ((51.00, 1.50), port_position("Lizbona")),
+        )
+        for first, second in legs:
+            with self.subTest(first=first, second=second):
+                self.assertIsNotNone(_sea_route_leg(first, second))
 
     def test_baltic_to_lisbon_route_uses_safe_water_gates(self):
         start, goal = port_position("Gdynia"), port_position("Lizbona")
