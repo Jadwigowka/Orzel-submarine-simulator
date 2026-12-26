@@ -1634,6 +1634,7 @@ class GameView(arcade.View):
         delta_time = min(delta_time, 0.25)
         self.scene_time += delta_time
         advance_personal_weapon_visual(self.data, delta_time)
+        self.data.gun_flash = max(0.0, float(getattr(self.data, "gun_flash", 0.0)) - delta_time)
         self.engine_warning_timer = max(0.0, self.engine_warning_timer - delta_time)
         self.notice_timer = max(0.0, self.notice_timer - delta_time)
         if self.interior_active and self.interior_renderer:
@@ -2064,6 +2065,9 @@ class GameView(arcade.View):
             visibility_nm=world.get("visibility_nm", 18.0),
             sea_state=world.get("sea_state", 1),
             deck_camera=deck_camera,
+            gun_bearing_degrees=self.data.gun_bearing_degrees,
+            gun_elevation_degrees=self.data.gun_elevation_degrees,
+            gun_flash=getattr(self.data, "gun_flash", 0.0),
             **optics,
         )
 
