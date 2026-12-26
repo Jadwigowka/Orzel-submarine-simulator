@@ -76,6 +76,37 @@ void main() {
        "start": f"{LAMP_START:.2f}", "step": f"{LAMP_STEP:.2f}", "last": f"{LAMP_COUNT - 2:.1f}"}
 
 
+def project_world_point(point, camera_position, forward, camera_up, aspect, fov, width, height):
+    """Rzutuje punkt 3D na piksele ekranu według parametrów kamery perspektywicznej."""
+    if width <= 0 or height <= 0 or aspect <= 0 or not 0.0 < fov < 180.0:
+        return None
+    relative = tuple(point[i] - camera_position[i] for i in range(3))
+    depth = sum(relative[i] * forward[i] for i in range(3))
+    if depth <= 0.05:
+        return None
+
+    right = (
+        forward[1] * camera_up[2] - forward[2] * camera_up[1],
+        forward[2] * camera_up[0] - forward[0] * camera_up[2],
+        forward[0] * camera_up[1] - forward[1] * camera_up[0],
+    )
+    right_length = math.sqrt(sum(value * value for value in right))
+    if right_length <= 1e-9:
+        return None
+    right = tuple(value / right_length for value in right)
+    up = (
+        right[1] * forward[2] - right[2] * forward[1],
+        right[2] * forward[0] - right[0] * forward[2],
+        right[0] * forward[1] - right[1] * forward[0],
+    )
+    tan_half = math.tan(math.radians(fov) / 2.0)
+    nx = sum(relative[i] * right[i] for i in range(3)) / (depth * tan_half * aspect)
+    ny = sum(relative[i] * up[i] for i in range(3)) / (depth * tan_half)
+    if abs(nx) > 1.35 or abs(ny) > 1.35:
+        return None
+    return ((nx + 1.0) * 0.5 * width, (ny + 1.0) * 0.5 * height)
+
+
 def _triangle(out, a, b, c, color):
     u = [b[i] - a[i] for i in range(3)]
     w = [c[i] - a[i] for i in range(3)]
@@ -622,30 +653,7 @@ class SubmarineInteriorRenderer:
             point = (station.x, 0.45, station.z)
         else:
             point = (station.x, 0.30, station.z)
-
-        relative = tuple(point[i] - cp[i] for i in range(3))
-        depth = sum(relative[i] * forward[i] for i in range(3))
-        if depth <= 0.05:
-            return None
-
-        right = (
-            forward[1] * camera_up[2] - forward[2] * camera_up[1],
-            forward[2] * camera_up[0] - forward[0] * camera_up[2],
-            forward[0] * camera_up[1] - forward[1] * camera_up[0],
-        )
-        right_length = math.sqrt(sum(value * value for value in right)) or 1.0
-        right = tuple(value / right_length for value in right)
-        up = (
-            right[1] * forward[2] - right[2] * forward[1],
-            right[2] * forward[0] - right[0] * forward[2],
-            right[0] * forward[1] - right[1] * forward[0],
-        )
-        tan_half = math.tan(math.radians(fov) / 2.0)
-        nx = sum(relative[i] * right[i] for i in range(3)) / (depth * tan_half * aspect)
-        ny = sum(relative[i] * up[i] for i in range(3)) / (depth * tan_half)
-        if abs(nx) > 1.35 or abs(ny) > 1.35:
-            return None
-        return ((nx + 1.0) * 0.5 * width, (ny + 1.0) * 0.5 * height)
+        return project_world_point(point, cp, forward, camera_up, aspect, fov, width, height)
 
     def select_station(self, index):
         if 0 <= index < len(self.stations):
