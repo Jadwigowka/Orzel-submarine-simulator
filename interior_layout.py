@@ -124,9 +124,11 @@ STATIONS = (
     Station("HYDROFONY", 3.10, 1.20, "sonar", (3.10, 0.65)),
     Station("DRABINKA DO KIOSKU", -0.40, 1.05, "ladder_up", (-0.40, 0.50)),
     Station("DRABINKA DO CENTRALI", -0.40, 0.85, "ladder_down", (-0.40, 0.30), 1),
+    Station("STEROWANIE W KIOSKU", -0.65, 0.35, "tower_helm", (-0.10, 0.35), 1),
+    Station("PERYSKOP BOJOWY", 1.40, 0.72, "combat_periscope", (0.82, 0.30), 1),
     Station("WŁAZ WYJŚCIOWY", 0.60, -0.62, "hatch", (0.60, -0.10), 1),
-    Station("WŁAZ DO OKRĘTU", 0.60, -1.38, "deck_hatch", (0.60, -1.20), 2),
-    Station("DZIAŁO POKŁADOWE", 4.52, 0.0, "deck_gun", (4.52, -1.05), 2),
+    Station("WŁAZ DO OKRĘTU", 0.60, -1.38, "deck_hatch", (0.60, -0.99), 2),
+    Station("DZIAŁO POKŁADOWE", 8.70, 0.0, "deck_gun", (8.05, -0.92), 2),
 )
 STATION_BY_KEY = {station.key: station for station in STATIONS}
 SPAWN = (-0.4, 0.0)
@@ -165,7 +167,7 @@ def is_free(x, z, level=0, radius=PLAYER_RADIUS):
     if not (x0 - 1e-6 <= x <= x1 + 1e-6 and z0 - 1e-6 <= z <= z1 + 1e-6):
         return False
     if level == 2:
-        obstacles = ((-2.85, 3.50, -0.70, 0.70), (4.10, 4.95, -0.42, 0.42))
+        obstacles = ((-1.35, 1.65, -0.72, 0.72), (8.15, 9.35, -0.62, 0.62))
         for x0, x1, z0, z1 in obstacles:
             dx = x - max(x0, min(x1, x))
             dz = z - max(z0, min(z1, z))
