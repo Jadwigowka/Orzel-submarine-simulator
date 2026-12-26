@@ -2445,7 +2445,35 @@ class GameView(arcade.View):
                 arcade.draw_line(right_x + offset, hand_y_right + 4,
                                  right_x + offset - 2, hand_y_right + 12, (172, 169, 145, 230), 2)
         equipment = weapon_state(data)
-        if interior.mode == "deck" and equipment.get("weapon"):
+        if interior.mode == "deck" and not equipment.get("weapon") and interior.active_station != "deck_gun":
+            # Swobodny marsz po pokładzie: ręce poruszają się przeciwnie do siebie,
+            # a amplituda rośnie podczas biegu.
+            phase = interior.walk_phase * 2.0
+            amplitude = 34.0 if interior.is_running else 20.0
+            if interior.is_moving:
+                left_swing = math.sin(phase) * amplitude
+                right_swing = math.sin(phase + math.pi) * amplitude
+            else:
+                idle = math.sin(self.scene_time * 1.5) * 3.0
+                left_swing = idle
+                right_swing = -idle
+            sleeve = (39, 48, 53, 255)
+            cuff = (91, 98, 91, 255)
+            skin = (137, 120, 98, 255)
+            left_x, right_x = WIDTH * 0.34, WIDTH * 0.66
+            left_y, right_y = 82 + left_swing, 82 + right_swing
+            arcade.draw_line(WIDTH * 0.08, -22, left_x, left_y - 20, sleeve, 38)
+            arcade.draw_line(WIDTH * 0.92, -22, right_x, right_y - 20, sleeve, 38)
+            arcade.draw_line(left_x - 8, left_y - 20, left_x + 8, left_y - 20, cuff, 34)
+            arcade.draw_line(right_x - 8, right_y - 20, right_x + 8, right_y - 20, cuff, 34)
+            arcade.draw_circle_filled(left_x, left_y, 17, skin)
+            arcade.draw_circle_filled(right_x, right_y, 17, skin)
+            for offset in (-8, -2, 4, 10):
+                arcade.draw_line(left_x + offset, left_y + 3, left_x + offset + 2, left_y + 11,
+                                 (184, 164, 139, 235), 2)
+                arcade.draw_line(right_x + offset, right_y + 3, right_x + offset - 2, right_y + 11,
+                                 (184, 164, 139, 235), 2)
+        if interior.mode == "deck" and equipment.get("weapon") and interior.active_station != "deck_gun":
             cx, cy = WIDTH / 2, HEIGHT / 2
             movement_sway = math.sin(interior.walk_phase) * (5.0 if interior.is_moving else 1.2)
             deck_sway = math.sin(interior.deck_roll_phase) * 2.2
