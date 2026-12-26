@@ -11,6 +11,7 @@ podoficerski, centrala z kioskiem, przedział oficerski, wyrzutnie dziobowe.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import heapq
 import math
 
 PLAYER_RADIUS = 0.28
@@ -221,11 +222,127 @@ def move(x, z, dx, dz, level=0):
     return x, z
 
 
+def _segment_is_free(start, end, level, step=0.045):
+    distance = math.hypot(end[0] - start[0], end[1] - start[1])
+    count = max(1, math.ceil(distance / step))
+    return all(
+        is_free(
+            start[0] + (end[0] - start[0]) * index / count,
+            start[1] + (end[1] - start[1]) * index / count,
+            level,
+        )
+        for index in range(1, count + 1)
+    )
+
+
+def _deck_path(x, z, goal):
+    """A* po siatce pokładu; obchodzi kiosk i działo zamiast wpychać gracza w kolizję."""
+    level, step = 2, 0.12
+    x0, x1, z0, z1 = bounds(level)
+    columns = math.floor((x1 - x0) / step) + 1
+    rows = math.floor((z1 - z0) / step) + 1
+
+    def point(cell):
+        return x0 + cell[0] * step, z0 + cell[1] * step
+
+    def cell_for(px, pz):
+        raw_x = max(0, min(columns - 1, round((px - x0) / step)))
+        raw_z = max(0, min(rows - 1, round((pz - z0) / step)))
+        if is_free(*point((raw_x, raw_z)), level):
+            return raw_x, raw_z
+        best = None
+        for radius in range(1, 8):
+            for dx in range(-radius, radius + 1):
+                for dz in range(-radius, radius + 1):
+                    if max(abs(dx), abs(dz)) != radius:
+                        continue
+                    candidate = (raw_x + dx, raw_z + dz)
+                    if not (0 <= candidate[0] < columns and 0 <= candidate[1] < rows):
+                        continue
+                    px2, pz2 = point(candidate)
+                    if is_free(px2, pz2, level):
+                        score = math.hypot(px2 - px, pz2 - pz)
+                        if best is None or score < best[0]:
+                            best = (score, candidate)
+            if best is not None:
+                return best[1]
+        return None
+
+    start_point = nearest_free(x, z, level)
+    start, target = cell_for(*start_point), cell_for(*goal)
+    if start is None or target is None:
+        return []
+    if start == target:
+        return [goal] if math.dist(start_point, goal) > 0.04 else []
+
+    def heuristic(cell):
+        dx, dz = abs(cell[0] - target[0]), abs(cell[1] - target[1])
+        return max(dx, dz) + (math.sqrt(2.0) - 1.0) * min(dx, dz)
+
+    frontier = [(heuristic(start), 0.0, start)]
+    came_from = {}
+    costs = {start: 0.0}
+    directions = (
+        (1, 0, 1.0), (-1, 0, 1.0), (0, 1, 1.0), (0, -1, 1.0),
+        (1, 1, math.sqrt(2.0)), (1, -1, math.sqrt(2.0)),
+        (-1, 1, math.sqrt(2.0)), (-1, -1, math.sqrt(2.0)),
+    )
+    while frontier:
+        _score, cost, current = heapq.heappop(frontier)
+        if current == target:
+            break
+        if cost > costs.get(current, math.inf) + 1e-9:
+            continue
+        cx, cz = point(current)
+        for dx, dz, move_cost in directions:
+            neighbour = (current[0] + dx, current[1] + dz)
+            if not (0 <= neighbour[0] < columns and 0 <= neighbour[1] < rows):
+                continue
+            nx, nz = point(neighbour)
+            if not is_free(nx, nz, level):
+                continue
+            if dx and dz and (
+                not is_free(cx + dx * step, cz, level)
+                or not is_free(cx, cz + dz * step, level)
+            ):
+                continue
+            new_cost = cost + move_cost
+            if new_cost + 1e-9 >= costs.get(neighbour, math.inf):
+                continue
+            costs[neighbour] = new_cost
+            came_from[neighbour] = current
+            heapq.heappush(frontier, (new_cost + heuristic(neighbour), new_cost, neighbour))
+    else:
+        return []
+
+    cells = [target]
+    while cells[-1] != start:
+        cells.append(came_from[cells[-1]])
+    cells.reverse()
+    points = [start_point, *(point(cell) for cell in cells[1:]), goal]
+
+    # String-pulling usuwa zbędne zakręty, ale każdy skrót sprawdza kolizje.
+    waypoints = []
+    index = 0
+    while index < len(points) - 1:
+        chosen = index + 1
+        for candidate in range(len(points) - 1, index, -1):
+            if _segment_is_free(points[index], points[candidate], level):
+                chosen = candidate
+                break
+        if math.dist(points[index], points[chosen]) > 0.04:
+            waypoints.append(points[chosen])
+        index = chosen
+    return waypoints
+
+
 def path_to(x, z, station: Station):
-    """Trasa osią korytarza: tylko tam przejścia przez grodzie są zawsze wolne."""
+    """Trasa do stanowiska; na pokładzie omija przeszkody algorytmem A*."""
     stand_x, stand_z = station.stand
     if math.hypot(stand_x - x, stand_z - z) < 0.05:
         return []
+    if station.level == 2:
+        return _deck_path(x, z, (stand_x, stand_z))
     if station.level == 1:
         # Górny pas przejścia omija pulpit sterowy oraz kolumnę peryskopu.
         lane_z = 0.55
