@@ -304,12 +304,21 @@ class Submarine3DRenderer:
             ) / ship_models.METERS_PER_UNIT
             deck_scale = model_length / 29.6
             local_position = deck_camera.get("position", (0.0, 1.95, 0.0))
-            local_x = float(local_position[0]) * deck_scale
-            local_z = float(local_position[2]) * deck_scale
+            local_x_position = float(local_position[0])
+            local_y_position = float(local_position[1])
+            local_z_position = float(local_position[2])
+            gun_recoil = max(0.0, min(0.24, float(deck_camera.get("gun_recoil", 0.0))))
+            if gun_recoil > 0.0:
+                kick = gun_recoil * 1.6
+                local_x_position -= math.cos(float(deck_camera.get("yaw", 0.0))) * kick
+                local_z_position -= math.sin(float(deck_camera.get("yaw", 0.0))) * kick
+                local_y_position += gun_recoil * 0.45
+            local_x = local_x_position * deck_scale
+            local_z = local_z_position * deck_scale
             cosine, sine = math.cos(angle), math.sin(angle)
             eye = [
                 x + local_x * cosine + local_z * sine,
-                boat_y + float(local_position[1]) * deck_scale,
+                boat_y + local_y_position * deck_scale,
                 z - local_x * sine + local_z * cosine,
             ]
             yaw = float(deck_camera.get("yaw", 0.0))
