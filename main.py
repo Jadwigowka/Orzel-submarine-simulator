@@ -13,7 +13,7 @@ from game_core import (GameData, autopilot_goal, compass_degrees, current_max_sp
                        advance_navigation, advance_systems, advance_sonar, advance_torpedoes,
                        initialize_sonar_contacts, teleport_near_nearest_enemy)
 from ship_commands import execute
-from ship_inventory import inventory_items
+from ship_inventory import (advance_personal_weapon, inventory_items, weapon_state)
 from combat_ai import (log_combat_event, PORT_RADIUS_NM, advance_enemies, is_hunted,
                        mission_status, objective_text, port_distance)
 from historical_data import HISTORICAL_COMMANDERS, commander_matches_boat
@@ -1145,7 +1145,7 @@ class GameView(arcade.View):
 
     def _enter_periscope(self):
         station = self.interior_renderer.nearby_station()
-        if station is None or station.key != "periscope":
+        if station is None or station.key not in ("periscope", "combat_periscope"):
             self._notify("Podejdź do peryskopu w centrali nawigacyjnej.")
         elif self.data.interior_systems.get("periscope") != "PODNIESIONY":
             self._notify("Najpierw podnieś peryskop klawiszem F.")
@@ -1164,7 +1164,7 @@ class GameView(arcade.View):
             arcade.key.W: ("telegraph_step", 1), arcade.key.UP: ("telegraph_step", 1),
             arcade.key.S: ("telegraph_step", -1), arcade.key.DOWN: ("telegraph_step", -1),
             arcade.key.Q: ("depth_step", -1), arcade.key.E: ("depth_step", 1), arcade.key.Z: ("reverse_toggle", None),
-            arcade.key.P: ("autopilot_toggle", None), arcade.key.Z: ("reverse_toggle", None),
+            arcade.key.P: ("autopilot_toggle", None),
             arcade.key.KEY_0: ("telegraph", 0),
         },
         "engines": {
@@ -1190,6 +1190,12 @@ class GameView(arcade.View):
             arcade.key.W: ("gun_elevation", 2.0), arcade.key.S: ("gun_elevation", -2.0),
             arcade.key.SPACE: ("gun_fire", None), arcade.key.T: ("target_next", None),
         },
+        "tower_helm": {
+            arcade.key.W: ("telegraph_step", 1), arcade.key.S: ("telegraph_step", -1),
+            arcade.key.Q: ("depth_step", -1), arcade.key.E: ("depth_step", 1),
+            arcade.key.Z: ("reverse_toggle", None), arcade.key.P: ("autopilot_toggle", None),
+            arcade.key.KEY_0: ("telegraph", 0),
+        },
     }
     TURN_KEYS = (arcade.key.A, arcade.key.D, arcade.key.LEFT, arcade.key.RIGHT)
     WALK_KEYS = TURN_KEYS + (
@@ -1208,6 +1214,10 @@ class GameView(arcade.View):
                 self._command("use_medkit")
             elif symbol == arcade.key.KEY_2:
                 self._command("use_repair_kit")
+            elif symbol == arcade.key.KEY_3:
+                self._command("equip_vis")
+            elif symbol == arcade.key.KEY_4:
+                self._command("reload_vis")
             return
         # Aktywne stanowisko ma pierwszeństwo: F zamyka pulpit, a nie
         # ponownie uruchamia interakcję z obiektem pod kursorem.
@@ -1215,7 +1225,7 @@ class GameView(arcade.View):
             if symbol in (arcade.key.ESCAPE, arcade.key.F):
                 interior.leave_station()
                 self.pressed_keys.clear()
-            elif interior.active_station == "navigation" and symbol in self.TURN_KEYS:
+            elif interior.active_station in ("navigation", "tower_helm") and symbol in self.TURN_KEYS:
                 self._steer_by_hand(symbol)
             elif symbol in self.STATION_KEYS[interior.active_station]:
                 success = self._command(*self.STATION_KEYS[interior.active_station][symbol])
@@ -1242,7 +1252,10 @@ class GameView(arcade.View):
         elif symbol == arcade.key.K:
             self._enter_tower()
         elif symbol == arcade.key.R:
-            interior.reset_camera()
+            if interior.mode == "deck" and weapon_state(self.data).get("weapon"):
+                self._command("reload_vis")
+            else:
+                interior.reset_camera()
         elif symbol in (arcade.key.G, arcade.key.V, arcade.key.H, arcade.key.J, arcade.key.T,
                         arcade.key.U, arcade.key.SPACE, arcade.key.Q, arcade.key.E) and interior.mode != "deck":
             interior._say("Tę czynność wykonasz przy odpowiednim stanowisku: podejdź i naciśnij F.", 3.0)
@@ -1319,11 +1332,12 @@ class GameView(arcade.View):
     def _exterior_key(self, symbol):
         if symbol in self.TURN_KEYS:
             self._steer_by_hand(symbol)
+        elif symbol == arcade.key.W:
+            self._command("telegraph_step", 1)
+        elif symbol == arcade.key.S:
+            self._command("telegraph_step", -1)
         elif symbol in self.WALK_KEYS:
             self.pressed_keys.add(symbol)
-            if (symbol in (arcade.key.W, arcade.key.UP) and self.speed_level == 0
-                    and self.data.interior_systems["engines"] == "PRACUJĄ"):
-                self.speed_level = 1
         elif symbol in self.EXTERIOR_KEYS:
             self._command(*self.EXTERIOR_KEYS[symbol])
         elif arcade.key.KEY_1 <= symbol <= arcade.key.KEY_4:
@@ -1424,8 +1438,10 @@ class GameView(arcade.View):
                 if left <= x <= left + width and bottom <= y <= bottom + height:
                     self._command(command)
         elif interior and interior.active_station == "deck_gun":
-            # Działo pokładowe nie otwiera ekranowego menu — obsługa klawiaturą przy stanowisku.
+            # Działo pokładowe ma pierwszeństwo przed bronią osobistą.
             return
+        elif interior and interior.mode == "deck" and weapon_state(self.data).get("weapon"):
+            self._command("fire_vis")
         elif interior and interior.active_station:
             self._panel_click(x, y)
         elif interior and self.cursor_free:
@@ -1443,11 +1459,15 @@ class GameView(arcade.View):
                   "torpedoes": "DZIOBOWE", "torpedoes_aft": "RUFOWE",
                   "mines": "MINY", "weapons": "MAGAZYN", "chart": "MAPA",
                   "sonar": "HYDROFONY", "ladder_up": "KIOSK", "ladder_down": "CENTRALA", "hatch": "WŁAZ",
-                  "deck_hatch": "ZEJŚCIE", "deck_gun": "DZIAŁO"}
+                  "deck_hatch": "ZEJŚCIE", "deck_gun": "DZIAŁO", "tower_helm": "STER KIOSKU", "combat_periscope": "PERYŚKOP BOJOWY"}
     PANEL_BUTTONS = {
         "navigation": ((arcade.key.A, "A  LEWO"), (arcade.key.D, "D  PRAWO"), (arcade.key.W, "W  SZYBCIEJ"),
                        (arcade.key.S, "S  WOLNIEJ"), (arcade.key.Q, "Q  WYNURZ"), (arcade.key.E, "E  ZANURZ"),
-                       (arcade.key.P, "P  AUTO"), (arcade.key.M, "M  MAPA"), (arcade.key.F, "F  ODEJDŹ")),
+                       (arcade.key.Z, "Z  WSTECZNY"), (arcade.key.P, "P  AUTO"), (arcade.key.M, "M  MAPA"),
+                       (arcade.key.F, "F  ODEJDŹ")),
+        "tower_helm": ((arcade.key.A, "A  LEWO"), (arcade.key.D, "D  PRAWO"), (arcade.key.W, "W  SZYBCIEJ"),
+                       (arcade.key.S, "S  WOLNIEJ"), (arcade.key.Q, "Q  WYNURZ"), (arcade.key.E, "E  ZANURZ"),
+                       (arcade.key.Z, "Z  WSTECZNY"), (arcade.key.P, "P  AUTO"), (arcade.key.F, "F  ODEJDŹ")),
         "engines": ((arcade.key.G, "G  START/STOP"), (arcade.key.V, "V  DIESEL/ELEKTR."), (arcade.key.W, "W  SZYBCIEJ"),
                     (arcade.key.S, "S  WOLNIEJ"), (arcade.key.Z, "Z  WSTECZNY"), (arcade.key.F, "F  ODEJDŹ")),
         "sonar": ((arcade.key.H, "H  NASŁUCH"), (arcade.key.J, "J  IMPULS"), (arcade.key.T, "T  NASTĘPNY CEL"),
@@ -1525,7 +1545,7 @@ class GameView(arcade.View):
                 arcade.draw_line(cx + math.sin(angle) * inner, cy + math.cos(angle) * inner,
                                  cx + math.sin(angle) * outer, cy + math.cos(angle) * outer,
                                  muted, 1.5)
-            if station == "navigation":
+            if station in ("navigation", "tower_helm"):
                 angle = math.radians(data.heading_degrees)
                 value = f"{compass_degrees(data.heading_degrees):03.0f}°"
             else:
@@ -1681,6 +1701,7 @@ class GameView(arcade.View):
             self.map_message = calendar_event
             self._notify(calendar_event)
         advance_world(self.data, delta_time)
+        advance_personal_weapon(self.data, delta_time)
         self.data.gun_cooldown = max(0.0, self.data.gun_cooldown - delta_time)
         advance_crew(self.data, delta_time)
         advance_side_mission(self.data, delta_time)
@@ -2339,6 +2360,26 @@ class GameView(arcade.View):
                         "WASD — ruch   |   F — interakcja ze stanowiskiem   |   PPM — wybór stanowiska   |   "
                         "TAB — ekwipunek   |   M — mapa   |   L — dziennik   |   F1 — pomoc   |   I — widok zewnętrzny")
                 add(hint, WIDTH // 2, 16, muted, 10, anchor_x="center", key="interior-hint")
+        equipment = weapon_state(data)
+        if interior.mode == "deck" and equipment.get("weapon"):
+            px, py = WIDTH - 155, 108
+            recoil = equipment.get("shot_flash", 0.0) * 34.0
+            pistol = [(px - 64, py - 22 - recoil), (px + 22, py - 13 - recoil),
+                      (px + 62, py - 4 - recoil), (px + 58, py + 9 - recoil),
+                      (px - 12, py + 1 - recoil), (px - 28, py + 23 - recoil),
+                      (px - 54, py + 16 - recoil)]
+            arcade.draw_polygon_filled(pistol, (42, 49, 52, 245))
+            arcade.draw_polygon_outline(pistol, (180, 190, 185, 255), 2)
+            arcade.draw_line(px - 25, py - 10 - recoil, px - 14, py - 61 - recoil,
+                             (55, 62, 64, 255), 12)
+            arcade.draw_line(px - 25, py - 10 - recoil, px - 14, py - 61 - recoil,
+                             (145, 151, 145, 255), 2)
+            if equipment.get("shot_flash", 0.0) > 0:
+                arcade.draw_circle_filled(px + 72, py + 2, 15, (255, 205, 105, 150))
+                arcade.draw_circle_filled(px + 72, py + 2, 7, (255, 245, 190, 235))
+            draw_panel(WIDTH - 290, 18, 270, 56)
+            add(f"VIS wz. 35   {equipment['magazine']}/8", WIDTH - 270, 45, gold, 12, bold=True)
+            add("LPM — STRZAŁ   |   R — PRZEŁADUJ", WIDTH - 270, 26, muted, 9)
         message = interior.message if interior.message_timer > 0 else self.notice if self.notice_timer > 0 else ""
         if message:
             fitted, size = fit_text(message, 14, 1100)
@@ -2354,7 +2395,7 @@ class GameView(arcade.View):
             anchor = (WIDTH / 2, HEIGHT / 2)
         panel_width = 560
         row_count = len(inventory_items(self.data)) + 3
-        panel_height = max(320, min(470, 132 + row_count * 23))
+        panel_height = max(360, min(500, 180 + row_count * 23))
         left = WIDTH - panel_width - 22 if anchor[0] < WIDTH / 2 else 22
         bottom = max(76, min(HEIGHT - panel_height - 82, anchor[1] - panel_height / 2))
         return left, bottom, panel_width, panel_height, anchor
@@ -2366,6 +2407,8 @@ class GameView(arcade.View):
         return (
             ("use_medkit", start, bottom + 18, width, height),
             ("use_repair_kit", start + width + gap, bottom + 18, width, height),
+            ("equip_vis", start, bottom + 60, width, height),
+            ("reload_vis", start + width + gap, bottom + 60, width, height),
         )
 
     def _draw_inventory(self):
@@ -2383,7 +2426,11 @@ class GameView(arcade.View):
                                            (65, 155, 160, int(125 + pulse * 90)), 2)
         add("WYPOSAŻENIE OKRĘTU", left + 18, top - 30, (115, 205, 198, 255), 10, bold=True)
         add("MAGAZYN OKRĘTOWY", left + 18, top - 60, text, 18, bold=True)
+        equipment = weapon_state(self.data)
+        weapon_label = equipment.get("weapon") or "SCHOWANA"
         rows = [*inventory_items(self.data),
+                ("broń podręczna", weapon_label),
+                ("magazynek VIS", f"{equipment['magazine']}/8"),
                 ("torpedy", f"{self.data.torpedos_in_magazine} / {self.data.max_torpedo_in_magazine}"),
                 ("naboje do działa", self.data.gun_ammo),
                 ("żywność (racje)", self.data.campaign_state.get("supplies", {}).get("food", 0))]
@@ -2404,7 +2451,13 @@ class GameView(arcade.View):
                 arcade.draw_lrbt_rectangle_outline(button_left - 1, button_left + width + 1,
                                                   button_bottom - 1, button_bottom + height + 1,
                                                   (100, 225, 220, int(105 + glow * 140)), 2)
-            label = "1  UŻYJ APTECZKI" if command == "use_medkit" else "2  UŻYJ ZESTAWU NAPRAWCZEGO"
+            labels = {
+                "use_medkit": "1  UŻYJ APTECZKI",
+                "use_repair_kit": "2  ZESTAW NAPRAWCZY",
+                "equip_vis": "3  DOBĄDŹ VIS",
+                "reload_vis": "4  PRZEŁADUJ VIS",
+            }
+            label = labels[command]
             fitted, size = fit_text(label, 11, width - 18, bold=True)
             add(fitted, button_left + width / 2, button_bottom + 11, text, size,
                 anchor_x="center", bold=True, key=("inventory-button", command))
