@@ -162,6 +162,8 @@ class FirstPersonTests(GuiTestCase):
     def test_hatch_opens_to_walkable_deck_and_returns_inside(self):
         self.visit("ladder_up")
         self.press(K.F)
+        self.assertIsNotNone(self.interior.ladder_transition)
+        self.run_frames(1.6)
         self.assertEqual(self.interior.level, 1)
         self.draw()
         self.visit("hatch")
@@ -183,7 +185,7 @@ class FirstPersonTests(GuiTestCase):
         self.interior.yaw = -1.5707963
         self.assertEqual(self.interior.nearby_station().key, "deck_hatch")
         self.press(K.F)
-        self.run_frames(2.0)
+        self.run_frames(2.6)
         self.assertEqual(self.interior.mode, "first")
         self.assertEqual(self.interior.level, 1)
         self.draw()
@@ -205,6 +207,8 @@ class FirstPersonTests(GuiTestCase):
     def test_kiosk_helm_can_steer_and_change_depth(self):
         self.visit("ladder_up")
         self.press(K.F)
+        self.assertIsNotNone(self.interior.ladder_transition)
+        self.run_frames(1.6)
         self.assertEqual(self.interior.level, 1)
         self.data.interior_systems["engines"] = "PRACUJĄ"
         self.data.speed_level = 1
@@ -229,6 +233,29 @@ class FirstPersonTests(GuiTestCase):
         self.assertTrue(self.view.periscope_active)
         self.draw()
 
+    def test_entering_from_deck_places_the_player_inside_the_kiosk_without_teleport(self):
+        self.interior.mode = "deck"
+        self.interior.level = 2
+        self.interior.position = [0.60, 1.95, -1.20]
+        self.data.depth = 0.0
+        self.assertEqual(self.interior.nearby_station().key, "deck_hatch")
+        self.press(K.F)
+        self.assertIsNotNone(self.interior.ladder_transition)
+        self.run_frames(2.6)
+        self.assertEqual(self.interior.mode, "first")
+        self.assertEqual(self.interior.level, 1)
+        self.assertEqual(self.interior.nearby_station().key, "hatch")
+        self.assertIsNone(self.interior.ladder_transition)
+
+    def test_vis_can_also_fire_from_the_deck_spacebar(self):
+        self.press(K.TAB, K.KEY_3, K.TAB)
+        self.interior.mode = "deck"
+        self.interior.level = 2
+        before = weapon_state(self.data)["magazine"]
+        self.press(K.SPACE)
+        self.assertEqual(weapon_state(self.data)["magazine"], before - 1)
+        self.assertGreater(weapon_state(self.data)["shot_flash"], 0.0)
+
     def test_deck_vis_can_be_equipped_and_fired(self):
         self.press(K.TAB, K.KEY_3, K.TAB)
         self.assertEqual(weapon_state(self.data)["weapon"], "VIS wz. 35")
@@ -245,8 +272,8 @@ class FirstPersonTests(GuiTestCase):
         self.interior.position = [0.60, 1.95, -1.20]
         self.interior.yaw = 0.0
         before_x, before_z = self.interior.position[0], self.interior.position[2]
-        self.hold(K.W, 0.5)
-        self.assertGreater(self.interior.position[0], before_x + 0.8)
+        self.hold(K.W, 0.9)
+        self.assertGreater(self.interior.position[0], before_x + 1.8)
         self.assertAlmostEqual(self.interior.position[2], before_z, delta=0.05)
         before_x, before_z = self.interior.position[0], self.interior.position[2]
         self.hold(K.D, 0.3)
