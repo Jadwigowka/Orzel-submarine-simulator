@@ -752,10 +752,10 @@ Według cytowanej odpowiedzi brytyjskiej:
 
 ### 12.19 Konkretna sygnatura archiwalna do dalszej kwerendy
 
-„Biuletyn Historyczny Muzeum Marynarki Wojennej” nr 14 (1995), w przypisie do informacji o wyposażeniu „Orła” i „Sępa”, wskazuje relację S. Rymszewicza „Organizacja Służby Technicznej KMW”, przechowywaną w Muzeum Marynarki Wojennej pod sygnaturą **48, s. 18**. To bardziej konkretny cel kwerendy niż ogólna prośba o „materiały o hydrofonach”.
+„Biuletyn Historyczny Muzeum Marynarki Wojennej” nr 14 (1995), w przypisie do informacji o wyposażeniu „Orła” i „Sępa”, wskazuje relację S. Rymszewicza „Organizacja Służby Technicznej KMW”, przechowywaną w Muzeum Marynarki Wojennej pod sygnaturą **48, s. 18**. Inna publikacja identyfikuje tę samą relację pełniejszym tytułem: „Organizacja służby technicznej w Kierownictwie Marynarki Wojennej w Warszawie w latach 1938–1939”, sygn. 48, s. 10–11. To bardziej konkretny cel kwerendy niż ogólna prośba o „materiały o hydrofonach”.
 
 Wniosek do MMW powinien poprosić o:
-1. możliwość wglądu lub kopię strony 18 relacji S. Rymszewicza, sygn. 48;
+1. możliwość wglądu lub kopię stron 10–11 i 18 relacji S. Rymszewicza, sygn. 48;
 2. wskazanie dokumentów źródłowych dla zdania o echosondach Atlas-Werke i podwodnych dalmierzach/goniometrach holenderskich;
 3. weryfikację, czy dokumentacja stoczniowa zawiera wykaz urządzeń oznaczonych na planie numerami 78, 81, 98 i 99;
 4. wskazanie, czy zachowała się korespondencja adm. Czernickiego z kmdr. Rymszewiczem dotycząca sprzętu podsłuchu i łączności podwodnej.
