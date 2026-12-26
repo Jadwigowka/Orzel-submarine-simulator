@@ -1,6 +1,7 @@
 import sys
 import types
 import unittest
+from unittest.mock import patch
 
 try:
     import arcade  # noqa: F401
@@ -22,6 +23,7 @@ from campaign_management import (
     crew_members,
     crew_readiness,
     ensure_campaign_data,
+    PortManagementView,
     assign_role,
     assign_watch,
     hire_member,
@@ -174,7 +176,8 @@ class CampaignManagementTests(unittest.TestCase):
     def test_patrol_and_reconnaissance_require_return_to_port(self):
         data = self.make_game()
         data.campaign_state.update({
-            "mission_id": "patrol", "mission_selected": True, "has_left_port": True
+            "mission_id": "patrol", "mission_selected": True, "has_left_port": True,
+            "sea_seconds": 10800.0, "patrol_start_sea_seconds": 0.0,
         })
         data.game_minutes = 180
         data.campaign_state["has_left_port"] = False
@@ -188,13 +191,74 @@ class CampaignManagementTests(unittest.TestCase):
         data.sonar_contacts = [{"detected": True}, {"detected": True}]
         self.assertEqual(mission_status(data), "WON")
 
+    def test_patrol_time_only_advances_while_at_sea(self):
+        data = self.make_game()
+        data.campaign_state.update({
+            "mission_id": "patrol",
+            "mission_selected": True,
+            "has_left_port": True,
+            "sea_seconds": 0.0,
+            "patrol_start_sea_seconds": 0.0,
+        })
+        data.game_minutes = 180.0
+        data.interior_systems["engines"] = "ZATRZYMANE"
+
+        advance_crew(data, 3 * 60 * 60)
+        self.assertEqual(data.campaign_state["sea_seconds"], 0.0)
+        self.assertEqual(mission_status(data), "ACTIVE")
+        self.assertIn("180 min", objective_text(data))
+
+        data.position_x_nm = 1.0
+        advance_crew(data, 6000.0)
+        self.assertEqual(mission_status(data), "ACTIVE")
+        self.assertIn("80 min", objective_text(data))
+
+        advance_crew(data, 4800.0)
+        data.position_x_nm = 0.0
+        self.assertEqual(data.campaign_state["sea_seconds"], 10800.0)
+        self.assertEqual(mission_status(data), "WON")
+
+    def test_old_campaign_migrates_patrol_clock_without_free_progress(self):
+        data = self.make_game()
+        data.campaign_state["sea_seconds"] = 5400.0
+        data.campaign_state.pop("patrol_start_sea_seconds", None)
+
+        ensure_campaign_data(data)
+
+        self.assertEqual(data.campaign_state["sea_seconds"], 5400.0)
+        self.assertEqual(data.campaign_state["patrol_start_sea_seconds"], 5400.0)
+
+    def test_failed_mission_preparation_does_not_charge_wages_or_clear_contacts(self):
+        data = self.make_game()
+        old_money = data.money
+        old_morale = [member["morale"] for member in crew_members(data)]
+        old_contacts = [{"id": "previous-contact"}]
+        data.sonar_contacts = old_contacts
+        view = PortManagementView.__new__(PortManagementView)
+        view.data = data
+        view.return_view = None
+        view.message = ""
+        view.message_color = None
+
+        with patch("game_core.initialize_sonar_contacts", side_effect=RuntimeError("test failure")):
+            view._start_mission()
+
+        self.assertEqual(data.money, old_money)
+        self.assertEqual([member["morale"] for member in crew_members(data)], old_morale)
+        self.assertEqual(data.sonar_contacts, old_contacts)
+        self.assertIn("Nie udało się przygotować kontaktów", view.message)
+
     def test_campaign_state_survives_save_round_trip(self):
         data = self.make_game()
         data.campaign_state["supplies"]["food"] = 23
         data.campaign_state["mission_id"] = "recon"
+        data.campaign_state["sea_seconds"] = 4567.0
+        data.campaign_state["patrol_start_sea_seconds"] = 1234.0
         restored = from_dict(to_dict(data))
         self.assertEqual(restored.campaign_state["supplies"]["food"], 23)
         self.assertEqual(restored.campaign_state["mission_id"], "recon")
+        self.assertEqual(restored.campaign_state["sea_seconds"], 4567.0)
+        self.assertEqual(restored.campaign_state["patrol_start_sea_seconds"], 1234.0)
 
 
 if __name__ == "__main__":

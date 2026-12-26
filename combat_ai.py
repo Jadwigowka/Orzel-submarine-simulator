@@ -167,6 +167,19 @@ def contacts_discovered(data: GameData) -> int:
     return sum(1 for item in data.sonar_contacts if item.get("discovered") or item.get("detected"))
 
 
+def patrol_elapsed_seconds(data: GameData) -> float:
+    """Czas patrolu liczony od wypłynięcia, na podstawie kampanijnego czasu na morzu."""
+    state = getattr(data, "campaign_state", {})
+    try:
+        sea_seconds = float(state.get("sea_seconds", 0.0))
+        start_seconds = float(state.get("patrol_start_sea_seconds", sea_seconds))
+    except (TypeError, ValueError, OverflowError):
+        return 0.0
+    if not math.isfinite(sea_seconds) or not math.isfinite(start_seconds):
+        return 0.0
+    return max(0.0, sea_seconds - start_seconds)
+
+
 def mission_status(data: GameData) -> str:
     """Zwraca ACTIVE, WON albo LOST dla aktualnego kontraktu kampanii."""
     if data.hull_integrity <= 0 or data.flooding_percent >= 100:
@@ -182,7 +195,7 @@ def mission_status(data: GameData) -> str:
         and data.interior_systems.get("engines") == "ZATRZYMANE"
     )
     if mission_id == "patrol":
-        if state.get("has_left_port") and data.game_minutes >= 180.0 and at_port:
+        if state.get("has_left_port") and patrol_elapsed_seconds(data) >= 180.0 * 60.0 and at_port:
             return "WON"
         return "ACTIVE"
     if mission_id == "recon":
@@ -202,8 +215,8 @@ def objective_text(data: GameData) -> str:
     mission_id = state.get("mission_id", "convoy")
     distance = port_distance(data)
     if mission_id == "patrol":
-        if data.game_minutes < 180.0:
-            remaining = max(0, int(180.0 - data.game_minutes))
+        remaining = max(0, math.ceil((180.0 * 60.0 - patrol_elapsed_seconds(data)) / 60.0))
+        if remaining > 0:
             return f"CEL: patroluj akwen ({remaining} min) — wróć do portu"
         return f"CEL: wróć do portu ({distance:.1f} Mm)"
     if mission_id == "recon":
