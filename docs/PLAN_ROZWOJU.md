@@ -135,6 +135,8 @@
 - [x] HUD pokazuje bieg wsteczny oraz ograniczoną prędkość astern.
 - [x] Dodano strzelanie torpedami bez blokady celu: dziobem po kursie okrętu, rufą po kursie przeciwnym; torpeda może trafić jednostkę na swojej trasie bez wcześniejszego wykrycia.
 - [x] Zachowano dotychczasowe rozwiązanie przechwycenia dla wykrytego i wybranego kontaktu.
+- [x] Peryskop ma przyciski ekranowe do uzbrajania i odpalania torped; PPM zwalnia kursor do obsługi GUI, a ponowne PPM wraca do celowania.
+- [x] Zaktualizowano instrukcję sterowania: W/S zmieniają telegraf, a Z przełącza bieg wsteczny.
 - [x] Dodano testy symboli samolotów, widoczności kontaktów, geometrii uszkodzeń, cofania i ochrony portów.
 
 ### Automatyczna kontrola jakości
@@ -150,6 +152,7 @@
 - Wygląd zalania oraz pęknięć kadłuba w widoku pierwszoosobowym.
 - Ruch wsteczny, sterowanie w kiosku i animacje na komputerze docelowym.
 - Odpalenie torped na wprost z obu przedziałów oraz ich zachowanie w rzeczywistym oknie gry.
+- Klikanie przycisków peryskopu z widocznym kursorem i płynny powrót do trybu celowania PPM.
 
 ## Najbliższa kolejność prac
 

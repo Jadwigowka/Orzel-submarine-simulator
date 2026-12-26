@@ -371,6 +371,31 @@ class PeriscopeRuntimeTests(GuiTestCase):
         self.assertFalse(self.view.periscope_active)
         self.assertTrue(self.view.interior_active)
 
+    def test_periscope_screen_buttons_arm_and_fire_torpedo(self):
+        self.data.depth = 8.0
+        self.data.ballast_level = 4.0
+        self.press(K.F, K.P)
+        self.assertTrue(self.view.periscope_active)
+        self.assertTrue(self.view.mouse_captured)
+
+        self.event("on_mouse_press", 640, 360, self.main.arcade.MOUSE_BUTTON_RIGHT, 0)
+        self.assertFalse(self.view.mouse_captured)
+        buttons = self.view._periscope_control_buttons()
+
+        left, bottom, width, height = buttons["tubes_arm"]
+        self.event("on_mouse_press", left + width / 2, bottom + height / 2, self.main.arcade.MOUSE_BUTTON_LEFT, 0)
+        self.assertEqual(self.data.interior_systems["torpedoes"], "UZBROJONE")
+
+        left, bottom, width, height = buttons["torpedo_fire"]
+        self.event("on_mouse_press", left + width / 2, bottom + height / 2, self.main.arcade.MOUSE_BUTTON_LEFT, 0)
+        self.assertEqual(len(self.data.active_torpedoes), 1)
+        self.assertEqual(self.data.active_torpedoes[0]["guidance"], "STRAIGHT")
+        self.assertEqual(self.data.torpedos_in_magazine, self.data.max_torpedo_in_magazine - 1)
+        self.draw()
+
+        self.event("on_mouse_press", 640, 360, self.main.arcade.MOUSE_BUTTON_RIGHT, 0)
+        self.assertTrue(self.view.mouse_captured)
+
     def test_diving_closes_the_periscope(self):
         self.press(K.F, K.P)
         self.data.ballast_level = 20.0

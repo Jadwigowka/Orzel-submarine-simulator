@@ -925,7 +925,7 @@ class GameView(arcade.View):
         """Jedyne miejsce decydujące o kursorze, wywoływane po każdej zmianie stanu."""
         if self.window.current_view is not self:
             return  # klawisz właśnie otworzył pauzę lub port
-        needs_cursor = self._overlay_open
+        needs_cursor = self._overlay_open or (self.periscope_active and self.cursor_free)
         interior = self.interior_renderer if self.interior_active else None
         if interior and not self.periscope_active:
             deck_gun_uses_physical_controls = interior.mode == "deck" and interior.active_station == "deck_gun"
@@ -1121,6 +1121,7 @@ class GameView(arcade.View):
     def _periscope_key(self, symbol):
         if symbol in (arcade.key.P, arcade.key.ESCAPE):
             self.periscope_active = False
+            self.cursor_free = False
             self._notify("Powrót do wnętrza okrętu.")
         elif symbol == arcade.key.R:
             self.periscope_view.reset()
@@ -1158,6 +1159,7 @@ class GameView(arcade.View):
         else:
             self.periscope_view.reset()
             self.periscope_active = True
+            self.cursor_free = False
             self.pressed_keys.clear()
 
     # Klawisze stanowisk: (rozkaz, wartość). A/D na sterze działają jako przytrzymanie.
@@ -1444,7 +1446,9 @@ class GameView(arcade.View):
                          or interior.hatch_entry_pending):
             return
         if button == arcade.MOUSE_BUTTON_RIGHT:
-            if interior and not self._overlay_open and not interior.active_station and not interior.inventory_open:
+            if self.periscope_active and not self._overlay_open:
+                self.cursor_free = not self.cursor_free
+            elif interior and not self._overlay_open and not interior.active_station and not interior.inventory_open:
                 self.cursor_free = not self.cursor_free
             return
         if button != arcade.MOUSE_BUTTON_LEFT:
@@ -1458,6 +1462,11 @@ class GameView(arcade.View):
             # Punkt trasy powstaje przy puszczeniu przycisku, jeśli mapy nie przeciągnięto.
             self._drag_distance = 0.0 if ChartView.contains(x, y) else None
         elif self.periscope_active:
+            if self.cursor_free:
+                for command, (left, bottom, width, height) in self._periscope_control_buttons().items():
+                    if left <= x <= left + width and bottom <= y <= bottom + height:
+                        self._command(command)
+                        return
             self._use_rangefinder()
         elif interior and interior.inventory_open:
             for command, left, bottom, width, height in self._inventory_buttons():
@@ -1676,6 +1685,7 @@ class GameView(arcade.View):
             self.renderer.update(delta_time)
         if self.periscope_active and not can_use_periscope(self.data):
             self.periscope_active = False
+            self.cursor_free = False
             self._notify("Peryskop pod wodą — powrót do centrali.")
             self._sync_mouse()
         status = mission_status(self.data)
@@ -2001,6 +2011,14 @@ class GameView(arcade.View):
             _box_cache[key] = shape
         return _box_cache[key]
 
+    def _periscope_control_buttons(self):
+        """Pozycje klikalnych przycisków; dostępne po zwolnieniu kursora PPM."""
+        width, height, gap, bottom = 164, 38, 9, 24
+        right = WIDTH - 24
+        fire = (right - width, bottom, width, height)
+        arm = (fire[0] - gap - width, bottom, width, height)
+        return {"tubes_arm": arm, "torpedo_fire": fire}
+
     def draw_periscope_overlay(self):
         """Okular: przesłona, ruchoma skala namiaru, celownik i ostatni pomiar."""
         cx, cy = WIDTH // 2, HEIGHT // 2
@@ -2036,11 +2054,44 @@ class GameView(arcade.View):
         add(f"POWIĘKSZENIE {MAX_FOV_DEGREES / view.fov_degrees:.1f}x", 24, 656, UI_COLORS["muted"], 12, key="p-zoom")
         add(f"KURS OKRĘTU {compass_degrees(data.heading_degrees):03.0f}°", 24, 634, UI_COLORS["muted"], 12, key="p-course")
         add(f"ZANURZENIE {data.depth:.0f} m / 12 m", 24, 612, UI_COLORS["muted"], 12, key="p-depth")
-        add(f"WYRZUTNIE: {data.interior_systems['torpedoes']}", 1256, 680, UI_COLORS["text"], 12, anchor_x="right", key="p-tubes")
-        add(f"CEL: {data.selected_target_id or 'brak'}", 1256, 656, UI_COLORS["muted"], 12, anchor_x="right", key="p-target")
-        for index, hint in enumerate(("Mysz — obrót", "Kółko — zoom", "LPM — dalmierz", "T — wybierz cel",
-                                      "U — uzbrój", "SPACJA — torpeda (bez celu: prosto)", "P / ESC — powrót")):
+        armed = data.interior_systems.get("torpedoes") == "UZBROJONE"
+        add(f"WYRZUTNIE: {'UZBROJONE' if armed else 'ZABEZPIECZONE'}", 1256, 680,
+            UI_COLORS["text"], 12, anchor_x="right", key="p-tubes")
+        add(f"TORPEDY: {data.torpedos_in_magazine}/{data.max_torpedo_in_magazine}",
+            1256, 656, UI_COLORS["muted"], 12, anchor_x="right", key="p-ammo")
+        add(f"CEL: {data.selected_target_id or 'brak'}", 1256, 632, UI_COLORS["muted"], 12, anchor_x="right", key="p-target")
+        for index, hint in enumerate(("Mysz — obrót; PPM — pokaż kursor / obrót",
+                                      "Kółko — zoom; LPM — dalmierz", "T — wybierz cel",
+                                      "U — uzbrój; SPACJA — torpeda (bez celu: prosto)",
+                                      "Przyciski ekranowe — po zwolnieniu kursora PPM",
+                                      "P / ESC — powrót")):
             add(hint, 24, 160 - index * 21, UI_COLORS["muted"], 11, key=("p-hint", index))
+
+        for command, (left, bottom, width, height) in self._periscope_control_buttons().items():
+            if command == "tubes_arm":
+                label = "ZABEZPIECZ WYRZUTNIE" if armed else "UZBRÓJ WYRZUTNIE"
+                enabled = data.torpedos_in_magazine > 0 or armed
+            else:
+                label = "ODPAL TORPEDĘ"
+                enabled = armed and data.torpedos_in_magazine > 0
+            hovered = (self.cursor_free and left <= self.ui_pointer[0] <= left + width
+                       and bottom <= self.ui_pointer[1] <= bottom + height)
+            fill = UI_COLORS["hover"] if hovered else (UI_COLORS["button"] if enabled else (28, 39, 47, 235))
+            draw_rounded_box(left, bottom, width, height, fill, 8)
+            if hovered:
+                pulse = (math.sin(self.scene_time * 7.0) + 1.0) * 0.5
+                arcade.draw_lrbt_rectangle_outline(
+                    left - 1, left + width + 1, bottom - 1, bottom + height + 1,
+                    (100, 225, 220, int(110 + pulse * 140)), 2
+                )
+                sweep = (self.scene_time * 95.0) % width
+                arcade.draw_line(left + sweep, bottom + height - 2,
+                                 min(left + width, left + sweep + 18),
+                                 bottom + height - 2, (220, 250, 238, 220), 2)
+            fitted, font = fit_text(label, 10, width - 10, bold=True)
+            text_color = UI_COLORS["text"] if enabled else UI_COLORS["muted"]
+            add(fitted, left + width / 2, bottom + 12, text_color, font,
+                anchor_x="center", bold=True, key=("periscope-button", command))
         self._draw_alerts(560)
         if self.notice_timer > 0:
             text, size = fit_text(self.notice, 13, 900)
@@ -2098,6 +2149,7 @@ class GameView(arcade.View):
         except Exception as error:
             print(f"Błąd widoku peryskopu: {error}")
             self.periscope_active = False
+            self.cursor_free = False
             self._sync_mouse()
             self._notify("Błąd widoku peryskopu — wrócono do wnętrza.")
             return

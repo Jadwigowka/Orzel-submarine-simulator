@@ -120,6 +120,7 @@ If a 3D draw call fails, the game logs the error and returns to the 2.5D compati
 | `TAB` | Open or close the ship inventory |
 | Inventory `1`–`4` | Use medkit / repair kit / equip VIS / reload VIS |
 | `P` | Enter the optical periscope view when raised |
+| Periscope right-click | Release / recapture the cursor; while released, click the on-screen arm and fire controls |
 | `R` | Reset the active interior camera; on deck with VIS equipped, reload |
 | `O` | Walk automatically to a nearby hatch or deck access |
 | Deck gun | Walk to the forward deck gun, press `F` to take the station, `T` to select a detected target and `Space` to fire |
