@@ -494,6 +494,7 @@ class SubmarineInteriorRenderer:
         self.inventory_open = False
         # Ruch postaci: faza kroku napędza kołysanie kamery podczas marszu i biegu.
         self.walk_phase = 0.0
+        self.move_velocity = [0.0, 0.0]
         self.is_moving = False
         self.is_running = False
         # Wyjście przez właz jest krótką animacją, a nie natychmiastowym teleportem.
@@ -731,6 +732,7 @@ class SubmarineInteriorRenderer:
             return
         station = layout.STATION_BY_KEY[key]
         self.active_station = None
+        self.move_velocity = [0.0, 0.0]
         if station.level != self.level:
             # Najpierw drabinka; dalszą drogę gracz wybiera po zmianie poziomu.
             station = layout.STATION_BY_KEY["ladder_up" if self.level == 0 else "ladder_down"]
@@ -809,6 +811,7 @@ class SubmarineInteriorRenderer:
         end = tuple(float(value) for value in destination)
         self.path = []
         self.active_station = None
+        self.move_velocity = [0.0, 0.0]
         self.is_moving = True
         self.is_running = False
         self.ladder_transition = {
@@ -925,9 +928,11 @@ class SubmarineInteriorRenderer:
             self.hatch_target = 0.0
 
         if self.mode not in ("first", "deck") or self.active_station or self.inventory_open:
+            self.move_velocity = [0.0, 0.0]
             self.is_moving = False
             self.is_running = False
             return
+
         forward = (math.cos(self.yaw), math.sin(self.yaw))
         ahead = sum(key in pressed_keys for key in (arcade.key.W, arcade.key.UP)) - sum(
             key in pressed_keys for key in (arcade.key.S, arcade.key.DOWN))
@@ -935,21 +940,48 @@ class SubmarineInteriorRenderer:
             key in pressed_keys for key in (arcade.key.A, arcade.key.LEFT))
         dx = forward[0] * ahead - forward[1] * aside
         dz = forward[1] * ahead + forward[0] * aside
-        length = math.hypot(dx, dz)
-        moving = length > 1e-6 or bool(self.path)
-        self.is_running = moving and (
-            arcade.key.LSHIFT in pressed_keys or arcade.key.RSHIFT in pressed_keys
-        )
-        movement_speed = layout.RUN_SPEED if self.is_running else layout.WALK_SPEED
-        self.is_moving = moving
-        if moving:
-            self.walk_phase = (self.walk_phase + movement_speed * delta_time * 2.8) % math.tau
-        if length > 1e-6:
+        input_length = math.hypot(dx, dz)
+        wants_run = arcade.key.LSHIFT in pressed_keys or arcade.key.RSHIFT in pressed_keys
+        movement_speed = layout.RUN_SPEED if wants_run else layout.WALK_SPEED
+
+        # Ruch ma przyspieszenie i bezwładność. Puszczenie klawisza nie zatrzymuje
+        # postaci w jednej klatce, a zmiana kierunku nie powoduje natychmiastowego skoku.
+        old_x, old_z = self.position[0], self.position[2]
+        if input_length > 1e-6:
             self.path = []
-            step = movement_speed * delta_time / length
-            self._move(dx * step, dz * step)
+            target_velocity = (dx / input_length * movement_speed,
+                               dz / input_length * movement_speed)
+            self.move_velocity = list(layout.approach_velocity(
+                self.move_velocity, target_velocity, 18.0, delta_time
+            ))
+            self._move(self.move_velocity[0] * delta_time,
+                       self.move_velocity[1] * delta_time)
         elif self.path:
+            self.move_velocity = [0.0, 0.0]
             self._follow_path(movement_speed * delta_time)
+        else:
+            self.move_velocity = list(layout.approach_velocity(
+                self.move_velocity, (0.0, 0.0), 22.0, delta_time
+            ))
+            self._move(self.move_velocity[0] * delta_time,
+                       self.move_velocity[1] * delta_time)
+
+        travelled = math.hypot(self.position[0] - old_x, self.position[2] - old_z)
+        actual_speed = travelled / max(delta_time, 1e-6)
+        self.is_moving = travelled > 0.001
+        self.is_running = self.is_moving and actual_speed > (layout.WALK_SPEED + layout.RUN_SPEED) * 0.5
+        if self.is_moving:
+            # Jeden cykl kroku odpowiada około 1,65 m marszu. Animacja zależy
+            # od realnego przesunięcia, więc nie chodzi się w miejscu przy ścianie.
+            self.walk_phase = (self.walk_phase + travelled * math.tau / 1.65) % math.tau
+        if travelled <= 1e-5 and input_length > 1e-6:
+            # Nie kumuluj prędkości w ścianie; można od razu skręcić wzdłuż przeszkody.
+            self.move_velocity = [0.0, 0.0]
+        elif delta_time > 1e-6:
+            self.move_velocity = [
+                (self.position[0] - old_x) / delta_time,
+                (self.position[2] - old_z) / delta_time,
+            ]
 
     def _move(self, dx, dz):
         # Ten sam resolver kolizji działa w kadłubie, kiosku i na pokładzie.
