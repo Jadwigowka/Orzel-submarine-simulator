@@ -650,11 +650,13 @@ def _button(x, y, w, h, label, active=False, hover_amount=0.0):
     expand = 1.5 * amount
     left, right = x - expand, x + w + expand
     bottom, top = y - expand, y + h + expand
-    base = HOVER if active else BUTTON
-    color = tuple(
-        round(BUTTON[index] + (base[index] - BUTTON[index]) * amount)
-        for index in range(3)
-    ) + (base[3],)
+    if active:
+        color = HOVER
+    else:
+        color = tuple(
+            round(BUTTON[index] + (HOVER[index] - BUTTON[index]) * amount)
+            for index in range(3)
+        ) + (BUTTON[3],)
     outline = GOLD if amount > 0.05 else (85, 133, 148, 255)
     arcade.draw_lrbt_rectangle_filled(left, right, bottom, top, color)
     arcade.draw_lrbt_rectangle_outline(left, right, bottom, top, outline, 1 + int(amount))
