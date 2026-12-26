@@ -246,7 +246,8 @@ def _clear_leg(start, end):
     na które później wpłynąłby autopilot.
     """
     (x1, y1), (x2, y2) = mercator(*start), mercator(*end)
-    samples = max(2, int(max(abs(start[0] - end[0]) / SEA_GRID[2], abs(start[1] - end[1]) / SEA_GRID[3]) * FINE * 2))
+    # Maksymalny odstęp próbek 0,1 Mm — taki sam jak testy tras i mniejszy od komórki maski.
+    samples = max(2, math.ceil(distance_and_bearing(*start, *end)[0] * 10.0))
     for index in range(samples + 1):
         point = inverse_mercator(
             x1 + (x2 - x1) * index / samples,
