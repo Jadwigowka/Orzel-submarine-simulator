@@ -867,8 +867,9 @@ class SubmarineInteriorRenderer:
             self._begin_ladder_transition("first", 1, destination, duration=1.40, kind="climb_up")
             self._say("Wchodzisz po drabince do kiosku.", 3.0)
         else:
-            station = layout.STATION_BY_KEY["ladder_up"]
-            destination = (station.stand[0], layout.eye_y(0), station.stand[1])
+            # Po zejściu ustawiamy postać na osi wolnego korytarza.
+            # Sam punkt przy drabince leży za blisko kolumny peryskopu i blokuje marsz na dziób.
+            destination = (layout.SPAWN[0], layout.eye_y(0), layout.SPAWN[1])
             self._begin_ladder_transition("first", 0, destination, duration=1.40, kind="climb_down")
             self._say("Schodzisz po drabince do centrali.", 3.0)
 
