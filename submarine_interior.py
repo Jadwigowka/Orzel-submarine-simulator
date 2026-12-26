@@ -782,7 +782,7 @@ class SubmarineInteriorRenderer:
                     self._say("Otwierasz okrągły właz i zaczynasz wspinaczkę.", 4.0)
         elif key == "mines":
             self._say(ship_commands.execute(self.game_data, "mine_lay")[1], 5.0)
-        elif key == "periscope":
+        elif key in ("periscope", "combat_periscope"):
             self._say(ship_commands.execute(self.game_data, "periscope_toggle")[1], 5.0)
         elif self.mode == "cutaway":
             command = {"engines": "engine_toggle", "radio": "radio_toggle", "torpedoes": "tubes_arm"}.get(key)
