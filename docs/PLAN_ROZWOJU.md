@@ -52,6 +52,14 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [x] Potwierdzono, że `tests/test_interior_layout.py` obejmuje kolizje wyposażenia, przejścia w grodziach, drożność korytarza, dostępność stanowisk, kiosk, włazy oraz trasowanie po pokładzie.
 - [x] Sprawdzono najnowsze CI na `main` (commit `02caaeab8247705fa9b145e7d01c8819c8e71337`): workflow `Python tests` i `Python checks` zakończyły się powodzeniem; przeszły testy jednostkowe i kompilacja źródeł.
 
+**Aktualizacja automatycznych testów (26.12.2026):**
+- [x] PR #33 dodaje Xvfb, xauth i Mesa software rendering, aby uruchamiać testy GUI bez fizycznego monitora.
+- [x] Test B potwierdza zalewanie wyrzutni we wnętrzu bez otwierania menu portu.
+- [x] Test GUI potwierdza fizyczne przeładowanie torpedy przez marynarza i osobne zalanie po przeładowaniu.
+- [x] Test zejścia z kiosku uwzględnia bezpieczny punkt wejścia do korytarza.
+- [x] PR #45: 317 testów automatycznych zakończonych sukcesem; trasy Gdynia–Gdańsk, Scapa Flow, Świnoujście i Lizbona przechodzą kontrolę lądu.
+- [ ] PR #33 wymaga ponownego pełnego uruchomienia po scaleniu PR #45; bieżący przebieg na starej bazie main miał 315/316 testów zaliczonych, a jedyna pozostała awaria dotyczyła nawigacji.
+
 **Nadal wymaga ręcznego sprawdzenia w uruchomionej grze:**
 - [ ] Ręcznie sprawdzić przechodzenie między przedziałami, kolizje i interakcje.
 - [ ] Zweryfikować wejście do kiosku, sterowanie z jego wnętrza oraz wyjście na pokład.
