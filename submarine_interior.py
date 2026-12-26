@@ -684,8 +684,9 @@ class SubmarineInteriorRenderer:
             self._rotate_camera(dx, dy)
 
     def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
-        transitioning = (self.hatch_exit_pending or self.hatch_exit_remaining > 0.0
-                         or self.hatch_entry_pending or self.hatch_entry_remaining > 0.0)
+        transitioning = (self.ladder_transition is not None or self.hatch_exit_pending
+                         or self.hatch_exit_remaining > 0.0 or self.hatch_entry_pending
+                         or self.hatch_entry_remaining > 0.0)
         if not transitioning:
             self._rotate_camera(dx, dy)
 
@@ -726,6 +727,8 @@ class SubmarineInteriorRenderer:
 
     def go_to(self, key):
         """Prowadzi postać do stanowiska korytarzem, przez przejścia w grodziach."""
+        if self.ladder_transition is not None:
+            return
         station = layout.STATION_BY_KEY[key]
         self.active_station = None
         if station.level != self.level:
