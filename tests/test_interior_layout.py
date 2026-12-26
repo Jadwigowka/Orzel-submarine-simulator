@@ -75,6 +75,18 @@ class LayoutTests(unittest.TestCase):
             moved = any(layout.move(x, z, dx, dz, level) != (x, z) for dx, dz in ((.1, 0), (-.1, 0), (0, .1), (0, -.1)))
             self.assertTrue(moved)
 
+    def test_kiosk_and_battle_periscope_columns_block_walking(self):
+        self.assertFalse(layout.is_free(1.40, 0.88, level=0))
+        self.assertFalse(layout.is_free(1.40, 0.88, level=1))
+        self.assertTrue(layout.is_free(-0.10, 0.35, level=1))
+        self.assertIsNotNone(layout.STATION_BY_KEY["tower_helm"])
+        self.assertIsNotNone(layout.STATION_BY_KEY["combat_periscope"])
+
+    def test_deck_kiosk_and_gun_collisions_match_the_deck_geometry(self):
+        self.assertFalse(layout.is_free(0.60, 0.0, level=2))
+        self.assertFalse(layout.is_free(8.70, 0.0, level=2))
+        self.assertTrue(layout.is_free(8.05, -0.92, level=2))
+
     def test_player_inside_an_obstacle_is_released(self):
         for solid in layout.FURNITURE:
             x, z = layout.nearest_free((solid.x0 + solid.x1) / 2, (solid.z0 + solid.z1) / 2, solid.level)
