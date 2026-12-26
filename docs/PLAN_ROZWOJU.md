@@ -71,7 +71,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 ### 3. Załoga i obsługa urządzeń
 - [ ] Rozbudować ruch marynarzy po okręcie i omijanie przeszkód.
-- [ ] Dodać fizyczną obsługę ręcznego przeładowania torped: marynarze pobierają torpedę z magazynu i przenoszą ją do wyrzutni.
+- [x] Dodać fizyczną obsługę ręcznego przeładowania torped: przydzielony marynarz idzie do magazynu, podnosi torpedę i przenosi ją do wyrzutni; stan amunicji zmienia się dopiero po zakończeniu animacji.
 - [ ] Dodać przydzielanie marynarzy do obsługi działa pokładowego.
 - [ ] Marynarze powinni dojść do stanowiska działa, zająć pozycje i wykonywać czynności obsługowe.
 - [ ] Dopracować przydziały stanowisk, rozkazy i współpracę załogi podczas alarmów.
