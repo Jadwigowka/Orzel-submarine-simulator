@@ -471,6 +471,27 @@ def distance_and_bearing(lat1, lon1, lat2, lon2):
     return distance, bearing
 
 
+def within_port_safe_zone(data, radius_nm=1.5):
+    """Czy okręt znajduje się w osłonie dowolnego znanego portu lub bazy.
+
+    W odróżnieniu od port_distance(), ta funkcja używa współrzędnych globalnych,
+    więc działa także w Scapa Flow po wypłynięciu z Gdyni. Stary zapis bez
+    geolokacji zachowuje dotychczasową ochronę wokół lokalnego początku akwenu.
+    """
+    try:
+        latitude = float(getattr(data, "world_latitude", None))
+        longitude = float(getattr(data, "world_longitude", None))
+        radius = float(radius_nm)
+    except (TypeError, ValueError, OverflowError):
+        return math.hypot(float(data.position_x_nm), float(data.position_y_nm)) <= radius_nm
+    if not all(math.isfinite(value) for value in (latitude, longitude, radius)) or radius < 0:
+        return False
+    return any(
+        distance_and_bearing(latitude, longitude, port_lat, port_lon)[0] <= radius
+        for port_lat, port_lon, _country in PORTS.values()
+    )
+
+
 def rhumb_bearing(lat1, lon1, lat2, lon2):
     """Stały kurs do celu: prosta na mapie Merkatora, ta sama, którą sprawdza sea_route."""
     (x1, y1), (x2, y2) = mercator(lat1, lon1), mercator(lat2, lon2)
