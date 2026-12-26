@@ -12,6 +12,7 @@ from game_core import compass_degrees
 from periscope import contact_type_known
 from world_map import (MAP_DIR, PORTS, distance_and_bearing, inverse_mercator, is_sea, local_to_world, mercator,
                        naval_bases_for_campaign, sea_route)
+from chart_geometry import aircraft_symbol_segments
 
 LEFT, RIGHT, BOTTOM, TOP = 20, 1260, 104, 640
 MIN_SCALE, MAX_SCALE = float(RIGHT - LEFT), 1_200_000.0
@@ -21,47 +22,6 @@ FACTION_COLORS = {"ALLIED": (105, 205, 255, 255), "AXIS": (235, 125, 105, 255),
 MAJOR = ("Gdynia", "Scapa Flow", "Kiel", "Wilhelmshaven", "Rosyth", "Brest", "Gibraltar", "Malta", "Aleksandria",
          "Narvik", "Bergen", "Plymouth", "Kronsztad", "Trondheim", "Bordeaux", "Konstanca", "Tallinn", "Tarent")
 TEXT, MUTED, GOLD = (235, 246, 248, 255), (177, 204, 211, 255), (255, 220, 145, 255)
-
-
-def aircraft_symbol_segments(x, y, course_degrees, size=10.0):
-    """Zwraca trzy odcinki sylwetki samolotu; kurs 0° oznacza północ."""
-    values = (float(x), float(y), float(course_degrees), float(size))
-    if not all(math.isfinite(value) for value in values) or size <= 0:
-        return ()
-    x, y, course_degrees, size = values
-    angle = math.radians(course_degrees % 360.0)
-    forward = (math.sin(angle), math.cos(angle))
-    lateral = (math.cos(angle), -math.sin(angle))
-
-    nose = (x + forward[0] * size, y + forward[1] * size)
-    tail = (x - forward[0] * size * 0.72, y - forward[1] * size * 0.72)
-    wing_center = (x - forward[0] * size * 0.08, y - forward[1] * size * 0.08)
-    wing_a = (wing_center[0] + lateral[0] * size * 0.86,
-              wing_center[1] + lateral[1] * size * 0.86)
-    wing_b = (wing_center[0] - lateral[0] * size * 0.86,
-              wing_center[1] - lateral[1] * size * 0.86)
-    tail_center = (x - forward[0] * size * 0.58, y - forward[1] * size * 0.58)
-    tail_a = (tail_center[0] + lateral[0] * size * 0.30,
-              tail_center[1] + lateral[1] * size * 0.30)
-    tail_b = (tail_center[0] - lateral[0] * size * 0.30,
-              tail_center[1] - lateral[1] * size * 0.30)
-    return ((nose, tail), (wing_a, wing_b), (tail_a, tail_b))
-
-VERTEX = """#version 330
-uniform WindowBlock { mat4 projection; mat4 view; } window;
-uniform vec2 center;
-uniform vec2 origin;
-uniform float scale;
-in vec2 in_position;
-void main() {
-    gl_Position = window.projection * window.view * vec4((in_position - center) * scale + origin, 0.0, 1.0);
-}
-"""
-FRAGMENT = """#version 330
-uniform vec4 tint;
-out vec4 fragColor;
-void main() { fragColor = tint; }
-"""
 
 
 class ChartView:
