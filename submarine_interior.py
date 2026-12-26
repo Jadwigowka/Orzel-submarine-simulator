@@ -759,6 +759,18 @@ class SubmarineInteriorRenderer:
             speed_factor = min(1.0, float(getattr(self.game_data, "speed_level", 0)) / 4.0)
             self.deck_roll_phase += delta_time * (1.3 + speed_factor * 2.0)
 
+        # Pokrywa obraca się przed ruchem postaci.
+        if self.hatch_angle < self.hatch_target:
+            self.hatch_angle = min(self.hatch_target, self.hatch_angle + delta_time * 2.8)
+        elif self.hatch_angle > self.hatch_target:
+            self.hatch_angle = max(self.hatch_target, self.hatch_angle - delta_time * 2.2)
+        if self.hatch_exit_pending and self.hatch_angle >= math.pi / 2 - 0.01:
+            self.hatch_exit_pending = False
+            self.hatch_exit_remaining = self.hatch_exit_duration
+        if self.hatch_entry_pending and self.hatch_angle >= math.pi / 2 - 0.01:
+            self.hatch_entry_pending = False
+            self.hatch_entry_remaining = 1.15
+
         # Animacja wspinania przez właz. Kamera unosi się ponad kiosk, po czym
         # widok gry przełącza gracza na pokład; podczas ruchu dodajemy lekkie kołysanie.
         if self.hatch_exit_remaining > 0.0:
@@ -778,11 +790,27 @@ class SubmarineInteriorRenderer:
                 self.request = "deck"
             return
 
+        if self.hatch_entry_remaining > 0.0:
+            self.hatch_entry_remaining = max(0.0, self.hatch_entry_remaining - delta_time)
+            progress = 1.0 - self.hatch_entry_remaining / 1.15
+            eased = progress * progress * (3.0 - 2.0 * progress)
+            self.position[1] = 1.95 + 2.15 * eased
+            if self.hatch_entry_remaining <= 0.0:
+                self.hatch_target = 0.0
+                self.request = "enter_submarine"
+            return
+
         if self.deck_entry_remaining > 0.0:
             self.deck_entry_remaining = max(0.0, self.deck_entry_remaining - delta_time)
             progress = 1.0 - self.deck_entry_remaining / 0.45
             eased = progress * progress * (3.0 - 2.0 * progress)
             self.position[1] = 2.65 - 0.70 * eased
+
+        if self.mode == "deck" and math.dist((self.position[0], self.position[2]), (0.60, -1.38)) > 1.15:
+            self.hatch_target = 0.0
+        elif self.mode == "first" and self.level == 1 and math.dist(
+                (self.position[0], self.position[2]), (0.60, -0.62)) > 1.15:
+            self.hatch_target = 0.0
 
         if self.mode not in ("first", "deck") or self.active_station or self.inventory_open:
             self.is_moving = False
