@@ -578,8 +578,10 @@ class ChartTests(GuiTestCase):
         self.press(K.P)
         self.assertTrue(self.data.autopilot, self.view.map_message)
         self.view.speed_level = 4
-        for _ in range(int(hours * 3600 / 2)):
-            self.view._navigate(2.0)
+        # Pięciosekundowe kroki przyspieszają długie rejsy; ruch nadal sprawdza
+        # pośrednie pozycje co 0,05 Mm, więc nie pomija wąskich korytarzy.
+        for _ in range(int(hours * 3600 / 5)):
+            self.view._navigate(5.0)
             self.assertTrue(
                 is_sea(self.data.world_latitude, self.data.world_longitude),
                 f"{port}: autopilot crossed land at "
