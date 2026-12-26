@@ -267,7 +267,8 @@ def _cell_point(cell):
     latitude, longitude = _cell_center(cell)
     offsets = [(i + 0.5) / FINE - 0.5 for i in range(FINE)]
     options = [(a * a + b * b, latitude + a * SEA_GRID[2], longitude + b * SEA_GRID[3]) for a in offsets for b in offsets]
-    return next(((lat, lon) for _, lat, lon in sorted(options) if is_sea(lat, lon)), None)
+    # Środek jest tylko punktem orientacyjnym dla planera makro; dokładny A* go nie używa.
+    return next(((lat, lon) for _, lat, lon in sorted(options) if is_sea(lat, lon)), (latitude, longitude))
 
 
 def _nearest_sea_cell(position, limit=6):
@@ -279,7 +280,7 @@ def _nearest_sea_cell(position, limit=6):
         for column in range(max(0, cell[1] - limit), min(cols, cell[1] + limit + 1)):
             if cells[row * cols + column]:
                 point = _cell_point((row, column))
-                if point is None:
+                if not is_sea(*point):
                     continue
                 distance = distance_and_bearing(*position, *point)[0]
                 if best is None or distance < best[0]:
@@ -371,8 +372,6 @@ def _coarse_route_cells(start, goal):
         done.add(node)
         row, column = divmod(node, cols)
         current_point = _cell_point((row, column))
-        if current_point is None:
-            continue
         width = widths[row]
         diagonal = math.hypot(width, dy)
         for next_row, next_column, step in (
@@ -386,8 +385,6 @@ def _coarse_route_cells(start, goal):
             if not cells[neighbour]:
                 continue
             next_point = _cell_point((next_row, next_column))
-            if next_point is None:
-                continue
             if cells[neighbour] == 1 and cells[node] == 1:
                 cost = costs[node] + step
             else:
