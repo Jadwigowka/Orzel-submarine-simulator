@@ -119,6 +119,12 @@ class ShipCommandTests(unittest.TestCase):
         self.assertEqual(self.data.ballast_forward_target, 100.0)
         self.assertEqual(self.data.ballast_aft_target, 0.0)
 
+    def test_both_ballast_targets_move_together(self):
+        execute(self.data, "ballast_forward_step", 20)
+        execute(self.data, "ballast_aft_step", 5)
+        execute(self.data, "ballast_both_step", 2)
+        self.assertEqual(self.data.ballast_forward_target, 22.0)
+        self.assertEqual(self.data.ballast_aft_target, 7.0)
     def test_autopilot_requires_route_and_engines(self):
         self.assertFalse(execute(self.data, "autopilot_toggle")[0])
         self.data.campaign_state["navigation_route"] = [{"latitude": 55.0, "longitude": 19.0, "name": "A"}]
