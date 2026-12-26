@@ -289,14 +289,12 @@ def _clear_leg(start, end):
     morze. Gruba klasyfikacja komórki nie może ukryć wąskiego cypla lub mierzei,
     na które później wpłynąłby autopilot.
     """
-    (x1, y1), (x2, y2) = mercator(*start), mercator(*end)
-    # Maksymalny odstęp próbek 0,1 Mm — taki sam jak testy tras i mniejszy od komórki maski.
-    samples = max(2, math.ceil(distance_and_bearing(*start, *end)[0] * 10.0))
+    # Planer musi sprawdzać ten sam tor, którym porusza się okręt w advance_navigation().
+    # Ruch jest liczony po wielkim kole, nie po prostej na mapie Merkatora.
+    distance, bearing = distance_and_bearing(*start, *end)
+    samples = max(2, math.ceil(distance * 10.0))  # maksymalnie 0,1 Mm między próbkami
     for index in range(samples + 1):
-        point = inverse_mercator(
-            x1 + (x2 - x1) * index / samples,
-            y1 + (y2 - y1) * index / samples,
-        )
+        point = advance_position(*start, bearing, distance * index / samples)
         if not is_sea(*point):
             return False
     return True
