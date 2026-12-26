@@ -1227,6 +1227,9 @@ class GameView(arcade.View):
             if symbol in (arcade.key.ESCAPE, arcade.key.F):
                 interior.leave_station()
                 self.pressed_keys.clear()
+            elif interior.active_station == "combat_periscope" and symbol == arcade.key.P:
+                # Peryskop bojowy uruchamia widok optyczny z poziomu jego stanowiska.
+                self._enter_periscope()
             elif interior.active_station in ("navigation", "tower_helm") and symbol in self.TURN_KEYS:
                 self._steer_by_hand(symbol)
             elif symbol in self.STATION_KEYS[interior.active_station]:
