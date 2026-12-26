@@ -41,3 +41,17 @@ uniform vec4 tint;
 out vec4 fragColor;
 void main() { fragColor = tint; }
 """
+
+
+def visible_chart_contacts(contacts):
+    """Filtruj ruch na mapie: własne/przyjazne oraz wykryte, bez zatopionych."""
+    visible = []
+    for contact in contacts if isinstance(contacts, (list, tuple)) else ():
+        if not isinstance(contact, dict) or contact.get("sunk"):
+            continue
+        faction = str(contact.get("faction", "")).upper()
+        friendly = bool(contact.get("friendly")) or faction in {"ALLIED", "FRIENDLY"}
+        if friendly or bool(contact.get("detected")):
+            visible.append(contact)
+    return tuple(visible)
+
