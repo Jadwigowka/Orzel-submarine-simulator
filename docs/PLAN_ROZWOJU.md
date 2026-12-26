@@ -79,6 +79,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [x] Potwierdzić historyczną obsługę hydrofonów przez marynarzy-podsłuchowców.
 - [x] Znaleźć reprodukcję oryginalnego planu ogólnego „GENERAL ARRANGEMENT ORZEL-SEP Z25” w publikacji IPN.
 - [x] Audytować istniejącą procedurę przeładunku torped jako wzorzec przyszłego systemu zadań załogi i opisać kontrakt architektoniczny.
+- [x] Powiązać projekt systemu zadań z istniejącym Z-14 i potwierdzić, że Z-12 (ręczny przeładunek torped) pozostaje zakończony.
 - [ ] Zweryfikować mapowanie obecnego petty_battery na historyczny przedział pomocniczy lub przedni akumulatorowy oraz zaplanować brakujące przedziały pomocniczy, przedni akumulatorowy i rufowy torpedowy na podstawie czytelnego planu.
 - [x] Znaleźć dodatkową fotografię planu technicznego z zasobów prezentowanych przez Muzeum Marynarki Wojennej; odczytać ogólne etykiety zbiorników bez przypisywania im niezweryfikowanych pojemności.
 - [ ] Odczytać z planu w wysokiej rozdzielczości numery, położenie i przeznaczenie zbiorników.
