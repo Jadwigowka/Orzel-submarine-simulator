@@ -72,12 +72,13 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 **STATUS: IN PROGRESS — rozpoczęto 26.12.2026.** Śledzenie zadania: [GitHub Issue #11](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/11).
 
-- [ ] Porównać organizację wnętrza, stanowiska, interakcje i animacje.
-- [ ] Przeanalizować procedury załogi: torpedy, działo, awarie i alarmy.
-- [ ] Porównać nawigację, peryskop, sonar, wykrywanie i walkę.
-- [ ] Przeanalizować kampanię, porty, zaopatrzenie i uszkodzenia.
-- [ ] Ocenić GUI, panele kontekstowe, animacje i informację zwrotną.
-- [ ] Sporządzić listę różnic UBOAT–Orzeł, priorytety wdrożenia i zależności.
+- [x] Wykonać wstępne porównanie publicznych materiałów UBOAT z aktualnymi modułami Orła.
+- [x] Spisać istniejące mechaniki, luki i zależności techniczne.
+- [ ] Zweryfikować historyczne dane dla Orła dotyczące balastu, trymu i hydrofonu.
+- [ ] Uzupełnić porównanie po analizie konkretnych materiałów z rozgrywki.
+- [ ] Uzgodnić priorytety wdrożenia i dodać zaakceptowane zadania do planu.
+
+**Raport roboczy:** [ANALIZA_UBOAT.md](ANALIZA_UBOAT.md).
 
 **Zasada:** UBOAT jest wzorcem funkcjonalnym i jakościowym. Nie kopiujemy jego kodu ani assetów. Zachowujemy Python + Arcade 3.3.3, działające mechaniki Orła i obecny priorytet stabilizacji; multiplayer pozostaje na końcu.
 
