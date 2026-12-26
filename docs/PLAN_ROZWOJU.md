@@ -124,7 +124,7 @@
 
 **Gałąź:** `fix/audyt-stabilizacja`  
 **PR:** [#3 — Audyt i stabilizacja](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/3), otwarty i niescalony.  
-**Ostatni potwierdzony commit funkcjonalny:** `02669e28c7f2e68dda06985a7ce60f2fa8f18581`.
+**Ostatni potwierdzony commit funkcjonalny:** `19a306b1e1a0a2ffed9e8c77c5fd44fd92e78b04`.
 
 ### Ostatnio wykonane
 - [x] Samoloty patrolowe mają model 3D i własny symbol na mapie taktycznej z kursem.
@@ -140,11 +140,12 @@
 - [x] Dodano testy symboli samolotów, widoczności kontaktów, geometrii uszkodzeń, cofania i ochrony portów.
 
 ### Automatyczna kontrola jakości
-- **289 testów uruchomionych, 38 pominiętych** z powodu braku środowiska graficznego.
+- **290 testów uruchomionych, 39 pominiętych** z powodu braku środowiska graficznego.
 - Pozostałe testy zakończyły się sukcesem.
 - Kontrola składni i kompilacja plików Python zakończyły się sukcesem.
 - Ostatni commit gałęzi został porównany z pobranym SHA: gałąź jest aktualna.
 - Testy CI nie potwierdzają działania grafiki OpenGL, przechwytywania myszy ani animacji w rzeczywistym oknie.
+- Dodany test klikalnych przycisków peryskopu jest w grupie testów okienkowych i został pominięty w CI bez ekranu.
 
 ### Nadal niezweryfikowane w runtime
 - Wejście do kiosku, przechodzenie po drabince i wyjście na pokład.
