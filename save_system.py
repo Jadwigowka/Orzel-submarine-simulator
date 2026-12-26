@@ -145,6 +145,13 @@ def to_dict(data: GameData) -> dict[str, Any]:
         "flooding_percent": float(data.flooding_percent),
         "crew_morale": float(data.crew_morale),
         "ballast_level": float(data.ballast_level),
+        "ballast_forward": float(data.ballast_forward),
+        "ballast_aft": float(data.ballast_aft),
+        "ballast_forward_target": float(data.ballast_forward_target),
+        "ballast_aft_target": float(data.ballast_aft_target),
+        "ballast_fast_dive": bool(data.ballast_fast_dive),
+        "ballast_emergency_blow": bool(data.ballast_emergency_blow),
+        "compressed_air_percent": float(data.compressed_air_percent),
         "electric_motor": bool(data.electric_motor),
         "sonar_mode": data.sonar_mode,
         "sonar_contacts": data.sonar_contacts,
@@ -269,12 +276,57 @@ def from_dict(payload: Any) -> GameData:
     )
     data.interior_systems = clean_systems
     for field in ("fuel_percent", "battery_percent", "oxygen_percent",
-                  "hull_integrity", "flooding_percent", "crew_morale", "ballast_level"):
-        default = 0 if field in {"flooding_percent", "ballast_level"} else 100
+                  "hull_integrity", "flooding_percent", "crew_morale"):
+        default = 0 if field == "flooding_percent" else 100
         value = _finite_number(payload.get(field, default), field)
         if not 0 <= value <= 100:
             raise SaveError(f"Pole {field} musi mieścić się w zakresie 0–100.")
         setattr(data, field, value)
+    actual_fields = ("ballast_forward", "ballast_aft")
+    target_fields = ("ballast_forward_target", "ballast_aft_target")
+    has_actual = [field in payload for field in actual_fields]
+    has_targets = [field in payload for field in target_fields]
+    if any(has_actual) and not all(has_actual):
+        raise SaveError("Zapis aktualnych poziomów zbiorników jest niekompletny.")
+    if any(has_targets) and not all(has_targets):
+        raise SaveError("Zapis nastaw zbiorników jest niekompletny.")
+    if any(has_targets) and not all(has_actual):
+        raise SaveError("Zapis zawiera nastawy zbiorników bez aktualnych poziomów.")
+    if all(has_actual):
+        for field in actual_fields:
+            value = _finite_number(payload[field], field)
+            if not 0 <= value <= 100:
+                raise SaveError(f"Pole {field} musi mieścić się w zakresie 0–100.")
+            setattr(data, field, value)
+        if all(has_targets):
+            for field in target_fields:
+                value = _finite_number(payload[field], field)
+                if not 0 <= value <= 100:
+                    raise SaveError(f"Pole {field} musi mieścić się w zakresie 0–100.")
+                setattr(data, field, value)
+        else:
+            # Zgodność z pośrednim formatem: dwa rzeczywiste poziomy bez nastaw.
+            data.ballast_forward_target = data.ballast_forward
+            data.ballast_aft_target = data.ballast_aft
+    else:
+        # Migracja starego formatu: poziom docelowy staje się poziomem początkowym.
+        legacy_level = _finite_number(payload.get("ballast_level", 0.0), "ballast_level")
+        if not 0 <= legacy_level <= 100:
+            raise SaveError("Pole ballast_level musi mieścić się w zakresie 0–100.")
+        data.ballast_forward = legacy_level
+        data.ballast_aft = legacy_level
+        data.ballast_level = legacy_level
+    for field in ("ballast_fast_dive", "ballast_emergency_blow"):
+        value = payload.get(field, False)
+        if not isinstance(value, bool):
+            raise SaveError(f"Pole {field} musi być wartością logiczną.")
+        setattr(data, field, value)
+    air = _finite_number(payload.get("compressed_air_percent", 100.0), "compressed_air_percent")
+    if not 0 <= air <= 100:
+        raise SaveError("Pole compressed_air_percent musi mieścić się w zakresie 0–100.")
+    data.compressed_air_percent = air
+    if data.ballast_fast_dive and data.ballast_emergency_blow:
+        raise SaveError("Nie można jednocześnie wykonywać szybkiego zanurzenia i awaryjnego przedmuchu.")
     electric_motor = payload.get("electric_motor", False)
     if not isinstance(electric_motor, bool):
         raise SaveError("Nieprawidłowy tryb napędu.")
