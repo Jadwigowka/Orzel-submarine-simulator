@@ -7,11 +7,13 @@ stanowisko nie może robić czegoś innego niż skrót klawiszowy.
 from __future__ import annotations
 
 from campaign_management import field_repair, treat_crew
-from game_core import (GameData, fire_deck_gun, fire_torpedo, fire_torpedo_straight, select_sonar_target, set_engine_state,
+from game_core import (GameData, fire_deck_gun, fire_torpedo, fire_torpedo_straight, intercept_solution, select_sonar_target, set_engine_state,
                        set_propulsion_mode, set_sonar_mode, trigger_active_sonar)
 from mine_warfare import deploy_minefield
 from world_map import PORTS
 from ship_inventory import equip_vis, fire_vis, holster_weapon, reload_vis
+from torpedo_system import (consume_torpedo_tube, flood_torpedo_tubes, ready_torpedo,
+                             reload_torpedo, tube_status)
 
 DEPTH_STEP_METERS = 1.0
 
@@ -82,10 +84,19 @@ def _tubes_arm(data, _):
     if systems["torpedoes"] == "UZBROJONE":
         systems["torpedoes"] = "ZABEZPIECZONE"
         return True, "Wyrzutnie zabezpieczone."
-    if data.torpedos_in_magazine <= 0:
-        return False, "Magazyn torped jest pusty. Nie można uzbroić wyrzutni."
+    status = tube_status(data)
+    if status["flooded"] <= 0:
+        return False, "Najpierw załaduj torpedę i zalej wyrzutnię (R, potem F)."
     systems["torpedoes"] = "UZBROJONE"
-    return True, "Wyrzutnie uzbrojone."
+    return True, "Wyrzutnie uzbrojone. Sprawdź sektor i odpal torpedę."
+
+
+def _tubes_flood(data, launcher):
+    return flood_torpedo_tubes(data, launcher)
+
+
+def _torpedo_reload(data, launcher):
+    return reload_torpedo(data, launcher)
 
 
 def _torpedo_fire(data, launcher=None):
@@ -97,12 +108,25 @@ def _torpedo_fire(data, launcher=None):
          and item.get("detected") and not item.get("sunk", False)),
         None,
     )
+    if launcher is None:
+        if selected_contact is not None:
+            solution = intercept_solution(data, selected_contact)
+            if solution is None:
+                return False, "NIE MOŻNA WYZNACZYĆ KURSU TORPEDY."
+            relative = (solution[0] - data.heading_degrees + 180.0) % 360.0 - 180.0
+            launcher = "DZIÓB" if abs(relative) <= 70.0 else "RUFA" if abs(relative) >= 110.0 else None
+            if launcher is None:
+                return False, "CEL POZA SEKTORAMI WYRZUTNI."
+        else:
+            launcher = "DZIÓB" if ready_torpedo(data, "DZIÓB") else "RUFA"
+    if not ready_torpedo(data, launcher):
+        return False, f"Wyrzutnia {'rufowa' if launcher == 'RUFA' else 'dziobowa'} nie jest załadowana i zalana. Użyj R, a potem F."
     if selected_contact is None:
         fired = fire_torpedo_straight(data, launcher_preference=launcher)
     else:
         fired = fire_torpedo(data, launcher_preference=launcher)
-    if data.torpedos_in_magazine <= 0:
-        data.interior_systems["torpedoes"] = "ZABEZPIECZONE"
+    if fired:
+        consume_torpedo_tube(data, launcher)
     return fired, data.last_torpedo_message
 
 
@@ -172,6 +196,10 @@ COMMANDS = {
     "sonar_ping": _sonar_ping,
     "target_next": _target_next,
     "tubes_arm": _tubes_arm,
+    "tubes_flood_forward": lambda data, _: _tubes_flood(data, "DZIÓB"),
+    "tubes_flood_aft": lambda data, _: _tubes_flood(data, "RUFA"),
+    "torpedo_reload_forward": lambda data, _: _torpedo_reload(data, "DZIÓB"),
+    "torpedo_reload_aft": lambda data, _: _torpedo_reload(data, "RUFA"),
     "torpedo_fire": _torpedo_fire,
     "torpedo_fire_forward": lambda data, _: _torpedo_fire(data, "DZIÓB"),
     "torpedo_fire_aft": lambda data, _: _torpedo_fire(data, "RUFA"),
@@ -194,8 +222,8 @@ STATION_COMMANDS = {
     "navigation": {"telegraph", "telegraph_step", "depth_step", "autopilot_toggle", "reverse_toggle"},
     "engines": {"engine_toggle", "propulsion_toggle", "telegraph", "telegraph_step", "reverse_toggle"},
     "sonar": {"sonar_toggle", "sonar_ping", "target_next"},
-    "torpedoes": {"tubes_arm", "torpedo_fire_forward", "target_next"},
-    "torpedoes_aft": {"tubes_arm", "torpedo_fire_aft", "target_next"},
+    "torpedoes": {"tubes_arm", "tubes_flood_forward", "torpedo_reload_forward", "torpedo_fire_forward", "target_next"},
+    "torpedoes_aft": {"tubes_arm", "tubes_flood_aft", "torpedo_reload_aft", "torpedo_fire_aft", "target_next"},
     "deck_gun": {"gun_aim", "gun_elevation", "gun_fire", "target_next"},
     "periscope": {"periscope_toggle", "target_next", "torpedo_fire"},
     "radio": {"radio_toggle"},
