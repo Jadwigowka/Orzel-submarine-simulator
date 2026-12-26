@@ -1,7 +1,7 @@
-import unittest
+import math\nimport unittest
 
 from game_core import GameData
-from world_map import (PORTS, _cell, _clear_leg, advance_position, distance_and_bearing, is_sea,
+from world_map import (PORTS, _cell, _clear_leg, advance_position, advance_rhumb_position, distance_and_bearing, is_sea,
                        port_position, sea_route, within_port_safe_zone)
 
 
@@ -29,10 +29,12 @@ class WorldMapTests(unittest.TestCase):
             points = [start, *route]
             for segment_index, (first, second) in enumerate(zip(points, points[1:])):
                 self.assertTrue(_clear_leg(first, second), (destination, segment_index, first, second))
-                distance, bearing = distance_and_bearing(*first, *second)
-                steps = max(1, int(distance / 0.1))
+                distance, _bearing = distance_and_bearing(*first, *second)
+                from world_map import rhumb_bearing
+                bearing = rhumb_bearing(*first, *second)
+                steps = max(1, math.ceil(distance / 0.05))
                 for step in range(1, steps + 1):
-                    latitude, longitude = advance_position(
+                    latitude, longitude = advance_rhumb_position(
                         *first, bearing, distance * step / steps
                     )
                     self.assertTrue(
