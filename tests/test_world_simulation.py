@@ -1,3 +1,5 @@
+import math
+import random
 import unittest
 
 from game_core import GameData, set_engine_state
@@ -56,6 +58,41 @@ class WorldSimulationTests(unittest.TestCase):
         report = world_report(self.data)
         self.assertIn("weather", report)
         self.assertIn("air_patrols_detected", report)
+
+    def test_detected_air_patrol_creates_two_moving_aircraft(self):
+        self.data.game_minutes = 12 * 60
+        self.data.position_x_nm = 10.0
+        self.data.position_y_nm = 0.0
+        self.data.depth = 0.0
+        chance = 0.35 + 18.0 / 80.0
+        seed = next(
+            value for value in range(10000)
+            if (lambda rng: (rng.uniform(70.0, 130.0), rng.random())[1] < chance)(
+                random.Random(f"{value}:air:1")
+            )
+        )
+        self.data.campaign_state["world"] = {
+            "weather": "clear", "weather_remaining": 35.0,
+            "engine_temperature": 25.0, "noise_level": 0.0,
+            "visibility_nm": 18.0, "sea_state": 1,
+            "day_phase": "day", "active_watch": "Wachta VI",
+            "watch_remaining": 240.0, "air_patrol_remaining": 0.01,
+            "air_alert": 0.0, "incident_remaining": 100.0,
+            "overheat_log_remaining": 0.0, "air_patrols_evaded": 0,
+            "air_patrols_detected": 0, "journal": [], "events": 0,
+            "daylight": 1.0, "seed": seed, "aircraft_patrols": [],
+        }
+        advance_world(self.data, 1.0)
+        planes = self.data.campaign_state["world"]["aircraft_patrols"]
+        self.assertEqual(len(planes), 2)
+        self.assertGreater(self.data.campaign_state["world"]["air_alert"], 0)
+        before = [math.hypot(p["x_nm"] - self.data.position_x_nm,
+                             p["y_nm"] - self.data.position_y_nm) for p in planes]
+        advance_world(self.data, 1.0)
+        after = [math.hypot(p["x_nm"] - self.data.position_x_nm,
+                            p["y_nm"] - self.data.position_y_nm)
+                 for p in self.data.campaign_state["world"]["aircraft_patrols"]]
+        self.assertTrue(all(b < a for a, b in zip(before, after)))
 
     def test_fog_is_more_likely_at_dawn_than_during_day(self):
         dawn_weights = weather_weights(6)
