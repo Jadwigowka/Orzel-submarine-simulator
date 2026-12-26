@@ -426,11 +426,19 @@ def advance_systems(data: GameData, delta_time: float) -> None:
         hydraulic_integrity = float(maintenance.get("Hydraulika", 100.0)) if maintenance else 100.0
     except (TypeError, ValueError):
         hydraulic_integrity = 0.0
-    if hydraulic_integrity <= 0.0 and not data.ballast_emergency_blow:
+    diesel_hydraulic_power = (
+        not submerged and engines_running and not data.electric_motor and data.fuel_percent > 0.0
+    )
+    hydraulic_power_available = data.battery_percent > 0.0 or diesel_hydraulic_power
+    if (hydraulic_integrity <= 0.0 or not hydraulic_power_available) and not data.ballast_emergency_blow:
         data.ballast_forward_target = data.ballast_forward
         data.ballast_aft_target = data.ballast_aft
         data.ballast_fast_dive = False
-        data.last_system_warning = "AWARIA HYDRAULIKI — ZWYKŁE STEROWANIE BALASTEM NIEDOSTĘPNE"
+        data.last_system_warning = (
+            "AWARIA HYDRAULIKI — ZWYKŁE STEROWANIE BALASTEM NIEDOSTĘPNE"
+            if hydraulic_integrity <= 0.0 else
+            "BRAK ZASILANIA HYDRAULIKI — BALASTOWANIE ZATRZYMANE"
+        )
     before_ballast = (data.ballast_forward, data.ballast_aft)
     emergency_blow_active = data.ballast_emergency_blow
     advance_tanks(data, delta_time)
