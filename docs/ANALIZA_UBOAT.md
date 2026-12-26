@@ -274,3 +274,44 @@ Obecne `_ADJACENT` tworzy prosty łańcuch z kolejności `COMPARTMENT_KEYS`. `co
 6. testy starych zapisów, przepływu wody, uszkodzeń, napraw i obliczania agregatów.
 
 Do czasu przygotowania tego kontraktu obecny model sześciu sekcji pozostaje nietknięty.
+
+
+## 10. Dalsza weryfikacja dokumentacji konstrukcyjnej i balastu
+
+### 10.1 Oryginalny plan ogólny IPN
+
+IPN udostępnia reprodukcję oryginalnego rysunku „GENERAL ARRANGEMENT ORZEL-SEP Z25”, opracowanego przez N.V. Nederlandsche Vereenigde Scheepsbouw-Bureaux. Rysunek jest opisany jako światłokopia planu wykonanego w Holandii pod koniec lat 30. i obejmuje:
+- przekrój podłużny z pomieszczeniami, wyposażeniem i zbiornikami;
+- rzut wnętrza z granicami przedziałów i urządzeniami;
+- rzut zewnętrzny okrętu z pokładem i wyposażeniem.
+
+Źródło: IPN, broszura *ORP Orzeł*, strony 42–43 publikacji (sekcja planu ogólnego): https://edukacja.ipn.gov.pl/download/210/539507/ORPOrzelBROSZApoprawionaPL.pdf
+
+To jest najlepszy znaleziony dotąd materiał do dalszego odtworzenia rozmieszczenia. Sam opis OCR nie wystarcza do odczytania wszystkich numerów zbiorników i legendy; potrzebna jest analiza obrazu planu w wysokiej rozdzielczości albo dostęp do oryginału w Muzeum Marynarki Wojennej. Nie należy traktować ogólnego planu jako kompletnego schematu instalacji hydraulicznej.
+
+### 10.2 Wstępne pojemności zbiorników — dane niepotwierdzone pierwotnym planem
+
+Portal Dobroni publikuje zestawienie pojemności przypisywane ORP „Orzeł”:
+- zbiorniki balastowe I–V: 65; 66; 64,5; 55; 50,5 m³;
+- zbiorniki szybkiego zanurzenia: dziób 4 m³, śródokręcie 10 m³;
+- zbiorniki trymowe: dziób 15 m³, rufa 10,5 m³;
+- zbiorniki regulacyjne: prawy i lewy, pojemność podana jako 25 m³ (nie jest jasne, czy dla każdego, czy łącznie);
+- zbiorniki kompensacyjne torpedowe: dziób 8 m³, rufa 7,7 m³.
+
+Źródło wtórne: https://dobroni.pl/artykul/orp-orzel-n565721.amp
+
+**Status wiarygodności: kandydat do weryfikacji, nie zatwierdzona specyfikacja.** Nie udało się potwierdzić tych liczb wprost w odczytanym tekście publikacji IPN ani w opisie muzealnym. W szczególności nie wiadomo, czy wszystkie pojemności odnoszą się do konfiguracji ORP „Orzeł”, czy częściowo do wspólnych danych projektu Orzeł/Sęp; nie wolno też automatycznie sumować ich jako jednego „poziomu balastu”.
+
+Wnioski bezpieczne na tym etapie:
+1. System powinien rozróżniać co najmniej funkcjonalnie zbiorniki głównego balastu, szybkiego zanurzenia, trymowe, regulacyjne i kompensacyjne.
+2. Zbiorniki dziobowe i rufowe muszą wpływać na moment/trym, a nie tylko na jedną wartość głębokości.
+3. Zbiorniki regulacyjne i kompensacyjne powinny mieć odrębne przeznaczenie od głównych zbiorników balastowych.
+4. Wartości liczbowe pozostają nieaktywne w kodzie do czasu weryfikacji planu i dokumentacji technicznej.
+
+### 10.3 Potwierdzenie praktycznej obsługi hydrofonów
+
+Broszura IPN opisuje marynarzy obsługujących hydrofony jako „podsłuchowców” podczas patrolu ORP „Orzeł” w lutym 1940 r. i współcześnie wyjaśnia ich funkcję jako pasywne ustalanie położenia innych jednostek na podstawie dźwięków. To potwierdza historyczną obecność obsługi hydrofonów przez członków załogi, nawet jeśli dokładny typ urządzenia nadal nie jest ustalony.
+
+Źródło: IPN, broszura *ORP Orzeł*, strona 45 publikacji (opis patrolu i przypis o hydrofonach): https://edukacja.ipn.gov.pl/download/210/539507/ORPOrzelBROSZApoprawionaPL.pdf
+
+**Konsekwencja dla gry:** zadanie „obsługa hydrofonów” i przydział marynarza/podsłuchowca mają podstawę historyczną. Nadal nie należy tworzyć fikcyjnej nazwy modelu urządzenia ani udawać, że historyczny zestaw miał interfejs/parametry niemieckiego U-Boota.
