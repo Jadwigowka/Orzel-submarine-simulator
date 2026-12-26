@@ -515,4 +515,8 @@ Dodatkowy przegląd ShipSpec, torpedo_system.py, ship_commands.py i submarine_in
 6. Przygotować migrację starych zapisów: dawne liczniki dziobu/rufy mapować na osiem wyrzutni wewnętrznych; dawny globalny stan uzbrojenia rozdzielić na wyrzutnie spełniające warunki załadowania i zalania. Nie zmieniać znaczenia istniejących zapisów bez testów.
 7. Dodać testy dla wszystkich 12 wyrzutni, zapasu 20/8, niezależnego stanu, równoczesnych strzałów, braku zapasu i migracji zapisów.
 
+Źródło Fundacji „Odnaleźć Orła” wspomina również o aparacie strzału dyskretnego, który miał ograniczać zdradzanie pozycji przez pęcherze powietrza podczas strzału podwodnego: https://santiodnalezcorla.pl/specyfikacja-techniczna-i-uzbrojenie-orp-orzel/. To osobna właściwość do dalszej weryfikacji, nie należy jej utożsamiać z zewnętrznymi wyrzutniami obrotowymi ani z nowymi zewnętrznymi zasobnikami torpedowymi UBOAT.
+
+Uwaga o aktualnym modelu: licznik zalanych wyrzutni ogranicza liczbę możliwych strzałów w danej grupie, ale nie wskazuje konkretnej rury. Globalny stan UZBROJONE nie rozróżnia indywidualnych wyrzutni. Przyszły model powinien zachować tę ochronę przed strzałem z suchej/pustej wyrzutni, a jednocześnie przejść na identyfikatory poszczególnych aparatów.
+
 To rozszerzenie należy do istniejącego **Z-17 — Czytelny stan magazynu, wyrzutni i procedur torpedowych**, a nie do ukończonego Z-12 (fizyczne przeładowywanie torped przez marynarzy). Z-12 pozostaje zakończone; obecna procedura manualnego przeładunku ma być zachowana jako baza.
