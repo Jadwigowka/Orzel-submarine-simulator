@@ -23,6 +23,9 @@ class WorldMapTests(unittest.TestCase):
             goal = port_position(destination)
             route = sea_route(start, goal)
             self.assertIsNotNone(route, destination)
+            if destination == "Scapa Flow":
+                self.assertIn((58.7000, -2.8000), route)
+                self.assertIn((58.8200, -3.0600), route)
             points = [start, *route]
             for first, second in zip(points, points[1:]):
                 distance, bearing = distance_and_bearing(*first, *second)
