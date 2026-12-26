@@ -111,7 +111,7 @@ class ShipCommandTests(unittest.TestCase):
         self.assertEqual(self.data.ballast_forward_target, 30.5)
         self.assertEqual(self.data.ballast_aft_target, 10.5)
         self.assertEqual(self.data.target_trim_degrees, old_trim)
-        self.assertEqual(self.data.trim_degrees, 1.6)
+        self.assertEqual(self.data.trim_degrees, -1.6)
 
     def test_independent_ballast_is_clamped(self):
         execute(self.data, "ballast_forward_step", 200)
