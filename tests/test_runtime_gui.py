@@ -222,7 +222,8 @@ class FirstPersonTests(GuiTestCase):
         buttons = {label: symbol for symbol, label, *_ in self.view._panel_buttons()}
         self.assertIn("SPACJA  RUFOWA", buttons)
         target = self.data.sonar_contacts[0]
-        target.update(x_nm=-3.0, y_nm=0.0, detected=True, confidence=100.0)
+        target.update(x_nm=-3.0, y_nm=0.0, detected=True, confidence=100.0, sunk=False)
+        self.data.sonar_contacts = [target]
         panel_left, panel_bottom, *_ = self.view._station_panel_geometry()
         self.view._panel_click(panel_left + 120, panel_bottom + 183)
         self.assertEqual(self.data.selected_target_id, target["id"])
