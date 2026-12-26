@@ -1,6 +1,7 @@
 # Importy
 import math
 import copy
+import time
 from pathlib import Path
 import arcade
 import arcade.gui
@@ -137,10 +138,25 @@ def contact_color(contact, selected=False):
 
 
 def draw_button_group(*buttons):
+    """Jednolity efekt hover: pulsująca ramka i przesuwający się refleks."""
+    moment = time.monotonic()
     for button in buttons:
         rect = button.rect
-        color = UI_COLORS["hover"] if button.hovered else UI_COLORS["button"]
+        hovered = bool(button.hovered)
+        color = UI_COLORS["hover"] if hovered else UI_COLORS["button"]
         draw_rounded_box(rect.left, rect.bottom, rect.width, rect.height, color)
+        if hovered:
+            pulse = (math.sin(moment * 6.0) + 1.0) * 0.5
+            pad = 1.0 + pulse * 2.0
+            alpha = int(95 + pulse * 125)
+            arcade.draw_lrbt_rectangle_outline(
+                rect.left - pad, rect.right + pad, rect.bottom - pad, rect.top + pad,
+                (85, 210, 218, alpha), 1.5
+            )
+            travel = (moment * 105.0) % max(1.0, rect.width)
+            arcade.draw_line(rect.left + travel, rect.top - 2,
+                             min(rect.right, rect.left + travel + 24), rect.top - 2,
+                             (190, 245, 235, 220), 2)
 
 DIFFICULTY_NAMES = {"Easy": "Łatwy", "Normal": "Normalny", "Hard": "Trudny"}
 
@@ -837,6 +853,7 @@ class GameView(arcade.View):
             self.data.campaign_state["mission_selected"] = True
         self.background = arcade.load_texture(asset("assets/backgrounds/background_1.jpg"))
         self.pressed_keys = set()
+        self.ui_pointer = (WIDTH / 2, HEIGHT / 2)
         # Zachowaj nastawę prędkości z wczytanej kampanii.
         self.speed_level = data.speed_level
         self.depth_step = 5.0
@@ -949,6 +966,7 @@ class GameView(arcade.View):
         self._sync_mouse()
 
     def on_mouse_motion(self, x, y, dx, dy):
+        self.ui_pointer = (x, y)
         if self._overlay_open or not self.mouse_captured:
             return
         self._look(x, y, dx, dy)
@@ -962,6 +980,7 @@ class GameView(arcade.View):
             self.renderer.on_mouse_motion(x, y, dx, dy)
 
     def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
+        self.ui_pointer = (x, y)
         if self.map_active and self._drag_distance is not None:
             self._drag_distance += math.hypot(dx, dy)
             self._open_chart().pan(dx, dy)
@@ -1373,6 +1392,7 @@ class GameView(arcade.View):
             self._held_button = None
 
     def on_mouse_press(self, x, y, button, modifiers):
+        self.ui_pointer = (x, y)
         self._handle_click(x, y, button)
         self._handle_interior_request()
         self._sync_mouse()
@@ -1438,28 +1458,49 @@ class GameView(arcade.View):
                      (arcade.key.F, "F  ODEJDŹ")),
     }
 
+    def _station_panel_geometry(self):
+        """Karta stanowiska zakotwiczona przy jego położeniu w widoku 3D."""
+        interior = self.interior_renderer
+        anchor = interior.project_station(interior.active_station)
+        if anchor is None:
+            anchor = (WIDTH / 2, HEIGHT / 2)
+        panel_width, panel_height = 540, 390
+        # Panel trafia po przeciwnej stronie ekranu, żeby nie zasłaniać urządzenia.
+        left = WIDTH - panel_width - 22 if anchor[0] < WIDTH / 2 else 22
+        bottom = max(88, min(HEIGHT - panel_height - 82, anchor[1] - panel_height / 2))
+        return left, bottom, panel_width, panel_height, anchor
+
     def _panel_buttons(self):
-        """Prostokąty przycisków aktywnego pulpitu: (klawisz, napis, x, y, szer., wys.)."""
+        """Klikane przyciski pulpitu umieszczone wewnątrz karty przy stanowisku."""
         buttons = self.PANEL_BUTTONS[self.interior_renderer.active_station]
-        width = min(210, (1120 - 8 * (len(buttons) - 1)) // len(buttons))
-        left = (WIDTH - (width + 8) * len(buttons) + 8) // 2
-        return [(symbol, label, left + index * (width + 8), 58, width, 48)
-                for index, (symbol, label) in enumerate(buttons)]
+        left, bottom, panel_width, _height, _anchor = self._station_panel_geometry()
+        inner_left, gap = left + 16, 7
+        available = panel_width - 32
+        result = []
+        columns = min(5, len(buttons))
+        for index, (symbol, label) in enumerate(buttons):
+            row, column = divmod(index, 5)
+            row_count = min(5, len(buttons) - row * 5)
+            width = (available - gap * (row_count - 1)) / row_count
+            x = inner_left + column * (width + gap)
+            y = bottom + (62 if len(buttons) > 5 and row == 0 else 20)
+            result.append((symbol, label, x, y, width, 34))
+        return result
 
     def _panel_click(self, x, y):
         station = self.interior_renderer.active_station
+        left, bottom, panel_width, _height, _anchor = self._station_panel_geometry()
         if station in ("torpedoes", "torpedoes_aft", "deck_gun", "sonar"):
             contacts = [item for item in self.data.sonar_contacts
                         if item.get("detected") and not item.get("sunk")]
-            for index, contact in enumerate(contacts[:6]):
-                row_y = 280 - index * 32
-                if 100 <= x <= 720 and row_y - 13 <= y <= row_y + 17:
+            for index, contact in enumerate(contacts[:3]):
+                row_y = bottom + 183 - index * 24
+                if left + 14 <= x <= left + panel_width - 14 and row_y - 10 <= y <= row_y + 10:
                     self.data.selected_target_id = contact["id"]
                     self._notify(f"Wybrano cel: {contact['id']}.")
                     return
-        for symbol, _label, left, bottom, width, height in self._panel_buttons():
-            if left <= x <= left + width and bottom <= y <= bottom + height:
-                # Przycisk ekranowy robi dokładnie to samo co klawisz.
+        for symbol, _label, button_left, button_bottom, width, height in self._panel_buttons():
+            if button_left <= x <= button_left + width and button_bottom <= y <= button_bottom + height:
                 self._handle_key(symbol)
                 if symbol in self.pressed_keys:
                     self._held_button = symbol
