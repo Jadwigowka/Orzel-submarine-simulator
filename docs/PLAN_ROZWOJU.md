@@ -122,13 +122,18 @@
 ## Najbliższa kolejność prac
 
 1. Naprawić wszystkie błędy i potwierdzić stabilne uruchamianie gry.
-2. Doprowadzić ruch pierwszoosobowy, kamerę i kolizje do pełnej sprawności.
-3. Naprawić przejścia, stanowiska, drabinkę i właz.
-4. Uporządkować wnętrze według planu ORP Orzeł.
-5. Zweryfikować ekwipunek, broń i zapis stanu magazynu.
-6. Doprowadzić peryskop do pełnej funkcjonalności.
-7. Zweryfikować systemy okrętowe, czas, pogodę i załogę.
-8. Dopiero potem rozwijać multiplayer.
+2. Doprowadzić ruch pierwszoosobowy, kamerę i kolizje do pełnej sprawności, w tym wejście do kiosku i przechodzenie przez włazy bez przenikania.
+3. Naprawić sterowanie z kiosku oraz obsługę peryskopu bojowego z właściwego stanowiska.
+4. Naprawić przejścia, stanowiska, drabinkę i animowane włazy.
+5. Zweryfikować ekwipunek, broń osobistą VIS, amunicję i możliwość strzelania na pokładzie.
+6. Zweryfikować odwrócony bieg, model uszkodzeń przestrzennych i ich wpływ na przedziały.
+7. Uporządkować wnętrze według planu ORP Orzeł.
+8. Zweryfikować systemy okrętowe, czas, pogodę i załogę.
+9. Dopiero potem rozwijać multiplayer.
+
+### Niski priorytet — zawartość po ustabilizowaniu podstaw
+- Lootowanie wraków i przejętych statków: przeszukiwanie jednostek, odzyskiwanie amunicji, części zamiennych, paliwa i żywności; limity ładowności oraz ryzyko podczas postoju.
+- Obsługa działa pokładowego przez załogę: przydział marynarzy do stanowiska, dojście do działa, obsada, ładowanie, celowanie i prowadzenie ognia; skuteczność zależna od liczby i umiejętności załogantów.
 
 ## Procedura jakości dla każdej zmiany
 
