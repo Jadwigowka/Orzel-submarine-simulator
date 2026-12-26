@@ -86,7 +86,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [x] Znaleźć dodatkową fotografię planu technicznego z zasobów prezentowanych przez Muzeum Marynarki Wojennej; odczytać ogólne etykiety zbiorników bez przypisywania im niezweryfikowanych pojemności.
 - [ ] Wysłać do Działu Historyczno-Naukowego MMW prośbę o skan planu w wysokiej rozdzielczości lub konsultację archiwalną.
 - [ ] Odczytać z planu w wysokiej rozdzielczości numery, położenie i przeznaczenie zbiorników.
-- [ ] Zweryfikować wtórne zestawienie pojemności balastów i zbiorników trymowych w dokumentacji pierwotnej.
+- [ ] Zweryfikować w dokumentacji pierwotnej pojemności paliwa i wody słodkiej oraz zbiorników balastowych/trymowych; źródło wtórne podaje sprzeczne wartości paliwa i jednostki, więc nie przenosić ich do kodu.
 - [ ] Uzupełnić porównanie po analizie konkretnych materiałów z rozgrywki.
 - [ ] Uzgodnić priorytety wdrożenia i dodać zaakceptowane zadania do planu.
 
@@ -110,7 +110,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 ### 3. Załoga i obsługa urządzeń
 - [ ] Rozbudować ruch marynarzy po okręcie i omijanie przeszkód.
-- [ ] Dodać rolę kucharza, interaktywne stanowisko kuchni, racje żywnościowe w magazynie i zadanie przygotowania posiłku przez przydzielonego marynarza.
+- [ ] Dodać rolę kucharza, interaktywne stanowisko kuchni i zadanie przygotowania posiłku; wykorzystać istniejące `campaign_state.supplies["food"]` oraz działające zużycie racji, bez tworzenia drugiego magazynu żywności.
 - [ ] Rozwinąć obowiązki oficerów i przydzielanie im aktywnych zadań z wykorzystaniem istniejących ról, specjalizacji i umiejętności.
 - [x] Dodać fizyczną obsługę ręcznego przeładowania torped: przydzielony marynarz idzie do magazynu, podnosi torpedę i przenosi ją do wyrzutni; stan amunicji zmienia się dopiero po zakończeniu animacji.
 - [ ] Dodać przydzielanie marynarzy do obsługi działa pokładowego.
