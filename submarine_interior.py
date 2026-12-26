@@ -517,13 +517,16 @@ class SubmarineInteriorRenderer:
         campaign_state = getattr(game_data, "campaign_state", {}) if game_data is not None else {}
         if not isinstance(campaign_state, dict):
             campaign_state = {}
+        saved_crew_tasks = campaign_state.get("crew_tasks", {})
+        if not isinstance(saved_crew_tasks, dict):
+            saved_crew_tasks = {}
         crew_by_id = {
             crew_id: member for crew_id, member in getattr(game_data, "crew", {}).items()
             if isinstance(member, dict)
         } if game_data is not None else {}
         self.crew_scheduler = CrewTaskScheduler(
             crew=crew_by_id,
-            tasks=campaign_state.get("crew_tasks", {}).get("tasks", ()),
+            tasks=saved_crew_tasks.get("tasks", ()),
         )
         self.crew_walker_by_id = {}
         for index, (crew_id, member) in enumerate(list(crew_by_id.items())[:8]):
@@ -709,7 +712,11 @@ class SubmarineInteriorRenderer:
         crew_id = self.crew_walkers[task["walker_index"]].get("crew_id")
         if crew_id not in self.crew_scheduler.crew:
             return False, "Nie można przypisać marynarza do schedulera."
-        task_id = f"torpedo-reload-{side}-{len(self.crew_scheduler.tasks) + 1}"
+        task_number = len(self.crew_scheduler.tasks) + 1
+        task_id = f"torpedo-reload-{side}-{task_number}"
+        while task_id in self.crew_scheduler.tasks:
+            task_number += 1
+            task_id = f"torpedo-reload-{side}-{task_number}"
         try:
             self.crew_scheduler.add_task(
                 task_id, "torpedo_reload", side, metadata={
