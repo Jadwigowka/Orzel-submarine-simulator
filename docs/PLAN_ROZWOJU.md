@@ -85,6 +85,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [x] Porównać konfigurację torped w kodzie z historycznymi 12 wyrzutniami/20 torpedami; ustalić brak czterech wyrzutni zewnętrznych i uzbrojenia per wyrzutnia.
 - [ ] Rozszerzyć istniejące Z-17 o 12 niezależnych wyrzutni (8 wewnętrznych + 4 zewnętrzne), 12 torped załadowanych i 8 zapasowych oraz migrację starych zapisów.
 - [ ] Zweryfikować konstrukcję i procedurę aparatu strzału dyskretnego ŁS w dokumentacji typu „Orzeł”; nie kopiować zużycia sprężonego powietrza z UBOAT bez potwierdzenia.
+- [ ] Zweryfikować konstrukcję i procedurę aparatu strzału dyskretnego ŁS w dokumentacji typu „Orzeł”; nie kopiować zużycia sprężonego powietrza z UBOAT bez potwierdzenia.
 - [ ] Zweryfikować mapowanie obecnego petty_battery na historyczny przedział pomocniczy lub przedni akumulatorowy oraz zaplanować brakujące przedziały pomocniczy, przedni akumulatorowy i rufowy torpedowy na podstawie czytelnego planu.
 - [x] Znaleźć dodatkową fotografię planu technicznego z zasobów prezentowanych przez Muzeum Marynarki Wojennej; odczytać ogólne etykiety zbiorników bez przypisywania im niezweryfikowanych pojemności.
 - [ ] Wysłać do Działu Historyczno-Naukowego MMW prośbę o skan planu w wysokiej rozdzielczości lub konsultację archiwalną.
