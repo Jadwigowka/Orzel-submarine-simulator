@@ -347,9 +347,6 @@ def path_to(x, z, station: Station):
         # Górny pas przejścia omija pulpit sterowy oraz kolumnę peryskopu.
         lane_z = 0.55
         return [(x, lane_z), (stand_x, lane_z), (stand_x, stand_z)]
-    if station.level == 2:
-        lane_z = -1.24
-        return [(x, lane_z), (stand_x, lane_z), (stand_x, stand_z)]
     return [(x, 0.0), (stand_x, 0.0), (stand_x, stand_z)]
 
 
