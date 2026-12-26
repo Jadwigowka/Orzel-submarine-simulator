@@ -126,6 +126,29 @@ def _gauge(mesh, x, y, z, radius=0.12):
                   0.008, (0.10, 0.10, 0.10), segments=4)
 
 
+
+def _toggle_switch(mesh, x, y, z, active=False):
+    """Mały mechaniczny przełącznik na pulpicie; geometria nie zmienia kolizji."""
+    mesh.cylinder((x, y, z), (x, y + 0.045, z), 0.022, DARK_STEEL, segments=8)
+    end_x = x + (0.026 if active else -0.026)
+    end_y = y + 0.105
+    mesh.cylinder((x, y + 0.04, z), (end_x, end_y, z), 0.014, BRASS, segments=8)
+    mesh.cylinder((end_x, end_y, z), (end_x, end_y + 0.012, z),
+                  0.022, (0.72, 0.70, 0.59), segments=8)
+
+
+def _bulkhead_warning_plates(v):
+    """Oznaczenia grodzi i progów; są wyłącznie dekoracją na ścianach."""
+    for x in layout.BULKHEADS:
+        for side in (-1, 1):
+            z0, z1 = ((-1.78, -1.72) if side < 0 else (1.72, 1.78))
+            _box(v, x - 0.22, 0.40, z0, x + 0.22, 0.72, z1, (0.13, 0.16, 0.16))
+            for stripe in range(3):
+                y = 0.44 + stripe * 0.095
+                _box(v, x - 0.17, y, z0, x + 0.17, y + 0.035, z1,
+                     (0.66, 0.49, 0.20) if stripe != 1 else (0.27, 0.29, 0.27))
+
+
 def _bunks(v, solid):
     """Dwupiętrowe koje mieszczące się dokładnie w bryle kolizji."""
     x0, x1, z0, z1 = solid.x0, solid.x1, solid.z0, solid.z1
@@ -310,6 +333,17 @@ def _build_interior(cutaway=False, front_launchers=4, back_launchers=0, damage_s
     galley = named["kuchnia"]
     for x in (galley.x0 + 0.18, galley.x0 + 0.50):
         mesh.cylinder((x, galley.y1, 1.42), (x, galley.y1 + 0.02, 1.42), 0.12, (0.10, 0.10, 0.10), segments=14)
+
+    # Drobne elementy mechaniczne poprawiają czytelność pulpitów bez zmiany ich obrysu.
+    for index in range(5):
+        _toggle_switch(mesh, -5.84 + index * 0.105, engine_desk.y1 + 0.02,
+                       -1.48, active=index in (0, 2, 4))
+    for index in range(5):
+        _toggle_switch(mesh, 6.82 + index * 0.17, radio.y1 + 0.02,
+                       1.52, active=index in (1, 3))
+
+    # Oznaczenia grodzi są nakładane na ściany, poza trasą ruchu.
+    _bulkhead_warning_plates(v)
 
     # Włazy do przedziałów akumulatorowych pod podłogą (poziomo, nie przeszkadzają).
     for x in (-3.6, 5.6):
