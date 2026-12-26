@@ -1087,7 +1087,7 @@ class SubmarineInteriorRenderer:
         if self.mode in ("first", "deck"):
             bob = 0.0
             sway = 0.0
-            if self.is_moving:
+            if self.is_moving and self.ladder_transition is None:
                 amplitude = 0.075 if self.is_running else 0.042
                 bob = math.sin(self.walk_phase * 2.0) * amplitude
                 sway = math.sin(self.walk_phase * 0.5) * (0.025 if self.is_running else 0.012)
