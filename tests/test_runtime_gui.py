@@ -354,10 +354,12 @@ class TimeControlTests(GuiTestCase):
 
     def test_time_acceleration_steps(self):
         scales = []
-        for _ in range(4):
+        for _ in range(8):
             self.press(K.X)
             scales.append(self.view.time_scale)
-        self.assertEqual(scales, [5, 20, 60, 1])
+        self.assertEqual(scales, [5, 20, 60, 120, 240, 360, 720, 1440])
+        self.press(K.X)
+        self.assertEqual(self.view.time_scale, 1)
 
     def test_journal_opens_in_every_view(self):
         self.press(K.L)
