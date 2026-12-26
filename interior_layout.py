@@ -128,7 +128,7 @@ STATIONS = (
     Station("DRABINKA DO CENTRALI", -0.40, 0.85, "ladder_down", (-0.40, 0.30), 1),
     Station("STEROWANIE W KIOSKU", 1.15, -0.35, "tower_helm", (0.55, -0.35), 1),
     Station("PERYSKOP BOJOWY", 1.40, 0.72, "combat_periscope", (0.65, 0.65), 1),
-    Station("WŁAZ WYJŚCIOWY", 0.60, -0.62, "hatch", (0.60, -0.54), 1),
+    Station("WŁAZ WYJŚCIOWY", 0.60, -0.62, "hatch", (0.53, -0.54), 1),
     Station("WŁAZ DO OKRĘTU", 0.60, -1.38, "deck_hatch", (0.60, -1.20), 2),
     Station("DZIAŁO POKŁADOWE", 8.70, 0.0, "deck_gun", (8.05, -0.92), 2),
 )
