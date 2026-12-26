@@ -14,6 +14,9 @@ WEATHER = {
     "fog": {"name": "mgła", "visibility": 2.5, "speed": 0.97, "noise": 0.15, "sea": 1},
     "storm": {"name": "sztorm", "visibility": 4.0, "speed": 0.78, "noise": 1.0, "sea": 5},
 }
+# Porty i kotwicowiska zapewniają osłonę przed patrolami lotniczymi.
+PORT_SAFE_ZONE_NM = 1.5
+
 WATCHES = (
     ("Wachta I", 0, 4),
     ("Wachta II", 4, 8),
@@ -221,23 +224,29 @@ def advance_world(data, delta_seconds):
                 first["morale"] = max(0.0, float(first.get("morale", 75)) - 3.0)
                 log_event(data, f"Podejrzenie choroby u {first.get('name', 'marynarza')}.", "MEDYCYNA")
 
-    # Samoloty pozostają rzeczywistymi obiektami świata podczas alarmu.
-    planes = world.get("aircraft_patrols", [])
-    active_planes = []
-    for plane in planes if isinstance(planes, list) else []:
-        if not isinstance(plane, dict):
-            continue
-        dx = float(data.position_x_nm) - float(plane.get("x_nm", data.position_x_nm))
-        dy = float(data.position_y_nm) - float(plane.get("y_nm", data.position_y_nm))
-        distance = math.hypot(dx, dy)
-        if distance > 1e-6:
-            step_nm = min(distance, 0.0556 * delta_seconds)  # ok. 200 w.
-            plane["x_nm"] = float(plane.get("x_nm", 0.0)) + dx / distance * step_nm
-            plane["y_nm"] = float(plane.get("y_nm", 0.0)) + dy / distance * step_nm
-            plane["course"] = math.degrees(math.atan2(-dy, dx)) % 360.0
-        plane["age_seconds"] = float(plane.get("age_seconds", 0.0)) + delta_seconds
-        active_planes.append(plane)
-    world["aircraft_patrols"] = [plane for plane in active_planes if plane["age_seconds"] < 36.0]
+    # Strefa portowa chroni również przed patrolami lotniczymi.
+    # Gdy okręt wróci pod osłonę, alarm i już nadlatujące samoloty są odwoływane.
+    protected_by_port = math.hypot(data.position_x_nm, data.position_y_nm) <= PORT_SAFE_ZONE_NM
+    if protected_by_port:
+        world["air_alert"] = 0.0
+        world["aircraft_patrols"] = []
+    else:
+        planes = world.get("aircraft_patrols", [])
+        active_planes = []
+        for plane in planes if isinstance(planes, list) else []:
+            if not isinstance(plane, dict):
+                continue
+            dx = float(data.position_x_nm) - float(plane.get("x_nm", data.position_x_nm))
+            dy = float(data.position_y_nm) - float(plane.get("y_nm", data.position_y_nm))
+            distance = math.hypot(dx, dy)
+            if distance > 1e-6:
+                step_nm = min(distance, 0.0556 * delta_seconds)  # ok. 200 w.
+                plane["x_nm"] = float(plane.get("x_nm", 0.0)) + dx / distance * step_nm
+                plane["y_nm"] = float(plane.get("y_nm", 0.0)) + dy / distance * step_nm
+                plane["course"] = math.degrees(math.atan2(-dy, dx)) % 360.0
+            plane["age_seconds"] = float(plane.get("age_seconds", 0.0)) + delta_seconds
+            active_planes.append(plane)
+        world["aircraft_patrols"] = [plane for plane in active_planes if plane["age_seconds"] < 36.0]
 
     # Lotnictwo patrolowe stanowi zagrożenie głównie dla jednostki na powierzchni.
     world["air_patrol_remaining"] = float(world["air_patrol_remaining"]) - delta_seconds / 60.0
@@ -245,7 +254,8 @@ def advance_world(data, delta_seconds):
         rng = _next_rng(world, "air")
         world["air_patrol_remaining"] += rng.uniform(70.0, 130.0)
         detection_chance = min(0.95, 0.35 + data.speed_level * 0.12 + world["visibility_nm"] / 80.0)
-        if data.depth <= 2.0 and at_sea and world["daylight"] > 0.2 and rng.random() < detection_chance:
+        if (data.depth <= 2.0 and at_sea and not protected_by_port
+                and world["daylight"] > 0.2 and rng.random() < detection_chance):
             world["air_patrols_detected"] = int(world["air_patrols_detected"]) + 1
             world["air_alert"] = 18.0
             log_event(data, "Samolot patrolowy zauważył okręt — alarm! Zanurzyć się.", "ZAGROŻENIE")
