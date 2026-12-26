@@ -139,6 +139,9 @@ def _autopilot_toggle(data, _):
         return False, "Dodaj punkty na mapie (M), aby wyznaczyć trasę."
     if not _engines_running(data):
         return False, "Autopilot wymaga uruchomionych silników (G)."
+    if getattr(data, "reverse_gear", False):
+        data.reverse_gear = False
+        data.speed_level = 0
     data.autopilot = True
     if data.speed_level == 0:
         data.speed_level = 2
