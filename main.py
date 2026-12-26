@@ -2180,16 +2180,21 @@ class GameView(arcade.View):
         """Bieżące wskazania pulpitu: wyłącznie stan symulacji, bez atrap."""
         data = self.data
         systems = data.interior_systems
-        speed = f"{self.max_speed * self.speed_level / 4:.1f} w."
+        reverse = bool(data.reverse_gear)
+        direction = "WSTECZNY" if reverse else "NAPRZÓD"
+        speed_factor = 0.35 if reverse else 1.0
+        speed = f"{self.max_speed * self.speed_level / 4 * speed_factor:.1f} w."
         if station == "navigation":
             return (f"KURS {compass_degrees(data.heading_degrees):05.1f}°   |   PRĘDKOŚĆ {speed} (telegraf {self.speed_level}/4)   |   "
                     f"ZANURZENIE {data.depth:.0f} m, zadane {data.ballast_level * 2:.0f} m",
-                    f"SILNIKI: {systems['engines']}   |   AUTOPILOT: {'WŁĄCZONY' if data.autopilot else 'WYŁĄCZONY'}")
+                    f"BIEG: {direction}   |   SILNIKI: {systems['engines']}   |   "
+                    f"AUTOPILOT: {'WŁĄCZONY' if data.autopilot else 'WYŁĄCZONY'}")
         if station == "engines":
             maintenance = data.campaign_state.get("maintenance", {})
             temperature = data.campaign_state.get("world", {}).get("engine_temperature", 25.0)
             return (f"SILNIKI: {systems['engines']}   |   NAPĘD: {'ELEKTRYCZNY' if data.electric_motor or data.depth > 1 else 'DIESEL'}"
-                    f"   |   TELEGRAF {self.speed_level}/4 ({speed})   |   TEMPERATURA {temperature:.0f}°C",
+                    f"   |   BIEG {direction}   |   TELEGRAF {self.speed_level}/4 ({speed})"
+                    f"   |   TEMPERATURA {temperature:.0f}°C",
                     f"PALIWO {data.fuel_percent:.0f}%   |   AKUMULATORY {data.battery_percent:.0f}%   |   STAN: diesle "
                     f"{maintenance.get('Silniki diesla', 100):.0f}%, elektryczne {maintenance.get('Silniki elektryczne', 100):.0f}%")
         if station == "sonar":
@@ -2259,7 +2264,10 @@ class GameView(arcade.View):
                 arcade.draw_lines(streaks, (175, 205, 215, 105 if weather == "rain" else 165), 1.2)
         draw_panel(20, 652, 640, 54)
         add(interior._room_name(), 38, 682, text, 14, bold=True)
-        add(f"{self.max_speed * self.speed_level / 4:.1f} w.   KURS {compass_degrees(data.heading_degrees):03.0f}°   "
+        direction_label = " — BIEG WSTECZNY" if data.reverse_gear else ""
+        speed_factor = 0.35 if data.reverse_gear else 1.0
+        add(f"{self.max_speed * self.speed_level / 4 * speed_factor:.1f} w.{direction_label}   "
+            f"KURS {compass_degrees(data.heading_degrees):03.0f}°   "
             f"{data.depth:.0f} m   KADŁUB {data.hull_integrity:.0f}%   ZALANIE {data.flooding_percent:.0f}%   "
             f"TLEN {data.oxygen_percent:.0f}%   CZAS x{self.time_scale}", 38, 662, muted, 11)
         if interior.mode == "first":
