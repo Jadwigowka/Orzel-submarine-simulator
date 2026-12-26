@@ -31,15 +31,17 @@ def advance_crew_walkers(walkers, delta_time, left=-9.0, right=9.0, blocked_x=No
 
 
 
-def create_torpedo_reload_task(walkers, side):
+def create_torpedo_reload_task(walkers, side, reserved_indices=None):
     """Przydziela marynarza i przygotowuje trasę ręcznego przeładunku."""
     if side not in ("bow", "stern"):
         raise ValueError("Nieznana grupa wyrzutni.")
-    if not walkers:
+    reserved_indices = set(reserved_indices or ())
+    available = [index for index in range(len(walkers)) if index not in reserved_indices]
+    if not available:
         return None
     storage_x, tube_x = (10.8, 13.1) if side == "bow" else (-12.35, -13.1)
     index = min(
-        range(len(walkers)),
+        available,
         key=lambda item: (float(walkers[item].get("x", 0.0)) - storage_x) ** 2
         + (float(walkers[item].get("z", 0.0))) ** 2,
     )
