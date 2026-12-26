@@ -301,11 +301,14 @@ def _clear_leg(start, end):
     # Planer musi sprawdzać ten sam tor, którym porusza się okręt w advance_navigation().
     # Ruch jest liczony po wielkim kole, nie po prostej na mapie Merkatora.
     distance, bearing = distance_and_bearing(*start, *end)
-    samples = max(2, math.ceil(distance * 10.0))  # maksymalnie 0,1 Mm między próbkami
-    for index in range(samples + 1):
-        point = advance_position(*start, bearing, distance * index / samples)
-        if not is_sea(*point):
-            return False
+    # Odtwarzamy też dokładnie siatkę próbek używaną przez test ruchu (int(distance / 0,1)).
+    # Drugi przebieg z ceil daje odstęp nie większy niż 0,1 Mm.
+    sample_counts = {max(1, int(distance / 0.1)), max(1, math.ceil(distance / 0.1))}
+    for samples in sample_counts:
+        for index in range(samples + 1):
+            point = advance_position(*start, bearing, distance * index / samples)
+            if not is_sea(*point):
+                return False
     return True
 
 
