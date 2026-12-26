@@ -12,8 +12,8 @@ from game_core import (GameData, fire_deck_gun, fire_torpedo, fire_torpedo_strai
 from mine_warfare import deploy_minefield
 from world_map import PORTS
 from ship_inventory import equip_vis, fire_vis, holster_weapon, reload_vis
-from torpedo_system import (consume_torpedo_tube, flood_torpedo_tubes, ready_torpedo,
-                             reload_torpedo, tube_status)
+from torpedo_system import (can_reload_torpedo, consume_torpedo_tube, flood_torpedo_tubes,
+                             ready_torpedo, reload_torpedo, tube_status)
 
 DEPTH_STEP_METERS = 1.0
 

@@ -35,18 +35,28 @@ def _side(launcher):
     return "stern" if str(launcher).upper() in ("RUFA", "STERN", "AFT") else "bow"
 
 
-def reload_torpedo(data, launcher="DZIÓB"):
-    """Ręcznie przenosi jedną torpedę z zapasu do pustej wyrzutni."""
+def can_reload_torpedo(data, launcher="DZIÓB"):
+    """Sprawdza możliwość przeładunku bez zmieniania stanu wyrzutni."""
     state = ensure_torpedo_state(data)
     side = _side(launcher)
     capacity = data.back_torpedo_launchers if side == "stern" else data.front_torpedo_launchers
-    key = f"{side}_loaded"
-    if state[key] >= capacity:
+    if capacity <= 0:
+        return False, "Ten okręt nie ma wyrzutni w tej części."
+    if state[f"{side}_loaded"] >= capacity:
         return False, f"Wyrzutnie {'rufowe' if side == 'stern' else 'dziobowe'} są pełne."
-    status = tube_status(data)
-    if status["reserve"] <= 0:
+    if tube_status(data)["reserve"] <= 0:
         return False, "Brak torped w zapasie. Wróć do portu po zaopatrzenie."
-    state[key] += 1
+    return True, "Można rozpocząć ręczny przeładunek."
+
+
+def reload_torpedo(data, launcher="DZIÓB"):
+    """Kończy ręczny przeładunek jednej torpedy z zapasu do wyrzutni."""
+    allowed, message = can_reload_torpedo(data, launcher)
+    if not allowed:
+        return False, message
+    state = ensure_torpedo_state(data)
+    side = _side(launcher)
+    state[f"{side}_loaded"] += 1
     return True, f"Ręcznie załadowano torpedę do wyrzutni {'rufowej' if side == 'stern' else 'dziobowej'}."
 
 
