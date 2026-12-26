@@ -463,6 +463,7 @@ Możliwe wyjaśnienia: obecny model umieścił przedni przedział akumulatorowy 
 **Kuchnia — stan obecny:**
 - interior_layout.py zawiera obiekt Solid("kuchnia", ...) w przestrzeni obecnie opisanej jako przedział podoficerski.
 - W STATIONS nie ma stanowiska kuchni, więc obecnie kuchnia nie jest interaktywnym stanowiskiem.
+- SAILOR_ROLES nie zawiera roli kucharza.
 - ship_inventory.py nie zawiera żywności/racji w DEFAULT_INVENTORY; brak też komendy przygotowania posiłku w ship_commands.py.
 - Załoga ma już parametry fatigue i morale, które można wykorzystać jako skutki posiłków bez dodawania nowego równoległego systemu potrzeb.
 
