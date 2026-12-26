@@ -926,8 +926,9 @@ class GameView(arcade.View):
         needs_cursor = self._overlay_open
         interior = self.interior_renderer if self.interior_active else None
         if interior and not self.periscope_active:
+            deck_gun_uses_physical_controls = interior.mode == "deck" and interior.active_station == "deck_gun"
             needs_cursor = (needs_cursor or self.cursor_free or interior.inventory_open
-                            or interior.active_station is not None)
+                            or (interior.active_station is not None and not deck_gun_uses_physical_controls))
         self._set_mouse_capture(not needs_cursor)
 
     @property
@@ -1421,6 +1422,9 @@ class GameView(arcade.View):
             for command, left, bottom, width, height in self._inventory_buttons():
                 if left <= x <= left + width and bottom <= y <= bottom + height:
                     self._command(command)
+        elif interior and interior.active_station == "deck_gun":
+            # Działo pokładowe nie otwiera ekranowego menu — obsługa klawiaturą przy stanowisku.
+            return
         elif interior and interior.active_station:
             self._panel_click(x, y)
         elif interior and self.cursor_free:
@@ -1993,8 +1997,8 @@ class GameView(arcade.View):
             add(text, cx, 20, (255, 220, 145, 255), size, anchor_x="center", bold=True, key="p-notice")
         self.labels.draw()
 
-    def _render_sea(self, periscope=False):
-        """Scena zewnętrzna 3D; ten sam stan pogody dla kamery i peryskopu."""
+    def _render_sea(self, periscope=False, deck_camera=None):
+        """Scena 3D świata: kamera zewnętrzna, peryskop lub perspektywa z pokładu."""
         world = self.data.campaign_state.get("world", {})
         optics = {}
         if periscope:
@@ -2012,6 +2016,7 @@ class GameView(arcade.View):
             daylight=world.get("daylight", 1.0),
             visibility_nm=world.get("visibility_nm", 18.0),
             sea_state=world.get("sea_state", 1),
+            deck_camera=deck_camera,
             **optics,
         )
 
@@ -2046,7 +2051,18 @@ class GameView(arcade.View):
 
     def _draw_interior(self):
         try:
-            self.interior_renderer.draw()
+            if self.interior_renderer.mode == "deck":
+                # Na pokładzie renderujemy ten sam świat i model okrętu co z zewnątrz,
+                # ale z kamery umieszczonej na pokładzie w perspektywie pierwszej osoby.
+                interior = self.interior_renderer
+                self._render_sea(deck_camera={
+                    "position": tuple(interior.position),
+                    "yaw": interior.yaw,
+                    "pitch": interior.pitch,
+                    "running": interior.is_running,
+                })
+            else:
+                self.interior_renderer.draw()
         except Exception as error:
             print(f"Błąd renderowania wnętrza 3D: {error}")
             self.interior_active = False
@@ -2186,8 +2202,6 @@ class GameView(arcade.View):
                     y = (index * 311 - int(self.scene_time * (240 + index % 5 * 30))) % HEIGHT
                     streaks.extend(((x, y), (x - 7, y - 16)))
                 arcade.draw_lines(streaks, (175, 205, 215, 105 if weather == "rain" else 165), 1.2)
-            elif weather == "fog":
-                arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (175, 195, 195, 30))
         draw_panel(20, 652, 640, 54)
         add(interior._room_name(), 38, 682, text, 14, bold=True)
         add(f"{self.max_speed * self.speed_level / 4:.1f} w.   KURS {compass_degrees(data.heading_degrees):03.0f}°   "
@@ -2195,7 +2209,12 @@ class GameView(arcade.View):
             f"TLEN {data.oxygen_percent:.0f}%   CZAS x{self.time_scale}", 38, 662, muted, 11)
         self._draw_alerts(590)
         station = interior.nearby_station() if interior.mode in ("first", "deck") else None
-        if interior.active_station:
+        if interior.active_station == "deck_gun":
+            draw_panel(20, 82, 650, 66)
+            add("DZIAŁO POKŁADOWE — OBSŁUGA BEZ MENU", 38, 122, gold, 12, bold=True)
+            add("A/D — obrót   W/S — elewacja   T — cel   SPACJA — strzał   F — odejdź",
+                38, 98, muted, 11)
+        elif interior.active_station:
             left, bottom, panel_width, panel_height, anchor = self._station_panel_geometry()
             right, top = left + panel_width, bottom + panel_height
             # Łącznik prowadzi wzrok z urządzenia do jego aktywnego pulpitu.
