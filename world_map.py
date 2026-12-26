@@ -505,10 +505,14 @@ def sea_route(start, goal, _use_port_gates=True):
         return [goal]  # poza obszarem danych: odcinek bezpośredni
     if _clear_leg(start, goal):
         return [goal]
-    if distance_and_bearing(*start, *goal)[0] <= 80.0:
-        fine_route = _fine_sea_route(start, goal)
-        if fine_route is not None:
-            return fine_route
+    distance = distance_and_bearing(*start, *goal)[0]
+    if distance <= 200.0:
+        # Dłuższe podejścia przybrzeżne również omijamy dokładną siatką,
+        # zwiększając obszar wyszukiwania tylko wtedy, gdy ciaśniejszy nie wystarcza.
+        for padding in (24, 48, 96):
+            fine_route = _fine_sea_route(start, goal, padding=padding)
+            if fine_route is not None:
+                return fine_route
     first, last = _nearest_sea_cell(start), _nearest_sea_cell(goal)
     if first is None or last is None:
         return None
