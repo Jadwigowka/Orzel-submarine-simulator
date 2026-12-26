@@ -1525,7 +1525,7 @@ class GameView(arcade.View):
                       (arcade.key.SPACE, "SPACJA  STRZAŁ"), (arcade.key.F, "F  ODEJDŹ")),
         "torpedoes_aft": ((arcade.key.R, "R  ZAŁADUJ"), (arcade.key.B, "B  ZALEJ"),
                           (arcade.key.U, "U  UZBRÓJ"), (arcade.key.T, "T  CEL"),
-                          (arcade.key.SPACE, "SPACJA  STRZAŁ"), (arcade.key.F, "F  ODEJDŹ")),
+                          (arcade.key.SPACE, "SPACJA  RUFOWA"), (arcade.key.F, "F  ODEJDŹ")),
         "radio": ((arcade.key.G, "G  WŁĄCZ/WYŁĄCZ"), (arcade.key.F, "F  ODEJDŹ")),
         "deck_gun": ((arcade.key.A, "A  LEWO"), (arcade.key.D, "D  PRAWO"),
                      (arcade.key.W, "W  PODNIEŚ"), (arcade.key.S, "S  OPUŚĆ"),
