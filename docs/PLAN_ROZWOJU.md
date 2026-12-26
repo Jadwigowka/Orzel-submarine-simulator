@@ -80,6 +80,8 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 **Raport roboczy:** [ANALIZA_UBOAT.md](ANALIZA_UBOAT.md).
 
+**Aktualizacja historyczna (26.12.2026):** potwierdzono 8 przedziałów wodoszczelnych oraz konfigurację 8 wyrzutni wewnętrznych + 4 zewnętrznych obrotowych. Nie potwierdzono jeszcze pełnego schematu zbiorników balastowych/trymowych ani modelu hydrolokatora. Szczegóły i źródła w raporcie.
+
 **Zasada:** UBOAT jest wzorcem funkcjonalnym i jakościowym. Nie kopiujemy jego kodu ani assetów. Zachowujemy Python + Arcade 3.3.3, działające mechaniki Orła i obecny priorytet stabilizacji; multiplayer pozostaje na końcu.
 
 ### 2. Wnętrze i interakcje
