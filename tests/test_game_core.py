@@ -135,6 +135,18 @@ class NavigationTests(unittest.TestCase):
         self.assertEqual(self.data.gun_ammo, 29)
         self.assertEqual(self.data.sonar_contacts[0]["hull_percent"], 70.0)
 
+    def test_deck_gun_requires_traverse_alignment(self):
+        self.data.sonar_contacts = [{
+            "id": "M2", "kind": "MERCHANT", "detected": True, "sunk": False,
+            "x_nm": 0.0, "y_nm": -0.5, "hull_percent": 100.0, "speed": 0.0,
+        }]
+        self.data.selected_target_id = "M2"
+        self.assertFalse(fire_deck_gun(self.data))
+        self.assertEqual(self.data.gun_ammo, 30)
+        self.data.gun_bearing_degrees = 90.0
+        self.assertTrue(fire_deck_gun(self.data))
+        self.assertEqual(self.data.gun_ammo, 29)
+
     def test_deck_gun_cannot_fire_underwater(self):
         self.data.depth = 5
         self.assertFalse(fire_deck_gun(self.data))
