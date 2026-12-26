@@ -1,7 +1,8 @@
 import unittest
 
 from game_core import GameData
-from ship_inventory import add_item, consume_item, ensure_inventory, inventory_items
+from ship_inventory import (add_item, advance_personal_weapon, consume_item, ensure_inventory,
+                             equip_vis, fire_vis, inventory_items, reload_vis, weapon_state)
 
 
 class ShipInventoryTests(unittest.TestCase):
@@ -10,7 +11,7 @@ class ShipInventoryTests(unittest.TestCase):
 
     def test_inventory_is_created_and_contains_equipment(self):
         inventory = ensure_inventory(self.data)
-        self.assertEqual(inventory["broń osobista"], 12)
+        self.assertEqual(inventory["pistolety VIS"], 12)
         self.assertEqual(inventory["apteczki"], 4)
         self.assertEqual(inventory["miny morskie"], 8)
 
@@ -84,6 +85,30 @@ class ShipInventoryTests(unittest.TestCase):
         self.assertEqual((stock["apteczki"], stock["zestawy naprawcze"], stock["miny morskie"], stock["narzędzia"]),
                          (9, 1, 3, 0))
         self.assertEqual(restored.campaign_state["supplies"], {"food": 30})
+
+    def test_vis_can_be_equipped_reloaded_and_fired(self):
+        success, _ = equip_vis(self.data)
+        self.assertTrue(success)
+        self.assertEqual(weapon_state(self.data)["weapon"], "VIS wz. 35")
+        self.assertEqual(weapon_state(self.data)["magazine"], 8)
+        self.assertTrue(fire_vis(self.data)[0])
+        self.assertEqual(weapon_state(self.data)["magazine"], 7)
+        self.assertFalse(fire_vis(self.data)[0])
+        advance_personal_weapon(self.data, 0.3)
+        weapon_state(self.data)["magazine"] = 0
+        self.assertTrue(reload_vis(self.data)[0])
+        self.assertEqual(weapon_state(self.data)["magazine"], 8)
+        self.assertEqual(ensure_inventory(self.data)["amunicja 9 mm"], 224)
+
+    def test_legacy_personal_weapon_stock_migrates(self):
+        self.data.campaign_state["ship_inventory"] = {
+            "broń osobista": 3, "amunicja strzelecka": 17,
+        }
+        inventory = ensure_inventory(self.data)
+        self.assertEqual(inventory["pistolety VIS"], 3)
+        self.assertEqual(inventory["amunicja 9 mm"], 17)
+        self.assertNotIn("broń osobista", inventory)
+        self.assertNotIn("amunicja strzelecka", inventory)
 
     def test_invalid_quantities_are_rejected(self):
         with self.assertRaises(ValueError):
