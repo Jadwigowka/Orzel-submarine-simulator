@@ -264,6 +264,7 @@ class MainMenu(arcade.View):  # główne menu
             self.new_game_button, self.load_game_button,
             self.test_game_button, self.exit_button
         )
+        configure_ui_manager(self.manager)
         self.manager.draw()
         draw_panel(240, 630, 800, 66)
         arcade.draw_text(
@@ -378,6 +379,7 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
             WIDTH // 2, 622, UI_COLORS["muted"], 16, 860, anchor_x="center"
         )
         draw_button_group(self.select_boat, self.select_starting_port, self.select_difficulty, self.Captain_selection, self.start_mission_button, self.back_button)
+        configure_ui_manager(self.manager)
         self.manager.draw()
         if self.message:
             draw_message(self.message, 50, (255, 150, 130, 255), max_width=700)
@@ -608,6 +610,7 @@ class BoatSelection(arcade.View):
             )
 
         draw_button_group(self.orzel, self.sep, self.wilk, self.sokol, self.dzik, self.jastrzab, self.rys, self.back)
+        configure_ui_manager(self.manager)
         self.manager.draw()
         if self.transition_alpha > 0:
             arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (0, 10, 18, int(self.transition_alpha)))
@@ -822,6 +825,7 @@ class CaptainSelection(arcade.View):
         draw_button_group(
             self.historical_button, self.save_button, self.back_button
         )
+        configure_ui_manager(self.manager)
         self.manager.draw()
         arcade.draw_text(
             "DANE BIOGRAFICZNE I FOTOGRAFIE BĘDĄ DODAWANE WYŁĄCZNIE ZE ŹRÓDEŁ ARCHIWALNYCH",
@@ -2404,6 +2408,7 @@ class MenuPanelView(arcade.View):
         for index, line in enumerate(self.lines):
             draw_fitted(line, WIDTH // 2, 515 - index * 30, UI_COLORS["text"], 15, 650, anchor_x="center")
         draw_button_group(*self.buttons)
+        configure_ui_manager(self.manager)
         self.manager.draw()
 
 
