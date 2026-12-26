@@ -1031,3 +1031,26 @@ Oficjalne aktualizacje UBOAT rozszerzyły pogodę z warstwy wizualnej do systemu
 7. Nie kopiować niemieckiej strefy czasu z UBOAT. Dla kampanii 1939 należy najpierw ustalić, czy gra używa czasu okrętowego, lokalnego czy czasu dowództwa, a następnie spójnie oznaczać czas w dzienniku i radiogramach.
 
 **Wniosek:** Orzeł ma już sensowną podstawę pogodową: widzialność, ograniczenie prędkości, hałas sztormu i wizualne fale. Największe luki to brak pogody zależnej od daty/regionu, brak prognoz i brak wpływu stanu morza na operacje pokładowe oraz sonar aktywny. Nie należy przepisywać systemu od zera.
+
+### 12.29 Cichy bieg a dokładność nawigacji — potwierdzony przypadek z patrolu Orła
+
+Dziennik patrolu ORP „Orzeł” z września 1939 r. dokumentuje bezpośredni kompromis pomiędzy ograniczeniem hałasu a możliwością określenia pozycji:
+- 2 września, podczas zagrożenia przez jednostki poszukujące, zatrzymano przetwornice, aby zmniejszyć szmery. Okręt wykonywał zmienne kursy z małą prędkością na głębokości 60–75 m. Wpis zaznacza, że kursy prowadzono „bez żyra i bez kompasu”.
+- 4 września zapisano, że z powodu zatrzymania żyrokompasu od 2 września nie ma pewnego miejsca, a pozycję trzeba określać sondowaniem. Tego dnia okręt wynurzył się przy Gotlandii, aby ustalić pozycję.
+Źródło: wyciąg z dziennika korespondencyjnego ORP „Orzeł”, archiwum PISM, MAR.A.V.9/5, strony 57–60: https://pism.org.uk/img/archiwum/dokumenty/MAR/MAR_A_R5_9/MAR_A_R5_09_05.pdf#page=73.
+
+**Stan kodu Orła:**
+- `advance_navigation()` przesuwa rzeczywistą pozycję na podstawie kursu, prędkości i czasu, bez rozdzielenia pozycji rzeczywistej od szacowanej.
+- Nie ma stanu żyrokompasu, kompasu magnetycznego, dokładności kursu ani narastającego błędu wskazań.
+- W kodzie nie ma komendy wyłączania przetwornic/żyrokompasu dla ograniczenia hałasu.
+- `world.noise_level` uwzględnia hałas silników, śrub, prędkość i pogodę, ale nie ma osobnego wkładu od przetwornic i urządzeń elektrycznych.
+- Pozycja pozostaje dokładna nawet wtedy, gdy załoga musiałaby ograniczyć pracę urządzeń nawigacyjnych.
+
+**Wniosek projektowy — cichy bieg powinien mieć koszt nawigacyjny:**
+1. Wprowadzić stan zasilania żyrokompasu i dokładność jego wskazań. Po wyłączeniu urządzenia błąd kursu powinien narastać, a nie utrzymywać się na zerze.
+2. Dodać osobny wkład hałasu przetwornic/urządzeń elektrycznych. Wyłączenie ich może obniżyć sygnaturę akustyczną, ale jednocześnie ogranicza dostęp do urządzeń zależnych od zasilania.
+3. Rozdzielić pozycję rzeczywistą świata od pozycji szacowanej załogi. Tryb cichego biegu zwiększa niepewność pozycji w czasie.
+4. Umożliwić poprawki nawigacyjne: namiar na światła/brzeg po wynurzeniu, obserwacja peryskopowa i sondowanie. Sondowanie daje ograniczoną poprawkę, zależną od mapy głębokości.
+5. Nie dodawać od razu astronomicznej nawigacji z UBOAT 2026.1. Dla Orła potwierdzony jest historyczny problem z wyłączonym żyrokompasem i określaniem pozycji sondowaniem; sekstant i procedury obserwacji gwiazd wymagają osobnego źródła.
+
+**Znaczenie dla rozgrywki:** wybór „cisza akustyczna” nie może być darmowym przełącznikiem. Gracz zyskuje mniejszą szansę wykrycia przez hydrofony, ale traci precyzję kursu i pozycji. Po długim cichym biegu musi odzyskać pozycję przez obserwację lub sondowanie. To bezpośrednio odtwarza opisany problem Orła z 2–4 września 1939 r.
