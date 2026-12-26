@@ -652,7 +652,9 @@ class SubmarineInteriorRenderer:
             return
         if not isinstance(getattr(self.game_data, "campaign_state", None), dict):
             self.game_data.campaign_state = {}
-        self.game_data.campaign_state["crew_tasks"] = self.crew_scheduler.to_dict()
+        scheduler_state = self.crew_scheduler.to_dict()
+        if scheduler_state["tasks"] or "crew_tasks" in self.game_data.campaign_state:
+            self.game_data.campaign_state["crew_tasks"] = scheduler_state
 
     def _restore_torpedo_reload_task(self):
         active = self.crew_scheduler.list_tasks(states=("assigned", "running"))
