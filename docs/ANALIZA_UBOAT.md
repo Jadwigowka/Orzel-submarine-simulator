@@ -695,3 +695,33 @@ Raport z 21 października 1939 r. w „Naszych Sygnałach” opisuje również o
 Źródło: „Nasze Sygnały”, nr 162 (maj–sierpień 1988), s. 2–7, przedruk raportu brytyjskiego wywiadu morskiego z 21.10.1939 r. i przypisy Jerzego Pertka: https://muzeummw.pl/wp-content/uploads/2022/11/NS-162-1988.5-8.pdf#page=12. To relacja współczesna wydarzeniom, ale część opisu pochodzi z rozmów z załogą; nie jest to dziennik nawigacyjny.
 
 **Uwaga dotycząca torped:** ten sam raport podaje, że po zabraniu przez Estończyków 14 torped na okręcie pozostały cztery w aparatach i dwie zapasowe. Jest to stan po konfiskacie w Tallinnie, a nie standardowa konfiguracja początkowa patrolu. Wspiera jednak potrzebę rozróżnienia torped w wyrzutniach i w magazynie oraz zachowania bilansu amunicji.
+
+### 12.17 Sprzęt hydroakustyczny Orła — hierarchia źródeł i nierozstrzygnięte modele
+
+Porównanie publikacji Muzeum Marynarki Wojennej, IPN i dyskusji technicznych wymaga rozdzielenia kilku różnych funkcji urządzeń. Nie należy traktować słów „hydrofon”, „hydrolokator”, „echosonda”, „dalmierz podwodny” i „oscylator łączności” jako synonimów.
+
+**Ustalenia o wysokiej pewności:**
+- Broszura IPN opisuje marynarzy „podsłuchowców” obsługujących hydrofony podczas patrolu Orła. Współczesny przypis wyjaśnia ich rolę jako pasywny nasłuch dźwięków innych jednostek.
+- „Nasze Sygnały” nr 166 (1990) podaje dla ORP „Orzeł” „hydrolokator (typ ?)” — autor nie znał lub nie podał typu urządzenia. Publikacja podaje też 12 wyrzutni torpedowych, w tym 4 dziobowe, 4 rufowe i dwie podwójne wyrzutnie obrotowe.
+- „Biuletyn Historyczny Muzeum Marynarki Wojennej” nr 14 (1995) stwierdza, że „Orzeł” i „Sęp” miały echosondy Atlas-Werke oraz podwodne dalmierze i goniometry pochodzące z przemysłu holenderskiego. Ten fragment nie podaje modeli ani szczegółowego zakresu funkcji.
+- Ta sama publikacja rozróżnia wyposażenie „Orła” i „Sępa” od innych okrętów: opisuje francuskie hydrofony na jednostkach budowanych w stoczniach angielskich i na ORP „Gryf”, ale nie przypisuje ich wprost Orłowi.
+
+**Hipotezy o niższej pewności — nie wpisywać do specyfikacji gry:**
+- Dyskusja na Forum Okrętów Wojennych z 2014 r. próbuje odtworzyć zestaw wyposażenia na podstawie wykazów ORP „Sęp” z 1948 r. i porównań z planami. Wymienia m.in. Atlas-Werke 60W (echosonda), Atlas-Werke G.M. 320 B (oscylator), SCAM Peryter / Langevin-Florisson (urządzenie ultradźwiękowe) i Atlas-Werke Multispot (szumonamiernik).
+- Autorzy dyskusji zaznaczają niepewność, a część danych dotyczy „Sępa” po wojnie. Nie jest to wystarczający dowód, że każdy z tych modeli był na „Orle” w 1939 r.
+- Wtórne strony internetowe powtarzają nazwy Peryter i Atlas Multispot, ale nie zastępują dokumentacji stoczniowej lub wykazu wyposażenia „Orła”.
+
+**Rozdzielenie funkcji dla przyszłego modelu:**
+1. Pasywny szumonamiernik/hydrofony — odbiór dźwięków śrub i innych źródeł, namiar i sygnatura akustyczna; obsługiwany przez podsłuchowców.
+2. Aktywne urządzenie echonamierzające/dalmierz podwodny — wysyłanie sygnału i analiza echa; model i parametry wymagają potwierdzenia.
+3. Echosonda pionowa — pomiar głębokości pod kilem; nie jest tym samym co wykrywanie statków.
+4. Oscylator podwodny — łączność akustyczna z inną jednostką; nie jest sonarem ani hydrofonem.
+5. Goniometr/dalmierz podwodny — nie utożsamiać automatycznie z pasywnym hydrofonem bez sprawdzenia terminologii oryginalnego dokumentu.
+
+**Konsekwencja dla kodu:** obecny model gry ma pasywny nasłuch i aktywny impuls, ale nie ma osobnych urządzeń echosondy głębokościowej ani łączności oscylatorowej. Nie należy teraz zmieniać ich nazw na Peryter/Multispot ani dodawać historycznych zasięgów i częstotliwości. Najpierw trzeba uzyskać pierwotny wykaz wyposażenia, rysunki urządzeń lub dokumentację producentów. Do tego czasu używać nazw funkcjonalnych: „hydrofony”, „nasłuch pasywny”, „impuls aktywny”, „pomiar głębokości”.
+
+**Źródła:**
+- IPN, „ORP Orzeł”, opis podsłuchowców i hydrofonów: https://edukacja.ipn.gov.pl/download/210/539507/ORPOrzelBROSZApoprawionaPL.pdf.
+- „Nasze Sygnały”, nr 166 (1990), s. 36, „O.R.P. Orzeł”: https://muzeummw.pl/wp-content/uploads/2022/11/NS-166-1990.1-6.pdf#page=36.
+- Muzeum Marynarki Wojennej, „Biuletyn Historyczny” nr 14 (1995), fragment o wyposażeniu „Orła” i „Sępa”: https://muzeummw.pl/wp-content/uploads/2020/07/NR_14_1995.pdf#page=73.
+- Forum Okrętów Wojennych, dyskusja „Szumonamierniki na okrętach II RP”, 2014 — wyłącznie jako trop badawczy, nie źródło rozstrzygające: https://www.fow.pl/forum/viewtopic.php?start=16&t=7851.
