@@ -819,7 +819,7 @@ Przegląd oficjalnych dzienników deweloperskich UBOAT z 2021–2024 r. ujawnia 
 
 **Historyczne zastrzeżenia:**
 - Rozkaz zamknięcia wszystkich włazów i ustawianie skrzyń są wzorcami rozgrywki UBOAT; dla Orła trzeba odwzorować polskie rozmieszczenie włazów, grodzi i wyposażenia.
-- UBOAT zużywa sprężone powietrze przy wystrzale torped. Dla historycznego ORP „Orzeł” źródła wtórne wskazują jednak aparat strzału dyskretnego ŁS, którego zadaniem było niedopuszczenie do powstania pęcherzy zdradzających pozycję. Nie przenosić kosztu sprężonego powietrza z UBOAT jako parametru Orła; najpierw ustalić konstrukcję i działanie aparatu ŁS.
+- UBOAT zużywa sprężone powietrze przy wystrzale torped. Dla historycznego ORP „Orzeł” źródła wtórne wskazują jednak aparat strzału dyskretnego ŁS, którego zadaniem było niedopuszczenie do powstania pęcherzy zdradzających pozycję. Nie przenosić do Orła liczbowego kosztu, pojemności ani sposobu sterowania sprężonym powietrzem z UBOAT; najpierw ustalić konstrukcję i działanie aparatu ŁS/ŁŚ. Nie zakładać też, że aparat działał bez udziału sprężonego powietrza — źródła potwierdzają efekt, nie szczegóły mechanizmu.
 - Automatyczny cykl zanurzenia i wynurzenia na rutynowy nasłuch hydrofonowy nie powinien być kopiowany bez potwierdzenia historycznego i dopasowania do warunków Orła. Potwierdzona jest obsługa hydrofonów przez podsłuchowców, nie automatyczny program.
 
 **Wniosek:** najważniejszą luką Orła nie jest liczba animacji, lecz brak wspólnego systemu zadań. Issue #14 / Z-41 już opisuje właściwy zakres; nie dodawać osobnego równoległego frameworka. Z-15 powinno korzystać z tego samego schedulera do reakcji na awarie i zalania.
@@ -900,3 +900,21 @@ Przejrzałem aktualny kod PR #40 / Issue #13, a nie tylko jego opis. To ważne, 
 **Status walidacji:** PR #40 ma zielone workflowy dla swojego aktualnego HEAD i testy modelu/migracji, ale pozostaje szkicem. Nie wykonano ręcznego testu pełnej gry. Gałąź wymaga aktualizacji względem nowszego `main` przed scaleniem; nie traktować jej kodu jako już wdrożonego.
 
 **Ocena:** to sensowny etap pośredni — lepszy od jednego `ballast_level`, bo wprowadza niezależny trym dziobowy/rufowy i awaryjny przedmuch. Nie należy jednak nazywać go pełną symulacją balastu ORP „Orzeł” ani uznawać za zakończenie Z-40. Kolejny etap wymaga sterów zanurzenia zależnych od prędkości i osobnego, historycznie zweryfikowanego schematu zbiorników. Nie blokować przy tym stabilizacji podstawowego modelu.
+
+### 12.25 UBOAT: zbiornik impulsowy i tłumik pęcherzy — dwa osobne elementy procedury
+
+Dokumentacja techniczna Type VII C dostępna w U-Boat Archive opisuje wyrzutnię torpedową zasilaną sprężonym powietrzem:
+- torpedę wypycha impuls z powietrznego zbiornika impulsowego;
+- podana w instrukcji pojemność zbiornika impulsowego wynosi 220 litrów;
+- wyrzutnia ma osobny tłumik/suppressor, którego zadaniem jest zapobieganie powstawaniu pęcherzy zdradzających pozycję okrętu.
+
+Źródło: U-Boat Type VIIC, *Ship Information*, s. 49, rozdział Armament, instrukcja techniczna: https://uboatarchive.net/Manual/Manual.htm. Dodatkowo oficjalny B129 Dev Diary #4 UBOAT potwierdza, że w grze odpalenie torpedy zużywa zapas sprężonego powietrza: https://store.steampowered.com/news/posts/?appids=494840&enddate=1623183279&feed=steam_community_announcements.
+
+**Znaczenie dla analizy Orła:**
+- To pokazuje, że koszt sprężonego powietrza i ograniczenie pęcherzy są odrębnymi, choć powiązanymi elementami systemu.
+- Historyczny aparat ŁS/ŁŚ w ORP „Orzeł” miał ten sam cel taktyczny — brak pęcherzy na powierzchni — ale dostępne źródła nie pokazują, czy używał zbiornika impulsowego, odzyskiwał powietrze do wnętrza okrętu, miał własną komorę tłumiącą, czy stosował inne rozwiązanie.
+- Nie przenosić do Orła wartości 220 l z Type VII C. Nie ma podstaw, by uznać, że polski aparat miał tę samą konstrukcję lub pojemność.
+- Najbezpieczniejszy projekt przyszłej mechaniki rozdziela: stan gotowości wyrzutni, stan aparatu ŁS/ŁŚ (sprawny/uszkodzony), zasób powietrza (dopiero po potwierdzeniu) oraz widoczność śladu pęcherzy.
+- Jeżeli aparat jest sprawny, strzał z zanurzenia powinien pozostać dyskretny. Jeżeli jest uszkodzony lub nieprzygotowany, można rozważyć ślad pęcherzy i ryzyko wykrycia — po ustaleniu realnego sposobu awarii.
+
+To ważna korekta wobec uproszczonego wniosku: nie chodzi o to, że Orzeł na pewno nie zużywał powietrza. Chodzi o to, że jego aparat dyskretnego strzału musi być rozpoznany jako osobny historyczny system, a nie zastąpiony niemieckim modelem Type VII C.
