@@ -105,7 +105,7 @@ class GameData:
         self.hull_integrity = 100.0
         self.flooding_percent = 0.0
         self.crew_morale = 100.0
-        # Procentowe napełnienie zbiorników trymowych; pojemności historyczne nieustalone.
+        # Uproszczone poziomy zbiorników dziobowego i rufowego; układ historyczny nieustalony.
         self.ballast_forward = 0.0
         self.ballast_aft = 0.0
         self.ballast_forward_target = 0.0
