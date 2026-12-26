@@ -129,6 +129,16 @@ class CampaignManagementTests(unittest.TestCase):
         self.assertTrue(ok)
         self.assertEqual(data.campaign_state["maintenance"]["Silniki diesla"], 85)
 
+    def test_hydraulics_are_available_in_workshop_repairs(self):
+        data = self.make_game()
+        self.assertIn("Hydraulika", data.campaign_state["maintenance"])
+        data.campaign_state["maintenance"]["Hydraulika"] = 50.0
+        ok, _ = buy_supply(data, "spare_parts")
+        self.assertTrue(ok)
+        ok, _ = repair_system(data, "Hydraulika")
+        self.assertTrue(ok)
+        self.assertEqual(data.campaign_state["maintenance"]["Hydraulika"], 85.0)
+
     def test_dock_repairs_hull_flooding_and_oxygen(self):
         data = self.make_game()
         data.hull_integrity = 80
