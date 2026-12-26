@@ -1445,6 +1445,16 @@ class GameView(arcade.View):
                 for index, (symbol, label) in enumerate(buttons)]
 
     def _panel_click(self, x, y):
+        station = self.interior_renderer.active_station
+        if station in ("torpedoes", "torpedoes_aft", "deck_gun", "sonar"):
+            contacts = [item for item in self.data.sonar_contacts
+                        if item.get("detected") and not item.get("sunk")]
+            for index, contact in enumerate(contacts[:6]):
+                row_y = 280 - index * 32
+                if 100 <= x <= 720 and row_y - 13 <= y <= row_y + 17:
+                    self.data.selected_target_id = contact["id"]
+                    self._notify(f"Wybrano cel: {contact['id']}.")
+                    return
         for symbol, _label, left, bottom, width, height in self._panel_buttons():
             if left <= x <= left + width and bottom <= y <= bottom + height:
                 # Przycisk ekranowy robi dokładnie to samo co klawisz.
