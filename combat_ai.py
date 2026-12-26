@@ -6,7 +6,7 @@ from typing import Final
 
 from game_core import GameData, apply_damage
 from world_simulation import PORT_SAFE_ZONE_NM, log_event
-from world_map import course_clear_of_land
+from world_map import course_clear_of_land, within_port_safe_zone
 from damage_model import compartment_for_contact
 
 PORT_RADIUS_NM: Final = 0.5
@@ -25,7 +25,7 @@ def port_distance(data: GameData) -> float:
 
 def detection_range(data: GameData) -> float:
     """Z jakiej odległości [Mm] eskorta może teraz wykryć okręt gracza."""
-    if port_distance(data) <= PORT_SAFE_ZONE_NM:
+    if within_port_safe_zone(data, PORT_SAFE_ZONE_NM):
         return 0.0
     if data.depth <= 1.0:
         result = 5.0
