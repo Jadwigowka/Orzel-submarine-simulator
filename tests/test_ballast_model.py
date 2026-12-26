@@ -69,6 +69,40 @@ class BallastModelTests(unittest.TestCase):
         advance_tanks(self.data, 20)
         self.assertEqual(self.data.ballast_aft, 50.0)
 
+    def test_quick_dive_uses_separate_faster_fill_rate(self):
+        self.data.ballast_forward_target = 100.0
+        self.data.ballast_aft_target = 100.0
+        self.data.ballast_fast_dive = True
+        advance_tanks(self.data, 10.0)
+        self.assertEqual(self.data.ballast_forward, 20.0)
+        self.assertEqual(self.data.ballast_aft, 20.0)
+        self.assertTrue(self.data.ballast_fast_dive)
+        advance_tanks(self.data, 40.0)
+        self.assertEqual(self.data.ballast_forward, 100.0)
+        self.assertEqual(self.data.ballast_aft, 100.0)
+        self.assertFalse(self.data.ballast_fast_dive)
+
+    def test_emergency_blow_drains_both_tanks_and_consumes_air(self):
+        self.data.ballast_forward = 50.0
+        self.data.ballast_aft = 25.0
+        self.data.ballast_emergency_blow = True
+        advance_tanks(self.data, 5.0)
+        self.assertEqual(self.data.ballast_forward, 30.0)
+        self.assertEqual(self.data.ballast_aft, 5.0)
+        self.assertEqual(self.data.compressed_air_percent, 90.0)
+        self.assertTrue(self.data.ballast_emergency_blow)
+
+    def test_emergency_blow_stops_when_air_reserve_is_empty(self):
+        self.data.ballast_forward = 50.0
+        self.data.ballast_aft = 50.0
+        self.data.compressed_air_percent = 1.0
+        self.data.ballast_emergency_blow = True
+        advance_tanks(self.data, 10.0)
+        self.assertEqual(self.data.ballast_forward, 48.0)
+        self.assertEqual(self.data.ballast_aft, 48.0)
+        self.assertEqual(self.data.compressed_air_percent, 0.0)
+        self.assertFalse(self.data.ballast_emergency_blow)
+
     def test_target_trim_is_separate_from_actual_trim(self):
         self.data.ballast_forward_target = 80.0
         self.data.ballast_aft_target = 30.0
