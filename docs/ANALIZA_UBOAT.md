@@ -331,6 +331,8 @@ Na dostępnej fotografii przekroju widać podpisy funkcjonalne dotyczące przest
 
 **Poziom pewności:** wysoki dla istnienia oryginalnego planu i ogólnego rozmieszczenia pomieszczeń; umiarkowany dla odczytu pojedynczych dużych etykiet na fotografii; niski dla numerów, pojemności i szczegółowej identyfikacji każdego zbiornika. Nie wpisywać danych liczbowych do kodu. Następny krok badawczy to uzyskanie skanu w wysokiej rozdzielczości lub konsultacja planu w Muzeum Marynarki Wojennej.
 
+**Realna droga do uzyskania lepszego materiału:** Muzeum Marynarki Wojennej publikuje procedurę udostępniania archiwaliów. Kwerendy, prośby o kopie i konsultacje należy kierować mailowo do kierownika Działu Historyczno-Naukowego; według opublikowanej procedury piątek jest dniem realizacji takich zapytań. Oficjalna strona kontaktowa wskazuje kierownika działu i telefon 58 620 13 81, wew. 35. Wniosek powinien dotyczyć cyfrowej fotografii/skanu planu w rozdzielczości pozwalającej odczytać metryczkę, legendę, numery zbiorników i przekroje, ewentualnie krótkiej konsultacji merytorycznej. Źródła: https://muzeummw.pl/archiwum/ oraz https://muzeummw.pl/kontakt/.
+
 ### 11.2 Co można wyciągnąć z historycznej obsługi hydrofonów
 
 IPN opisuje marynarzy-podsłuchowców obsługujących hydrofony podczas patrolu w lutym 1940 r. (publikacja *ORP Orzeł*, strony 44–45): https://edukacja.ipn.gov.pl/download/210/539507/ORPOrzelBROSZApoprawionaPL.pdf#page=23. Uzupełniający artykuł WarHist przytacza relację Eryka Sopoćki z książki *Patrole Orła*: https://warhist.pl/ciekawostka/orp-orzel-i-jego-uszy-czyli-hydrofony/.
