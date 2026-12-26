@@ -27,8 +27,8 @@ from chart_view import FACTION_COLORS, ChartView, format_position
 from world_map import (PORTS, distance_and_bearing, dock_at, ensure_world_position, keep_contacts_at_sea, nearby_port,
                        port_position, rhumb_bearing, world_to_local,
                        ensure_campaign_calendar, advance_campaign_calendar)
-from display_layout import (WINDOW_WIDTH, WINDOW_HEIGHT, configure_ui_manager, use_logical_canvas,
-                            logical_point, logical_delta)
+from display_layout import (WINDOW_WIDTH, WINDOW_HEIGHT, ScaledUIManager, configure_ui_manager,
+                            use_logical_canvas, logical_point, logical_delta)
 from time_control import next_time_scale, simulation_budget
 
 # Importy
@@ -187,7 +187,7 @@ print(f"Arcade version: {arcade.__version__}")  # Sprawdzenie wersji Arcade (Sil
 class MainMenu(arcade.View):  # główne menu
     def __init__(self):  # inicjalizacja
         super().__init__()
-        self.manager = arcade.gui.UIManager()
+        self.manager = ScaledUIManager()
         configure_ui_manager(self.manager)
         self.background = arcade.load_texture(asset("assets/backgrounds/background_1.jpg"))  # Załadowania tła
         self.button_layout = arcade.gui.UIBoxLayout(
@@ -284,7 +284,7 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
     def __init__(self, game_data: GameData):
         super().__init__()
         self.game_data = game_data
-        self.manager = arcade.gui.UIManager()
+        self.manager = ScaledUIManager()
         configure_ui_manager(self.manager)
 
         self.button_layout = arcade.gui.UIBoxLayout(
@@ -402,7 +402,7 @@ class BoatSelection(arcade.View):
             preview_data.set_boat(boat_key)
             self.boat_preview_data[boat_key] = preview_data
 
-        self.manager = arcade.gui.UIManager()
+        self.manager = ScaledUIManager()
         configure_ui_manager(self.manager)
 
         self.boat_to_hover = None
@@ -698,7 +698,7 @@ class CaptainSelection(arcade.View):
     def __init__(self, game_data: GameData):
         super().__init__()
         self.game_data = game_data
-        self.manager = arcade.gui.UIManager()
+        self.manager = ScaledUIManager()
         configure_ui_manager(self.manager)
         self.background = arcade.load_texture(asset("assets/backgrounds/background_1.jpg"))
         self.historical_commanders = HISTORICAL_COMMANDERS.get(self.game_data.boat, [])
@@ -2380,7 +2380,7 @@ class MenuPanelView(arcade.View):
         super().__init__()
         self.title, self.lines, self.title_color = title, list(lines), color
         self.background = arcade.load_texture(asset("assets/backgrounds/background_1.jpg"))
-        self.manager = arcade.gui.UIManager()
+        self.manager = ScaledUIManager()
         configure_ui_manager(self.manager)
         self.buttons = []
         layout = arcade.gui.UIBoxLayout(vertical=True, space_between=14, x=(WIDTH - 300) // 2, y=130)
