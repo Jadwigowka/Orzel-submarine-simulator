@@ -26,6 +26,13 @@ class CrewTaskSchedulerTests(unittest.TestCase):
         with self.assertRaises(CrewTaskError):
             self.scheduler.assign("repair-1", "mechanic")
 
+    def test_assign_next_selects_highest_priority_compatible_task(self):
+        self.scheduler.add_task("low", "watch", "sonar", priority=1)
+        self.scheduler.add_task("high", "repair", "engine", priority=9,
+                                required_specialties=("mechanik",))
+        task = self.scheduler.assign_next("mechanic")
+        self.assertEqual(task["task_id"], "high")
+
     def test_specialty_is_enforced(self):
         self.scheduler.add_task("repair-1", "repair", "engine", required_specialties=("mechanik",))
         with self.assertRaises(CrewTaskError):
