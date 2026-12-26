@@ -7,6 +7,7 @@ from world_map import PORTS
 from tests.gui_support import GuiTestCase
 import interior_layout as layout
 from torpedo_system import flood_torpedo_tubes
+from torpedo_system import tube_status
 from ship_inventory import weapon_state
 
 try:
@@ -146,6 +147,30 @@ class FirstPersonTests(GuiTestCase):
         self.assertEqual(self.data.heading_degrees, turned)
         self.event("on_mouse_press", *buttons[K.F], 1, 0)
         self.assertIsNone(self.interior.active_station)
+
+    def test_b_key_floods_tubes_without_opening_port_inside_submarine(self):
+        self.visit("torpedoes")
+        self.press(K.B)
+        self.assertGreater(tube_status(self.data)["flooded"], 0)
+        self.assertTrue(self.view.interior_active)
+
+    def test_manual_torpedo_reload_uses_a_walking_crew_member(self):
+        self.visit("torpedoes")
+        self.interior.crew_walkers = [{
+            "name": "Marynarz testowy", "x": 10.8, "z": 0.0,
+            "direction": 1, "speed": 0.42, "walk_phase": 0.0,
+        }]
+        self.press(K.B, K.U, K.SPACE)
+        self.assertEqual(tube_status(self.data)["bow_loaded"], 3)
+        self.press(K.R)
+        self.assertIsNotNone(self.interior.torpedo_reload_task)
+        self.run_frames(5.0)
+        self.assertIsNone(self.interior.torpedo_reload_task)
+        status = tube_status(self.data)
+        self.assertEqual(status["bow_loaded"], 4)
+        self.assertEqual(status["bow_flooded"], 3)
+        self.press(K.B)
+        self.assertEqual(tube_status(self.data)["bow_flooded"], 4)
 
     def test_sonar_and_torpedo_stations_control_the_real_systems(self):
         self.interior.place_at("sonar")
