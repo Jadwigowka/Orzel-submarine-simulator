@@ -226,6 +226,8 @@ class FirstPersonTests(GuiTestCase):
     def test_combat_periscope_is_accessible_from_kiosk(self):
         self.visit("ladder_up")
         self.press(K.F)
+        self.assertIsNotNone(self.interior.ladder_transition)
+        self.run_frames(1.6)
         self.interior.go_to("combat_periscope")
         self.run_frames(8.0)
         self.assertEqual(self.interior.nearby_station().key, "combat_periscope")
