@@ -58,6 +58,14 @@ def _percent(value, default=100.0):
     return max(0.0, min(100.0, value))
 
 
+def get_pump_condition(data):
+    campaign = getattr(data, "campaign_state", {})
+    maintenance = campaign.get("maintenance", {}) if isinstance(campaign, dict) else {}
+    if not isinstance(maintenance, dict):
+        return 100.0
+    return _percent(maintenance.get("Pompy", 100.0))
+
+
 def _next_task_id(scheduler):
     number = 1
     while f"pump-{number}" in scheduler.tasks:
@@ -105,7 +113,10 @@ def advance_pump_tasks(data, delta_time):
     if task is not None:
         target = task.get("metadata", {}).get("compartment")
         if target not in COMPARTMENT_KEYS or damage[target]["flooding"] <= 0.1:
-            scheduler.complete(task["task_id"])
+            if task["state"] in ("assigned", "running"):
+                scheduler.complete(task["task_id"])
+            else:
+                scheduler.cancel(task["task_id"])
             task = None
 
     if task is None and flooded:
