@@ -62,7 +62,7 @@ class SeaRouteTests(unittest.TestCase):
     def test_known_land_and_sea(self):
         for point in ((52.2, 21.0), (51.5, -0.6), (48.8, 2.3), (54.70, 18.70)):
             self.assertFalse(is_sea(*point), point)
-        for point in ((55.5, 18.5), (57.0, 3.0), (45.0, -8.0), (54.52, 18.95)):
+        for point in ((55.5, 18.5), (57.0, 3.0), (45.0, -8.0), (54.52, 18.95), (51.0, 1.5)):
             self.assertTrue(is_sea(*point), point)
 
     def test_rhumb_bearing_is_compass(self):
