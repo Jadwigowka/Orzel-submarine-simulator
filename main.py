@@ -27,6 +27,9 @@ from chart_view import FACTION_COLORS, ChartView, format_position
 from world_map import (PORTS, distance_and_bearing, dock_at, ensure_world_position, keep_contacts_at_sea, nearby_port,
                        port_position, rhumb_bearing, world_to_local,
                        ensure_campaign_calendar, advance_campaign_calendar)
+from display_layout import (WINDOW_WIDTH, WINDOW_HEIGHT, configure_ui_manager, use_logical_canvas,
+                            logical_point, logical_delta)
+from time_control import next_time_scale, simulation_budget
 
 # Importy
 
@@ -185,6 +188,7 @@ class MainMenu(arcade.View):  # główne menu
     def __init__(self):  # inicjalizacja
         super().__init__()
         self.manager = arcade.gui.UIManager()
+        configure_ui_manager(self.manager)
         self.background = arcade.load_texture(asset("assets/backgrounds/background_1.jpg"))  # Załadowania tła
         self.button_layout = arcade.gui.UIBoxLayout(
             vertical=True,
@@ -249,6 +253,7 @@ class MainMenu(arcade.View):  # główne menu
 
     def on_draw(self):  # Rysowanie elementów menu
         self.clear()
+        use_logical_canvas(self.window)
 
         arcade.draw_texture_rect(
             self.background,
@@ -279,6 +284,7 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
         super().__init__()
         self.game_data = game_data
         self.manager = arcade.gui.UIManager()
+        configure_ui_manager(self.manager)
 
         self.button_layout = arcade.gui.UIBoxLayout(
             vertical=True,
@@ -353,6 +359,7 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
 
     def on_draw(self):  # Rysowanie konfiguracji
         self.clear()
+        use_logical_canvas(self.window)
         arcade.draw_texture_rect(
             self.background,
             arcade.rect.LBWH(0, 0, WIDTH, HEIGHT)
@@ -394,6 +401,7 @@ class BoatSelection(arcade.View):
             self.boat_preview_data[boat_key] = preview_data
 
         self.manager = arcade.gui.UIManager()
+        configure_ui_manager(self.manager)
 
         self.boat_to_hover = None
 
@@ -525,6 +533,7 @@ class BoatSelection(arcade.View):
 
     def on_draw(self):
         self.clear()
+        use_logical_canvas(self.window)
 
         arcade.draw_texture_rect(
             self.background,
@@ -627,6 +636,7 @@ class Starting_port_selection(arcade.View):
     def on_mouse_press(self, x, y, button, modifiers):
         if button != arcade.MOUSE_BUTTON_LEFT:
             return
+        x, y = logical_point(self.window, x, y)
         for index, name in enumerate(self.PORT_CHOICES):
             column, row = index % 4, index // 4
             x0, y0 = 35 + column * 195, 520 - row * 82
@@ -644,6 +654,7 @@ class Starting_port_selection(arcade.View):
 
     def on_draw(self):
         self.clear()
+        use_logical_canvas(self.window)
         arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (5, 20, 32, 255))
         arcade.draw_text("WYBIERZ PORT STARTOWY", WIDTH // 2, 665,
                          UI_COLORS["text"], 25, anchor_x="center", bold=True)
@@ -685,6 +696,7 @@ class CaptainSelection(arcade.View):
         super().__init__()
         self.game_data = game_data
         self.manager = arcade.gui.UIManager()
+        configure_ui_manager(self.manager)
         self.background = arcade.load_texture(asset("assets/backgrounds/background_1.jpg"))
         self.historical_commanders = HISTORICAL_COMMANDERS.get(self.game_data.boat, [])
         self.commander_index = -1
@@ -744,6 +756,7 @@ class CaptainSelection(arcade.View):
 
     def on_draw(self):
         self.clear()
+        use_logical_canvas(self.window)
         arcade.draw_texture_rect(
             self.background, arcade.rect.LBWH(0, 0, WIDTH, HEIGHT)
         )
@@ -856,6 +869,7 @@ class GameView(arcade.View):
         self._held_button = None
         self.map_message = ''
         self.time_scale = 1
+        self.simulation_backlog = 0.0
         self.time_skip_remaining = 0.0
         self.time_skip_steps_per_frame = 40
         self.journal_open = False
@@ -951,6 +965,8 @@ class GameView(arcade.View):
     def on_mouse_motion(self, x, y, dx, dy):
         if self._overlay_open or not self.mouse_captured:
             return
+        x, y = logical_point(self.window, x, y)
+        dx, dy = logical_delta(self.window, dx, dy)
         self._look(x, y, dx, dy)
 
     def _look(self, x, y, dx, dy):
@@ -962,6 +978,8 @@ class GameView(arcade.View):
             self.renderer.on_mouse_motion(x, y, dx, dy)
 
     def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
+        x, y = logical_point(self.window, x, y)
+        dx, dy = logical_delta(self.window, dx, dy)
         if self.map_active and self._drag_distance is not None:
             self._drag_distance += math.hypot(dx, dy)
             self._open_chart().pan(dx, dy)
@@ -972,6 +990,7 @@ class GameView(arcade.View):
             self._look(x, y, dx, dy)
 
     def on_mouse_scroll(self, x, y, scroll_x, scroll_y):
+        x, y = logical_point(self.window, x, y)
         if self.map_active and not self.cheats_open and not self.help_open:
             self._open_chart().zoom(scroll_y, x, y)
         if self._overlay_open:
@@ -1037,9 +1056,7 @@ class GameView(arcade.View):
             except (SaveError, OSError) as error:
                 self._notify(f"Nie udało się zapisać: {error}")
         elif symbol == arcade.key.X:
-            # Sześć poziomów przyspieszenia; symulacja nadal liczy krótkimi krokami,
-            # więc torpedy, alarmy i wykrycia nie są pomijane.
-            self.time_scale = {1: 5, 5: 20, 20: 60, 60: 120, 120: 240, 240: 360}.get(self.time_scale, 1)
+            self.time_scale = next_time_scale(self.time_scale)
             self._notify(f"Tempo symulacji: x{self.time_scale}. X zmienia prędkość.")
         elif symbol == arcade.key.F6:
             self._queue_time_skip(1)
@@ -1362,6 +1379,7 @@ class GameView(arcade.View):
         self.pressed_keys.discard(symbol)
 
     def on_mouse_release(self, x, y, button, modifiers):
+        x, y = logical_point(self.window, x, y)
         if self._drag_distance is not None:
             if self.map_active and self._drag_distance < 6 and button == arcade.MOUSE_BUTTON_LEFT:
                 self.map_message = self._open_chart().add_waypoint(x, y)
@@ -1371,6 +1389,7 @@ class GameView(arcade.View):
             self._held_button = None
 
     def on_mouse_press(self, x, y, button, modifiers):
+        x, y = logical_point(self.window, x, y)
         self._handle_click(x, y, button)
         self._handle_interior_request()
         self._sync_mouse()
@@ -1478,13 +1497,23 @@ class GameView(arcade.View):
                 self._handle_interior_request()
                 self._sync_mouse()
 
-        # Normalna symulacja używa krótkich kroków, by torpedy nie przeskakiwały celów.
-        remaining = delta_time * self.time_scale
+        # Krótkie kroki zachowują kolejność wykryć, walki i torped.
+        # Przy wysokim mnożniku ograniczamy koszt jednej klatki, ale nie odrzucamy
+        # nadmiaru czasu: symulacja nadrabia go w kolejnych klatkach.
+        self.simulation_backlog += delta_time * self.time_scale
+        remaining = simulation_budget(self.simulation_backlog)
+        processed = 0.0
         while remaining > 1e-9:
             step = min(0.25, remaining)
             remaining -= step
+            processed += step
             if self._advance_simulation_step(step):
+                self.simulation_backlog = 0.0
+                processed = 0.0
                 remaining = 0.0
+                break
+        if processed:
+            self.simulation_backlog = max(0.0, self.simulation_backlog - processed)
         # Przewijanie czasu jest dostępne tylko przy zatrzymanym, bezpiecznym okręcie.
         # Większe kroki są dopuszczalne, bo nie ma wtedy aktywnego ruchu ani torped.
         if self.time_skip_remaining > 0 and self._skip_blocker():
@@ -1901,6 +1930,7 @@ class GameView(arcade.View):
 
     def on_draw(self):
         self.clear()
+        use_logical_canvas(self.window)
         if self.map_active:
             self.draw_tactical_map()
         elif self.periscope_active and self.renderer:
@@ -2188,7 +2218,7 @@ class GameView(arcade.View):
             point = self.renderer.project(contact["x_nm"], contact["y_nm"], 3.5)
             if point is None:
                 continue
-            x, y = point
+            x, y = logical_point(self.window, *point)
             color = contact_color(contact, contact["id"] == self.data.selected_target_id)
             distance = math.hypot(contact["x_nm"] - self.data.position_x_nm, contact["y_nm"] - self.data.position_y_nm)
             arcade.draw_triangle_filled(x, y + 4, x - 6, y + 14, x + 6, y + 14, color)
@@ -2201,7 +2231,7 @@ class GameView(arcade.View):
             "H — sonar pasywny; J — impuls aktywny; T — wybór celu",
             "U — uzbrojenie wyrzutni; SPACJA — torpeda; C — działo (na powierzchni)",
             "M — mapa; P — autopilot; B — baza w porcie; L — dziennik",
-            "X — tempo x1/x5/x20/x60; F6/F7 — przewiń 1/6 h (okręt zatrzymany)",
+            "X — tempo x1–x1440 (9 poziomów); F6/F7 — przewiń 1/6 h (okręt zatrzymany)",
             "I — wnętrze; K — kiosk; F5 — zapis; R — kamera; ESC — pauza",
         ),
         (
@@ -2347,6 +2377,7 @@ class MenuPanelView(arcade.View):
         self.title, self.lines, self.title_color = title, list(lines), color
         self.background = arcade.load_texture(asset("assets/backgrounds/background_1.jpg"))
         self.manager = arcade.gui.UIManager()
+        configure_ui_manager(self.manager)
         self.buttons = []
         layout = arcade.gui.UIBoxLayout(vertical=True, space_between=14, x=(WIDTH - 300) // 2, y=130)
         for text, action in buttons:
@@ -2366,6 +2397,7 @@ class MenuPanelView(arcade.View):
 
     def on_draw(self):
         self.clear()
+        use_logical_canvas(self.window)
         arcade.draw_texture_rect(self.background, arcade.rect.LBWH(0, 0, WIDTH, HEIGHT))
         draw_panel(290, 95, 700, 540)
         arcade.draw_text(self.title, WIDTH // 2, 570, self.title_color, 30, anchor_x="center", bold=True)
@@ -2426,7 +2458,7 @@ class MissionEndView(MenuPanelView):
 
 
 def main():  # Główna funkcja uruchamiająca aplikację
-    window = arcade.Window(WIDTH, HEIGHT, TITLE)
+    window = arcade.Window(WINDOW_WIDTH, WINDOW_HEIGHT, TITLE, resizable=True)
     menu_view = MainMenu()
     window.show_view(menu_view)
     arcade.run()
