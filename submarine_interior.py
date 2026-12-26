@@ -13,7 +13,7 @@ import interior_layout as layout
 from interior_projection import project_world_point
 import ship_commands
 from ship_models import Mesh
-from crew_movement import advance_crew_walkers
+from crew_movement import (advance_crew_walkers, create_torpedo_reload_task,\n                           advance_torpedo_reload_task)
 from ship_inventory import ensure_inventory
 from damage_model import COMPARTMENTS, ensure_damage_state
 
@@ -510,7 +510,7 @@ class SubmarineInteriorRenderer:
         self.request = None
         if game_data is not None:
             ensure_inventory(game_data)
-        self.crew_walkers = []
+        self.crew_walkers = []\n        self.torpedo_reload_task = None
         crew = list(getattr(game_data, "crew", {}).values()) if game_data is not None else []
         crew = [member for member in crew if isinstance(member, dict)]
         for index, member in enumerate(crew[:8]):
@@ -532,6 +532,14 @@ class SubmarineInteriorRenderer:
             for facing in (-1, 1):
                 for gait in range(4):
                     self.crew_geometries[(facing, gait)] = self._geometry(self._crew_model(facing, gait))
+            torpedo_mesh = Mesh()
+            torpedo_mesh.cylinder((-0.82, 0.0, 0.0), (0.82, 0.0, 0.0),
+                                  0.095, (0.43, 0.48, 0.50), segments=14)
+            torpedo_mesh.cylinder((0.82, 0.0, 0.0), (0.98, 0.0, 0.0),
+                                  0.095, (0.66, 0.69, 0.67), radius_b=0.012, segments=14)
+            self.torpedo_geometry = self._geometry(torpedo_mesh.data)
+        else:
+            self.torpedo_geometry = None
 
     def _geometry(self, vertices):
         buffer = self.ctx.buffer(data=array("f", vertices).tobytes())
@@ -619,6 +627,28 @@ class SubmarineInteriorRenderer:
 
     def _say(self, text, seconds=4.0):
         self.message, self.message_timer = text, seconds
+
+    def start_torpedo_reload(self, side):
+        """Rozpoczyna widoczną pracę marynarza; stan wyrzutni zmieni się po animacji."""
+        if side not in ("bow", "stern"):
+            return False, "Nieznana grupa wyrzutni."
+        if self.mode != "first" or self.level != 0:
+            return False, "Przeładunek wymaga pracy w przedziale torpedowym."
+        expected_station = "torpedoes" if side == "bow" else "torpedoes_aft"
+        if self.active_station != expected_station:
+            return False, "Podejdź do właściwego stanowiska wyrzutni."
+        if self.torpedo_reload_task is not None:
+            return False, "Załoga już przenosi torpedę."
+        launcher = "DZIÓB" if side == "bow" else "RUFA"
+        allowed, message = ship_commands.can_reload_torpedo(self.game_data, launcher)
+        if not allowed:
+            return False, message
+        task = create_torpedo_reload_task(self.crew_walkers, side)
+        if task is None:
+            return False, "Brak dostępnych marynarzy do ręcznego przeładunku."
+        self.torpedo_reload_task = task
+        self._say(f"{task['name']} idzie do magazynu po torpedę.", 30.0)
+        return True, "Rozpoczęto ręczny przeładunek. Załoga przenosi torpedę do wyrzutni."
 
     def set_mode(self, mode):
         # Przełączenie kamery nie resetuje pozycji ani kierunku patrzenia.
@@ -845,8 +875,31 @@ class SubmarineInteriorRenderer:
         if self.message_timer > 0:
             self.message_timer = max(0.0, self.message_timer - delta_time)
         self.deck_gun_recoil = max(0.0, self.deck_gun_recoil - delta_time * 2.8)
-        advance_crew_walkers(self.crew_walkers, delta_time, -13.2, 13.2,
-                             blocked_x=self.position[0] if self.level == 0 else None)
+        reserved_crew = (
+            {int(self.torpedo_reload_task["walker_index"])}
+            if self.torpedo_reload_task is not None else set()
+        )
+        advance_crew_walkers(
+            self.crew_walkers, delta_time, -13.2, 13.2,
+            blocked_x=self.position[0] if self.level == 0 else None,
+            reserved_indices=reserved_crew,
+        )
+        if self.torpedo_reload_task is not None:
+            task = self.torpedo_reload_task
+            previous_phase = task["phase"]
+            completed = advance_torpedo_reload_task(self.crew_walkers, task, delta_time)
+            if task["phase"] != previous_phase:
+                phase_messages = {
+                    "pickup": f"{task['name']} pobiera torpedę z magazynu.",
+                    "carry": f"{task['name']} przenosi torpedę do wyrzutni.",
+                    "insert": f"{task['name']} umieszcza torpedę w wyrzutni.",
+                }
+                if task["phase"] in phase_messages:
+                    self._say(phase_messages[task["phase"]], 30.0)
+            if completed:
+                side = task["side"]
+                self.torpedo_reload_task = None
+                self.request = f"torpedo_reload_complete:{side}"
         if self.mode == "deck":
             speed_factor = min(1.0, float(getattr(self.game_data, "speed_level", 0)) / 4.0)
             self.deck_roll_phase += delta_time * (1.3 + speed_factor * 2.0)
@@ -1168,5 +1221,8 @@ class SubmarineInteriorRenderer:
                         crew_floor = 0.31 if self.level == 2 else layout.FLOOR_Y
                         self.program["offset"] = walker["x"], crew_floor + bob, walker["z"]
                         self.crew_geometries[(facing, phase)].render(self.program)
+                        if walker.get("carrying_torpedo") and self.torpedo_geometry is not None:
+                            self.program["offset"] = walker["x"], crew_floor + 0.94 + bob, walker["z"]
+                            self.torpedo_geometry.render(self.program)
         finally:
             self.ctx.disable(self.ctx.DEPTH_TEST)
