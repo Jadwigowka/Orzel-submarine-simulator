@@ -312,39 +312,109 @@ def _fine_is_sea(cell):
     return is_sea(*_fine_point(cell))
 
 
-def _nearest_fine_sea_cell(position, limit=FINE * 2):
+def _nearest_fine_sea_cell(position, limit=FINE * 2, allowed_coarse=None):
     """Najbliższa komórka wody połączona z pozycją prostym, bezpiecznym odcinkiem."""
     origin = _fine_cell(position)
     if origin is None:
         return None
     row, column = origin
     fine_rows, fine_cols = SEA_GRID[4] * FINE, SEA_GRID[5] * FINE
-    candidates = []
-    for next_row in range(max(0, row - limit), min(fine_rows, row + limit + 1)):
-        for next_column in range(max(0, column - limit), min(fine_cols, column + limit + 1)):
-            cell = (next_row, next_column)
-            if not _fine_is_sea(cell):
-                continue
-            point = _fine_point(cell)
-            if _clear_leg(position, point):
-                candidates.append((distance_and_bearing(*position, *point)[0], cell))
-    return min(candidates)[1] if candidates else None
+
+    def consider(cell):
+        r, c = cell
+        if not (0 <= r < fine_rows and 0 <= c < fine_cols):
+            return None
+        if allowed_coarse is not None and (r // FINE, c // FINE) not in allowed_coarse:
+            return None
+        if not _fine_is_sea(cell):
+            return None
+        point = _fine_point(cell)
+        if not _clear_leg(position, point):
+            return None
+        return distance_and_bearing(*position, *point)[0], cell
+
+    direct = consider(origin)
+    if direct:
+        return direct[1]
+    for radius in range(1, limit + 1):
+        candidates = []
+        for offset in range(-radius, radius + 1):
+            for cell in ((row - radius, column + offset), (row + radius, column + offset),
+                         (row + offset, column - radius), (row + offset, column + radius)):
+                result = consider(cell)
+                if result:
+                    candidates.append(result)
+        if candidates:
+            return min(candidates)[1]
+    return None
 
 
-def sea_route(start, goal):
-    """Punkty trasy omijającej ląd (bez startu, z celem); None, gdy drogi nie ma.
-
-    A* działa na dokładnej siatce wody, a nie na dużych komórkach przybrzeżnych.
-    Dzięki temu przejścia przez wąskie cieśniny nie wymagają przecinania mierzei.
-    """
-    if _cell(*start) is None or _cell(*goal) is None:
-        return [goal]  # poza obszarem danych: odcinek bezpośredni
-    if _clear_leg(start, goal):
-        return [goal]
-    first, last = _nearest_fine_sea_cell(start), _nearest_fine_sea_cell(goal)
+def _coarse_route_cells(start, goal):
+    """Szybki A* po komórkach makro; jego wynik wyznacza korytarz dla dokładnego A*."""
+    first, last = _nearest_sea_cell(start), _nearest_sea_cell(goal)
     if first is None or last is None:
         return None
+    cells = _sea()
+    lat0, _lon0, dlat, dlon, rows, cols = SEA_GRID
+    dy = dlat * 60.0
+    widths = [dlon * 60.0 * math.cos(math.radians(lat0 + (row + 0.5) * dlat)) for row in range(rows)]
+    narrow = min(widths)
+    source, target = first[0] * cols + first[1], last[0] * cols + last[1]
+    costs, parents, queue = {source: 0.0}, {source: source}, [(0.0, source)]
+    done = set()
+    while queue:
+        _score, node = heapq.heappop(queue)
+        if node == target:
+            break
+        if node in done:
+            continue
+        done.add(node)
+        row, column = divmod(node, cols)
+        current_point = _cell_point((row, column))
+        if current_point is None:
+            continue
+        width = widths[row]
+        diagonal = math.hypot(width, dy)
+        for next_row, next_column, step in (
+                (row, column - 1, width), (row, column + 1, width),
+                (row - 1, column, dy), (row + 1, column, dy),
+                (row - 1, column - 1, diagonal), (row - 1, column + 1, diagonal),
+                (row + 1, column - 1, diagonal), (row + 1, column + 1, diagonal)):
+            if not (0 <= next_row < rows and 0 <= next_column < cols):
+                continue
+            neighbour = next_row * cols + next_column
+            if not cells[neighbour]:
+                continue
+            next_point = _cell_point((next_row, next_column))
+            if next_point is None:
+                continue
+            if cells[neighbour] == 1 and cells[node] == 1:
+                cost = costs[node] + step
+            else:
+                blocked = not _clear_leg(current_point, next_point)
+                cost = costs[node] + step * 1.5 + (80.0 if blocked else 0.0)
+            if cost < costs.get(neighbour, math.inf):
+                costs[neighbour] = cost
+                parents[neighbour] = node
+                estimate = math.hypot(
+                    (next_row - last[0]) * dy,
+                    (next_column - last[1]) * max(narrow, min(width, widths[last[0]]) * 0.98),
+                )
+                heapq.heappush(queue, (cost + estimate, neighbour))
+    else:
+        return None
+    path = [target]
+    while path[-1] != source:
+        path.append(parents[path[-1]])
+    return [divmod(node, cols) for node in reversed(path)]
 
+
+def _fine_route_in_corridor(start, goal, corridor):
+    """Dokładny A* po wodzie, ograniczony korytarzem wyznaczonym przez A* makro."""
+    first = _nearest_fine_sea_cell(start, allowed_coarse=corridor)
+    last = _nearest_fine_sea_cell(goal, allowed_coarse=corridor)
+    if first is None or last is None:
+        return None
     fine_cols = SEA_GRID[5] * FINE
     fine_rows = SEA_GRID[4] * FINE
     source = first[0] * fine_cols + first[1]
@@ -380,6 +450,8 @@ def sea_route(start, goal):
                 next_row, next_column = row + dr, column + dc
                 if not (0 <= next_row < fine_rows and 0 <= next_column < fine_cols):
                     continue
+                if (next_row // FINE, next_column // FINE) not in corridor:
+                    continue
                 neighbour_cell = (next_row, next_column)
                 if not _fine_is_sea(neighbour_cell):
                     continue
@@ -405,15 +477,40 @@ def sea_route(start, goal):
     points = [start] + [_fine_point(divmod(node, fine_cols)) for node in reversed(path)] + [goal]
     route, index = [], 0
     while index < len(points) - 1:
-        # Wybieramy najdalszy punkt, do którego prowadzi odcinek całkowicie po wodzie.
         following, reach = index + 1, 1
         while index + reach < len(points):
             if _clear_leg(points[index], points[index + reach]):
                 following = index + reach
             reach = reach + 1 if reach < 12 else reach + 4
+        if not _clear_leg(points[index], points[following]):
+            return None
         route.append(points[following])
         index = following
     return route
+
+
+def sea_route(start, goal):
+    """Punkty trasy omijającej ląd (bez startu, z celem); None, gdy drogi nie ma."""
+    if _cell(*start) is None or _cell(*goal) is None:
+        return [goal]
+    if _clear_leg(start, goal):
+        return [goal]
+    coarse_path = _coarse_route_cells(start, goal)
+    if not coarse_path:
+        return None
+    # Poszerzamy lokalny korytarz tylko wtedy, gdy drobna siatka nie znalazła przejścia.
+    for margin in (1, 2, 3):
+        corridor = set()
+        for row, column in coarse_path:
+            for dr in range(-margin, margin + 1):
+                for dc in range(-margin, margin + 1):
+                    next_row, next_column = row + dr, column + dc
+                    if 0 <= next_row < SEA_GRID[4] and 0 <= next_column < SEA_GRID[5]:
+                        corridor.add((next_row, next_column))
+        route = _fine_route_in_corridor(start, goal, corridor)
+        if route is not None:
+            return route
+    return None
 
 
 def local_to_world(data, x_nm, y_nm):
