@@ -217,6 +217,22 @@ def _ship_hull(mesh, length, beam, draught, freeboard, color):
         mesh.quad(a[0], b[0], b[-1], a[-1], (0.36, 0.30, 0.24))
 
 
+
+def aircraft():
+    """Prosty model jednosilnikowego samolotu patrolowego; dziób wskazuje +X."""
+    m = Mesh()
+    body = (0.30, 0.34, 0.34)
+    wing = (0.38, 0.42, 0.39)
+    dark = (0.12, 0.15, 0.16)
+    m.box(-0.18, 0.72, -0.10, 0.08, -0.11, 0.11, body, 0.025)
+    m.box(-0.06, 0.12, -0.06, 0.02, -1.55, 1.55, wing, 0.03)
+    m.box(-0.55, -0.28, -0.02, 0.04, -0.62, 0.62, wing, 0.025)
+    m.box(-0.44, -0.22, -0.04, 0.34, -0.055, 0.055, body, 0.02)
+    m.cylinder((0.67, -0.01, 0.0), (0.78, -0.01, 0.0), 0.035, dark, segments=8)
+    for z in (-0.52, 0.52):
+        m.cylinder((-0.18, -0.02, z), (-0.18, 0.02, z), 0.018, dark, segments=6)
+    return m.data
+
 def merchant():
     """Parowiec handlowy, ok. 115 m."""
     m = Mesh()
