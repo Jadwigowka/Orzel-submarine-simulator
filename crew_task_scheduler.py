@@ -136,6 +136,21 @@ class CrewTaskScheduler:
             if crew_id not in self.reservations and self._qualifies(crew_id, task)
         ]
 
+    def assign_next(self, crew_id):
+        """Przydziela marynarzowi najważniejsze oczekujące zadanie, które może wykonać."""
+        if crew_id not in self.crew:
+            raise CrewTaskError("Nie znaleziono marynarza.")
+        if crew_id in self.reservations:
+            raise CrewTaskError("Marynarz wykonuje już inne zadanie.")
+        candidates = [
+            task for task in self.tasks.values()
+            if task["state"] == "queued" and self._qualifies(crew_id, task)
+        ]
+        if not candidates:
+            return None
+        candidates.sort(key=lambda task: (-task["priority"], task["task_id"]))
+        return self.assign(candidates[0]["task_id"], crew_id)
+
     def assign(self, task_id, crew_id):
         task = self.tasks.get(task_id)
         if task is None:
