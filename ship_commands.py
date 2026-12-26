@@ -74,6 +74,15 @@ def _ballast_tank_step(data, tank, step):
     return True, f"Nastawa balastu zbiornika {label}: {value:.0f}%."
 
 
+def _ballast_both_step(data, step):
+    from ballast_model import adjust_tank_target
+    if isinstance(step, bool) or not isinstance(step, int):
+        return False, "Nastawa zbiorników musi być całkowitym krokiem."
+    forward = adjust_tank_target(data, "forward", float(step))
+    aft = adjust_tank_target(data, "aft", float(step))
+    return True, f"Obie nastawy balastu: dziób {forward:.0f}%, rufa {aft:.0f}%."
+
+
 def _sonar_toggle(data, _):
     mode = "OFF" if data.sonar_mode == "PASSIVE" else "PASSIVE"
     set_sonar_mode(data, mode)
@@ -204,6 +213,7 @@ COMMANDS = {
     "depth_step": _depth_step,
     "ballast_forward_step": lambda data, step: _ballast_tank_step(data, "forward", step),
     "ballast_aft_step": lambda data, step: _ballast_tank_step(data, "aft", step),
+    "ballast_both_step": _ballast_both_step,
     "autopilot_toggle": _autopilot_toggle,
     "sonar_toggle": _sonar_toggle,
     "sonar_ping": _sonar_ping,
@@ -232,7 +242,8 @@ COMMANDS = {
 
 # Które stanowisko może wydać który rozkaz. Dowódca może wydać każdy.
 STATION_COMMANDS = {
-    "navigation": {"telegraph", "telegraph_step", "depth_step", "ballast_forward_step", "ballast_aft_step", "autopilot_toggle", "reverse_toggle"},
+    "navigation": {"telegraph", "telegraph_step", "depth_step", "ballast_forward_step", "ballast_aft_step", "ballast_both_step", "autopilot_toggle", "reverse_toggle"},
+    "ballast": {"ballast_forward_step", "ballast_aft_step", "ballast_both_step"},
     "engines": {"engine_toggle", "propulsion_toggle", "telegraph", "telegraph_step", "reverse_toggle"},
     "sonar": {"sonar_toggle", "sonar_ping", "target_next"},
     "torpedoes": {"tubes_arm", "tubes_flood_forward", "torpedo_reload_forward", "torpedo_fire_forward", "target_next"},
