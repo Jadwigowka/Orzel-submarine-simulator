@@ -1,179 +1,149 @@
 # Plan rozwoju – ORP Orzeł: The Submarine Simulator
 
 **Repozytorium:** https://github.com/Jadwigowka/Orzel-submarine-simulator  
-**Główna gałąź:** `main`  
+**Gałąź:** `main`  
 **Silnik:** Python + Arcade 3.3.3  
-**Kierunek:** realistyczny symulator polskiego okrętu podwodnego z pełnym wnętrzem 3D, kampanią i docelowym multiplayerem.
+**Kierunek:** symulator polskiego okrętu podwodnego z funkcjonalnym wnętrzem 3D, kampanią i docelowym multiplayerem.
 
-## Zasady rozwoju
+## Zasady
 
 1. Najpierw stabilność i działające mechaniki, potem nowa zawartość.
-2. Nie przepisywać gry od zera ani nie zmieniać silnika bez uzasadnionej decyzji.
-3. Nie usuwać istniejących funkcji tylko po to, aby uprościć naprawę.
-4. Każda większa zmiana musi mieć testy i opis ograniczeń.
-5. Funkcji nie oznaczać jako działającej, jeśli nie została zweryfikowana w runtime.
-6. Multiplayer rozwijać dopiero po ustabilizowaniu trybu jednoosobowego.
+2. Nie zmieniamy silnika ani nie przepisujemy gry od zera bez uzasadnionej decyzji.
+3. Nie usuwamy działających funkcji przy okazji napraw.
+4. Większe zmiany wymagają testów i opisu ograniczeń.
+5. Testy automatyczne nie zastępują ręcznego testu gry w oknie.
+6. Multiplayer dopiero po ustabilizowaniu trybu jednoosobowego.
+7. Nie ograniczamy szybkiego strzelania torpedami — to zaakceptowane zachowanie.
+8. Nie traktujemy braku widoczności statku z peryskopu jako zgłoszonego błędu do naprawy.
 
-## Etapy rozwoju
+## Zrobione i scalone
 
-### Etap 1 – Stabilizacja i naprawa błędów
-- Audyt całego repozytorium, importów, zależności i inicjalizacji klas.
-- Naprawa błędów składniowych, wyjątków runtime i nieistniejących atrybutów.
-- Kontrola zapisu, odczytu i migracji starszych kampanii.
-- Usunięcie powielonego przetwarzania zdarzeń i błędów aktualizacji symulacji.
-- Uruchomienie compileall, pełnego zestawu testów i gry.
-- Raport błędów oraz znanych ograniczeń.
+Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajdują się już w `main`.
 
-**Warunek ukończenia:** brak znanych błędów krytycznych; testy automatyczne przechodzą; gra uruchamia się i pozwala rozpocząć oraz zapisać kampanię.
+### Stabilizacja i podstawowe systemy
+- [x] Audyt i stabilizacja kodu oraz naprawy błędów objętych PR #3.
+- [x] Obsługa zapisu kampanii i migracji starszych danych w zakresie objętym audytem.
+- [x] Modele 3D samolotów patrolowych i ich symbole na mapie taktycznej.
+- [x] Mapa taktyczna pokazuje jednostki wykryte lub przyjazne; ukrywa niewykryte jednostki wrogie i wraki.
+- [x] Ochrona portowa oparta na globalnych współrzędnych, także w Scapa Flow.
+- [x] Geometria zalania i przestrzenne uszkodzenia kadłuba.
+- [x] Bieg wsteczny oraz ograniczenia prędkości astern.
+- [x] Obsługa torped z przycisków ekranowych.
+- [x] Odrzucanie obiektów 3D poza kadrem kamery (frustum culling) dla jednostek, samolotów i torped.
+- [x] Wydzielenie matematyki projekcji kamery i testy projekcji.
+- [x] Ręczne przeładowywanie wyrzutni torpedowych.
+- [x] Osobne zalewanie wyrzutni dziobowych i rufowych.
+- [x] Wymóg załadowania, zalania i uzbrojenia wyrzutni przed strzałem.
+- [x] Zapisywanie stanu wyrzutni w kampanii i migracja starszych zapisów.
 
-### Etap 2 – Sterowanie pierwszoosobowe i poruszanie
-- Stabilna kamera pierwszej osoby i przechwytywanie myszy.
-- Płynny ruch gracza po wnętrzu.
-- Kolizje z kadłubem, ścianami, wyposażeniem i grodziami.
-- Przejścia pomiędzy przedziałami.
-- Klikane stanowiska, podejście do urządzenia i rzeczywista interakcja.
-- Poprawne przełączanie wejścia myszy przy menu, ekwipunku i wyjściu z wnętrza.
+**Scalone PR-y:**
+- [PR #3 – audyt i stabilizacja](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/3)
+- [PR #4 – optymalizacja renderowania 3D](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/4)
+- [PR #5 – zalewanie wyrzutni i ręczne przeładowanie](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/5)
 
-**Warunek ukończenia:** można przejść między wszystkimi dostępnymi pomieszczeniami i użyć każdego stanowiska bez widoku zewnętrznego.
+## Aktualny plan prac
 
-### Etap 3 – Wnętrze ORP Orzeł
-- Odwzorowanie układu przedziałów na podstawie planu generalnego.
-- Centrala, kiosk, maszynownia, przedziały torpedowe, pomieszczenia załogi i akumulatory.
-- Grodzie, drzwi, włazy, drabinki i przejścia.
-- Realistyczne wyposażenie, szafy, przewody, zawory, manometry i oświetlenie.
-- Poprawna skala modeli i wolne ciągi komunikacyjne.
-- Fizycznie dostępna drabinka i właz wyjściowy; wyjście zgodne ze stanem okrętu.
+### 1. Testy runtime i stabilność rozgrywki
+- [ ] Ręcznie sprawdzić w uruchomionej grze przechodzenie między przedziałami, kolizje i interakcje.
+- [ ] Zweryfikować wejście do kiosku, sterowanie z jego wnętrza oraz wyjście na pokład.
+- [ ] Sprawdzić włazy i drabinki w różnych stanach okrętu.
+- [ ] Zweryfikować stanowiska okrętowe, w tym przedziały torpedowe, w rzeczywistym oknie gry.
+- [ ] Zebrać logi i naprawić błędy znalezione podczas pełnego przejścia kampanii.
+- [ ] Oddzielić wyniki testów automatycznych od testów wymagających środowiska graficznego.
 
-**Warunek ukończenia:** wnętrze jest spójne przestrzennie, nie ma blokujących przejścia modeli, a wszystkie zaprojektowane przejścia działają.
+**Cel:** stabilna, możliwa do rozegrania kampania bez błędów blokujących.
 
-### Etap 4 – Systemy okrętowe i sterowanie
-- Ster, telegraf maszynowy i rozkazy napędu.
-- Silniki Diesla i elektryczne, baterie oraz zarządzanie energią.
-- Zanurzanie, wynurzanie, balast i trym.
-- Wentylacja, tlen, ciśnienie i hałas.
-- Zawory, pompy, awaryjne odcięcia i kontrola zalewania.
-- Rzeczywiste zależności pomiędzy stanem urządzeń a osiągami okrętu.
+### 2. Wnętrze i interakcje
+- [ ] Poprawić jakość wizualną wnętrza bez zmiany działającego układu i sterowania.
+- [ ] Ulepszyć modele, materiały, oświetlenie i czytelność stanowisk.
+- [ ] Dopracować kolizje wyposażenia oraz przejścia między przedziałami.
+- [ ] Dodać wyraźne, kontekstowe interakcje z urządzeniami.
+- [ ] Upewnić się, że kiosk jest pełnoprawnym stanowiskiem sterowania, a nie tylko miejscem do wejścia.
+- [ ] Dopracować animacje i obsługę drabinek, włazów oraz wyjścia na pokład.
 
-**Warunek ukończenia:** sterowanie okrętem odbywa się przez funkcjonalne stanowiska i systemy, a ich stan wpływa na symulację.
+**Cel:** wnętrze ma być głównym, funkcjonalnym miejscem rozgrywki.
 
-### Etap 5 – Uzbrojenie i systemy wykrywania
-- Peryskop: kamera, zoom, pomiar namiaru i dalmierz.
-- Rozpoznawanie jednostek i zapisywanie kontaktów.
-- Hydrofony/sonar i wykrywanie zależne od hałasu, odległości oraz warunków.
-- Obliczanie rozwiązania torpedowego.
-- Obsługa wyrzutni, torped i zapasu amunicji.
-- Czas przeładowania torped: osobny cykl dla wyrzutni dziobowych i rufowych, widoczne odliczanie oraz wpływ sprawności wyrzutni i obsady.
-- Działo pokładowe i miny morskie.
-- Spójne uszkodzenia celów, dziennik walki i raport misji.
+### 3. Załoga i obsługa urządzeń
+- [ ] Rozbudować ruch marynarzy po okręcie i omijanie przeszkód.
+- [ ] Dodać fizyczną obsługę ręcznego przeładowania torped: marynarze pobierają torpedę z magazynu i przenoszą ją do wyrzutni.
+- [ ] Dodać przydzielanie marynarzy do obsługi działa pokładowego.
+- [ ] Marynarze powinni dojść do stanowiska działa, zająć pozycje i wykonywać czynności obsługowe.
+- [ ] Dopracować przydziały stanowisk, rozkazy i współpracę załogi podczas alarmów.
+- [ ] Rozbudować reakcje załogi na awarie, pożary i zalania.
 
-**Warunek ukończenia:** cały cykl wykrycia, identyfikacji, przygotowania ataku i użycia uzbrojenia jest grywalny.
+**Cel:** załoga wykonuje widoczne czynności, a jej obecność ma znaczenie dla działania okrętu.
 
-### Etap 6 – Załoga i życie na pokładzie
-- Marynarze poruszający się po okręcie i omijający przeszkody.
-- Przydziały stanowisk, funkcje, specjalizacje i rozkazy.
-- Warty, zmęczenie, morale, zdrowie i żołd.
-- Naprawy urządzeń i reagowanie na awarie.
-- Pożary, zalania, obrażenia, choroby i konflikty.
-- Procedury alarmowe oraz współpraca kilku działów załogi.
+### 4. Uzbrojenie i walka
+- [ ] Dopracować obsługę działa pokładowego: celowanie, ładowanie, obsadę i interfejs stanowiska.
+- [ ] Uzupełnić procedury obsługi torped o animacje i czytelny stan magazynu oraz wyrzutni.
+- [ ] Dopracować wykrywanie, identyfikację kontaktów i prezentację informacji taktycznych.
+- [ ] Zweryfikować zachowanie alarmów lotniczych i ataków samolotów w różnych lokalizacjach, także w Scapa Flow.
+- [ ] Poprawić spójność uszkodzeń statków i okrętu oraz raportowanie wyników starcia.
 
-**Warunek ukończenia:** załoga wykonuje zadania w świecie gry, a jej stan ma mierzalny wpływ na działanie okrętu.
+**Cel:** kompletny i czytelny cykl wykrycia, przygotowania ataku, walki i oceny skutków.
 
-### Etap 7 – Świat, mapa i kampania
-- Mapa Europy i poprawne współrzędne portów oraz baz.
-- Nawigacja wielopunktowa i autopilot.
-- Dystans, namiar i ETA.
-- Dynamiczna kontrola baz w czasie kampanii.
-- Konwoje, eskorty, patrole lotnicze i ruch jednostek.
-- Pogoda, mgła, widoczność, dzień i noc.
-- Misje patrolowe, rozpoznawcze i konwojowe.
-- Zaopatrzenie, naprawy i rozwój okrętu w portach.
+### 5. Świat, kampania i zaopatrzenie
+- [ ] Dopracować ruch jednostek, konwoje, eskorty i patrole.
+- [ ] Rozbudować porty, bazy i interakcje dostępne po zacumowaniu.
+- [ ] Dodać odzyskiwanie wyposażenia z wraków i przejętych statków: amunicji, części, paliwa i żywności.
+- [ ] Uwzględnić limity ładowności oraz ryzyko i czas postoju podczas operacji odzyskiwania.
+- [ ] Uporządkować zaopatrzenie, naprawy i uzupełnianie zapasów w portach.
+- [ ] Zweryfikować spójność czasu, pogody, widoczności i zapisu kampanii.
 
-**Warunek ukończenia:** kampania jest spójna czasowo, geograficznie i mechanicznie; zapis i wczytanie zachowują jej stan.
+**Cel:** świat kampanii reaguje na działania gracza, a wyprawy mają konsekwencje logistyczne.
 
-### Etap 8 – Grafika, dźwięk i wydajność
-- Stabilne shadery OpenGL i obsługa błędów kompilacji.
-- Modele okrętów i wyposażenia o spójnej skali.
-- Oświetlenie wnętrza, woda, mgła, pogoda i efekty podwodne.
-- Dźwięki maszyn, urządzeń, alarmów i załogi.
-- Efekty uszkodzeń, zalewania i awarii.
-- Profilowanie wydajności i optymalizacja renderowania.
-- Test na słabszym sprzęcie.
+### 6. Grafika i wydajność
+- [ ] Zmierzyć FPS przed i po optymalizacjach w rzeczywistym oknie gry.
+- [ ] Profilować renderowanie wnętrza — dotychczasowe cullingowe zmiany dotyczyły głównie sceny zewnętrznej.
+- [ ] Ograniczyć kosztowne operacje renderowania bez pogarszania widoczności i interakcji.
+- [ ] Dopracować efekty wody, mgły, deszczu, oświetlenia i uszkodzeń.
+- [ ] Sprawdzić stabilność i płynność na słabszym sprzęcie.
+- [ ] Dodać lub poprawić dźwięki urządzeń, alarmów, maszyn i załogi.
 
-**Warunek ukończenia:** grafika i dźwięk są stabilne, a wydajność pozostaje akceptowalna na docelowym sprzęcie.
+**Cel:** stabilna grafika i płynna rozgrywka na docelowym sprzęcie.
 
-### Etap 9 – Multiplayer
-- Oddzielenie logiki symulacji od prezentacji.
-- Serwer autorytatywny i synchronizacja stanu.
-- Kilku graczy na jednym okręcie, z podziałem stanowisk.
-- Uprawnienia i blokowanie konfliktowego sterowania tym samym urządzeniem.
-- Wspólna kampania i komunikacja załogi.
-- Kilka okrętów w jednej sesji, wspólna mapa i synchronizacja floty.
-- Obsługa rozłączeń, ponownego dołączania i zapisu sesji.
+### 7. Multiplayer — etap późniejszy
+- [ ] Oddzielić logikę symulacji od prezentacji.
+- [ ] Zaprojektować serwer autorytatywny i synchronizację stanu.
+- [ ] Umożliwić kilku graczom obsługę różnych stanowisk na jednym okręcie.
+- [ ] Dodać synchronizację kilku okrętów na wspólnej mapie.
+- [ ] Obsłużyć rozłączenia, ponowne dołączanie i zapis sesji.
 
-**Warunek ukończenia:** stabilna sesja wieloosobowa na jednym okręcie, a następnie na kilku okrętach.
+**Warunek rozpoczęcia:** tryb jednoosobowy jest stabilny, a podstawowe systemy okrętu są przetestowane.
 
-### Etap 10 – Rozbudowa zawartości
-- Kolejne polskie okręty podwodne.
-- Historyczne scenariusze i alternatywne kampanie.
-- Edytor misji.
-- Bardziej zaawansowane AI jednostek.
-- Długie kampanie i wydarzenia losowe.
-- Udokumentowane API modów i wsparcie rozszerzeń.
+### 8. Dalsza zawartość — niski priorytet
+- [ ] Kolejne polskie okręty podwodne.
+- [ ] Historyczne scenariusze i alternatywne kampanie.
+- [ ] Edytor misji.
+- [ ] Bardziej zaawansowane AI jednostek.
+- [ ] Długie kampanie, wydarzenia losowe i narzędzia modowania.
 
-## Stan prac — 26.12.2026
+## Znane ograniczenia i decyzje
 
-**Gałąź główna:** `main`  
-**Ostatni scalony commit:** `523c37781ca6433700ecc256095d9d8f0c5911f4`  
-**PR #3:** [Audyt i stabilizacja — etapy 1–9](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/3) — scalony do `main`.  
-**Bieżąca praca:** [PR #4 — optymalizacja renderowania 3D](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/4) — otwarty, oczekuje na kontrolę CI i przegląd.
+- Samo przejście CI nie potwierdza działania myszy, kamery, animacji ani kolizji w runtime.
+- Nie deklarujemy poprawy FPS bez pomiaru w uruchomionej grze.
+- Widoczność jednostek z peryskopu nie jest obecnie zadaniem do naprawy.
+- Brak ograniczenia szybkiego strzelania torpedami jest zamierzony.
+- Nie rozpoczynamy multiplayera przed ustabilizowaniem trybu jednoosobowego.
 
-### Ostatnio scalone — PR #3
-- [x] Patrolowe samoloty mają modele 3D i symbole na mapie taktycznej.
-- [x] Mapa taktyczna pokazuje kontakty wykryte lub zaprzyjaźnione; ukrywa niewykryte jednostki wrogie i wraki.
-- [x] Ochrona portowa działa na podstawie globalnych współrzędnych, także w Scapa Flow.
-- [x] Dodano geometrię zalania, przestrzenne uszkodzenia kadłuba i ślady przebić.
-- [x] Dodano bieg wsteczny oraz ograniczenia prędkości astern.
-- [x] Zachowano strzelanie torpedami bez blokady wykrytym celem.
-- [x] Dodano obsługę torped z przycisków ekranowych.
-- [x] Użytkownik potwierdził uruchomienie i działanie scalonej wersji.
+## Najbliższa kolejność
 
-### Bieżące zmiany — PR #4
-- [ ] Odrzucanie jednostek znajdujących się poza polem widzenia kamery 3D.
-- [ ] Odrzucanie samolotów i torped poza kadrem.
-- [ ] Testy matematyki projekcji kamery: przód, tył, krawędź kadru i wysokość.
-- [ ] Oczekiwanie na CI; optymalizacja nie ma jeszcze pomiaru FPS z rzeczywistego okna OpenGL.
+1. Test runtime: kiosk, włazy, drabinki, kolizje i stanowiska.
+2. Ulepszenie wnętrza i interakcji.
+3. Widoczna obsługa torped i działa przez załogę.
+4. Dopracowanie walki oraz alarmów lotniczych.
+5. Zaopatrzenie i odzyskiwanie zasobów z wraków.
+6. Pomiar wydajności i dalsza optymalizacja.
+7. Multiplayer dopiero po wykonaniu powyższych fundamentów.
 
-### Znane ograniczenia i testy
-- W poprzednim audycie raportowano 290 testów uruchomionych i 39 pominiętych z powodu braku środowiska graficznego. To wynik poprzedniej gałęzi, nie wynik PR #4.
-- Testy automatyczne nie potwierdzają przechwytywania myszy, animacji ani zachowania kamery w rzeczywistym oknie.
-- Nadal wymagają ręcznej kontroli: przechodzenie przez włazy, wejście do kiosku, sterowanie z kiosku, ruch wsteczny w runtime, wygląd zalania i obsługa stanowisk.
-- Widoczność jednostek z peryskopu nie jest obecnie traktowana jako zadanie do naprawy.
-- Brak ograniczenia szybkiego strzelania torpedami jest zaakceptowanym zachowaniem projektu.
+## Kryterium gotowości do wydania
 
-### Najbliższa kolejność prac
-1. Dokończyć optymalizację renderowania 3D i zebrać porównywalny pomiar FPS.
-2. Usprawnić renderowanie wnętrza bez zmiany jego układu i sterowania.
-3. Ręcznie zweryfikować kiosk, włazy, drabinkę i kolizje w oknie gry.
-4. Sprawdzić stanowiska okrętowe oraz interakcje w pierwszej osobie.
-5. Poprawić wydajność i stabilność na słabszym sprzęcie.
-6. Dopiero po ustabilizowaniu trybu jednoosobowego wrócić do multiplayera.
+- Kampanię można rozpocząć, rozegrać i zapisać bez błędów krytycznych.
+- Sterowanie pierwszoosobowe, kiosk i podstawowe stanowiska działają w runtime.
+- Wnętrze jest przechodnie, a interakcje są czytelne.
+- Uzbrojenie, załoga, nawigacja i systemy okrętowe współpracują.
+- Zapis i odczyt zachowują stan kampanii.
+- Testy automatyczne oraz testy ręczne przechodzą.
+- Multiplayer, jeśli zostanie wydany, jest testowany oddzielnie.
 
-### Zasady przyjmowania zmian
-- Nie scalać zmian renderera bez przejścia CI.
-- Nie oznaczać poprawy FPS jako potwierdzonej bez pomiaru w runtime.
-- Nie zmieniać działających mechanik kampanii przy optymalizacji grafiki.
-- Nie przywracać blokady torped ani nie traktować widoczności peryskopowej jako regresji.
-
-## Kryterium ukończenia projektu
-
-Projekt można uznać za gotowy do wydania, gdy:
-- gra stabilnie uruchamia się i pozwala ukończyć kampanię;
-- sterowanie pierwszoosobowe i wszystkie podstawowe stanowiska działają;
-- wnętrze jest przechodnie i funkcjonalne;
-- systemy okrętowe, załoga, peryskop, uzbrojenie i nawigacja współpracują;
-- zapis i odczyt kampanii są niezawodne;
-- nie ma znanych błędów krytycznych;
-- testy automatyczne i testy runtime przechodzą;
-- multiplayer, jeśli zostanie wydany, jest przetestowany oddzielnie.
-
-**Priorytet projektu: jakość i działające mechaniki, nie liczba funkcji.**
+**Priorytet: jakość, stabilność i działające mechaniki — nie liczba funkcji.**
