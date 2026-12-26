@@ -451,7 +451,11 @@ class SubmarineInteriorRenderer:
                 "speed": 0.42 + (index % 3) * 0.09,
                 "walk_phase": index * 0.7,
             })
-        self.crew_geometry = self._geometry(self._crew_model()) if self.crew_walkers else None
+        self.crew_geometries = {}
+        if self.crew_walkers:
+            for facing in (-1, 1):
+                for gait in range(4):
+                    self.crew_geometries[(facing, gait)] = self._geometry(self._crew_model(facing, gait))
 
     def _geometry(self, vertices):
         buffer = self.ctx.buffer(data=array("f", vertices).tobytes())
@@ -472,22 +476,45 @@ class SubmarineInteriorRenderer:
         return self.geometries[self.mode]
 
     @staticmethod
-    def _crew_model():
+    def _crew_model(facing=1, gait=0):
+        """Prosty model marynarza z twarzą i czterema fazami chodu."""
         mesh = Mesh()
         uniform, skin, boots = (0.12, 0.20, 0.25), (0.64, 0.48, 0.35), (0.08, 0.09, 0.09)
+        eye_white, eye_dark = (0.88, 0.84, 0.72), (0.025, 0.035, 0.04)
+        stride = (0.10, 0.0, -0.10, 0.0)[gait % 4]
         mesh.box(-0.13, 0.13, 0.72, 1.32, -0.19, 0.19, uniform, 0.02)
-        for side in (-1, 1):
-            a, b = sorted((side * 0.20, side * 0.29))
-            mesh.box(-0.07, 0.07, 0.72, 1.28, a, b, uniform)
-            a, b = sorted((side * 0.02, side * 0.16))
-            mesh.box(-0.09, 0.09, 0.08, 0.74, a, b, uniform)
-            mesh.box(-0.11, 0.15, 0.0, 0.10, a, b, boots)
+        # Głowa, kark, nos, oczy i usta — twarz zwrócona w lokalny kierunek marszu.
         mesh.cylinder((0.0, 1.32, 0.0), (0.0, 1.40, 0.0), 0.05, skin, segments=10)
         mesh.cylinder((0.0, 1.38, 0.0), (0.0, 1.52, 0.0), 0.09, skin, 0.11, 12)
-        mesh.cylinder((0.0, 1.52, 0.0), (0.0, 1.60, 0.0), 0.11, skin, 0.09, 12)
-        # Granatowa czapka marynarska.
+        mesh.box(-0.025, 0.025, 1.445, 1.49, -0.115, -0.075, skin)
+        for eye_x in (-0.043, 0.043):
+            mesh.box(eye_x - 0.014, eye_x + 0.014, 1.475, 1.495, -0.108, -0.095, eye_white)
+            mesh.box(eye_x - 0.006, eye_x + 0.006, 1.478, 1.491, -0.114, -0.106, eye_dark)
+        mesh.box(-0.025, 0.025, 1.425, 1.433, -0.108, -0.096, (0.22, 0.08, 0.07))
+        # Ręce i nogi poruszają się w przeciwnych fazach.
+        for side in (-1, 1):
+            a, b = sorted((side * 0.20, side * 0.29))
+            arm_stride = -stride if side < 0 else stride
+            leg_stride = stride if side < 0 else -stride
+            mesh.box(-0.07, 0.07, 0.72, 1.28, a, b + arm_stride, uniform)
+            a, b = sorted((side * 0.02, side * 0.16))
+            mesh.box(-0.09, 0.09, 0.08, 0.74, a, b + leg_stride, uniform)
+            mesh.box(-0.11, 0.15, 0.0, 0.10, a, b + leg_stride, boots)
+        # Granatowa czapka z daszkiem.
         mesh.cylinder((0.0, 1.58, 0.0), (0.0, 1.64, 0.0), 0.12, (0.05, 0.07, 0.13), 0.13, 12)
-        return mesh.data
+        mesh.box(-0.13, 0.13, 1.57, 1.60, -0.18, -0.08, (0.04, 0.06, 0.11))
+        # Obrót modelu tak, by marynarz patrzył zgodnie z kierunkiem ruchu wzdłuż osi X.
+        data = mesh.data
+        for index in range(0, len(data), 9):
+            x, y, z = data[index:index + 3]
+            nx, ny, nz = data[index + 6:index + 9]
+            if facing >= 0:
+                data[index:index + 3] = [-z, y, x]
+                data[index + 6:index + 9] = [-nz, ny, nx]
+            else:
+                data[index:index + 3] = [z, y, -x]
+                data[index + 6:index + 9] = [nz, ny, -nx]
+        return data
 
     # --- stan stanowiska ---------------------------------------------------
     @property
@@ -674,7 +701,8 @@ class SubmarineInteriorRenderer:
                 self.mode = "deck"
                 self.level = 2
                 self.position = [0.60, 2.65, -1.20]
-                self.yaw, self.pitch = math.pi / 2, 0.0
+                # Oś +X jest dziobem; W musi prowadzić wzdłuż okrętu.
+                self.yaw, self.pitch = 0.0, 0.0
                 self.deck_entry_remaining = 0.45
                 self.request = "deck"
             return
@@ -832,15 +860,17 @@ class SubmarineInteriorRenderer:
             with projector.activate():
                 self.program["offset"] = 0.0, 0.0, 0.0
                 scene.render(self.program)
-                if self.crew_geometry is not None and self.level in (0, 2):
+                if self.crew_geometries and self.level in (0, 2):
                     for walker in self.crew_walkers:
                         # Marynarz mijany w korytarzu nie może zasłonić całego obrazu.
                         if self.mode == "first" and math.hypot(
                                 walker["x"] - self.position[0], walker["z"] - self.position[2]) < 0.55:
                             continue
-                        bob = abs(math.sin(walker["walk_phase"])) * 0.03
+                        phase = int((walker["walk_phase"] / (math.pi / 2)) % 4)
+                        facing = 1 if walker["direction"] >= 0 else -1
+                        bob = abs(math.sin(walker["walk_phase"])) * 0.035
                         crew_floor = 0.31 if self.level == 2 else layout.FLOOR_Y
                         self.program["offset"] = walker["x"], crew_floor + bob, walker["z"]
-                        self.crew_geometry.render(self.program)
+                        self.crew_geometries[(facing, phase)].render(self.program)
         finally:
             self.ctx.disable(self.ctx.DEPTH_TEST)
