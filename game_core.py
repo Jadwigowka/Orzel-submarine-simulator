@@ -302,12 +302,16 @@ def set_propulsion_mode(data: GameData, electric: bool) -> None:
     data.last_system_warning = "NAPĘD ELEKTRYCZNY" if electric else "NAPĘD DIESLA"
 
 
-def apply_damage(data: GameData, hull: float = 0.0, flooding: float = 0.0) -> None:
-    """Nakłada uszkodzenia kadłuba i zalanie."""
+def apply_damage(data: GameData, hull: float = 0.0, flooding: float = 0.0,
+                 compartment: str | None = None) -> None:
+    """Nakłada uszkodzenia agregatu oraz wskazanego przedziału kadłuba."""
     if not math.isfinite(hull) or not math.isfinite(flooding) or hull < 0 or flooding < 0:
         raise ValueError("Uszkodzenia muszą być skończonymi, nieujemnymi wartościami")
+    from damage_model import apply_compartment_hit, ensure_damage_state
+    damage_state = ensure_damage_state(data)
     data.hull_integrity = _clamp_percent(data.hull_integrity - hull)
     data.flooding_percent = _clamp_percent(data.flooding_percent + flooding)
+    apply_compartment_hit(data, hull, flooding, compartment, damage_state)
     if data.flooding_percent >= 100:
         data.last_system_warning = "KRYTYCZNE ZALANIE"
     elif data.hull_integrity <= 25:
@@ -349,9 +353,9 @@ def advance_systems(data: GameData, delta_time: float) -> None:
     if data.oxygen_percent <= 0:
         data.crew_morale = _clamp_percent(data.crew_morale - delta_time * 0.01)
         data.last_system_warning = "KRYTYCZNY POZIOM TLENU"
-    if data.flooding_percent > 0:
-        pump_rate = 0.05 if data.battery_percent > 0 else 0.01
-        data.flooding_percent = _clamp_percent(data.flooding_percent - delta_time * pump_rate)
+    pump_rate = 0.05 if data.battery_percent > 0 else 0.01
+    from damage_model import advance_compartment_flooding
+    advance_compartment_flooding(data, delta_time, pump_rate if data.flooding_percent > 0 else 0.0)
     data.ballast_level = _clamp_percent(data.ballast_level)
     # Balast wyznacza głębokość docelową (1% = 2 m); ciężkie zalanie ściąga w dół.
     target_depth = min(MAX_DEPTH_M, data.ballast_level * 2.0 + max(0.0, data.flooding_percent - 50.0) * 2.0)
