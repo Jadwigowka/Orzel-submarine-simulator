@@ -93,6 +93,23 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 **Cel:** wnętrze ma być głównym, funkcjonalnym miejscem rozgrywki.
 
+### 2a. Model balastu i trymu — Z-40
+
+**STATUS: W TRAKCIE — fundament modelu w PR #20.** [Issue #13](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/13).
+
+- [x] Rozdzielić stan napełnienia zbiornika dziobowego i rufowego.
+- [x] Zachować średni poziom jako zgodny wstecznie interfejs dla dotychczasowego sterowania zanurzeniem.
+- [x] Wyliczać uproszczony trym z różnicy napełnienia i udostępnić głębokość dziobu oraz rufy.
+- [x] Zapisywać oba poziomy i migrować stare zapisy z pojedynczym `ballast_level`.
+- [x] Dodać niezależne rozkazy zmiany poziomu obu zbiorników oraz testy regresji.
+- [ ] Dodać czasowe napełnianie i opróżnianie zamiast natychmiastowej zmiany poziomu.
+- [ ] Rozdzielić zwykłe opróżnianie, szybkie zanurzanie i awaryjne przedmuchanie, po uzgodnieniu modelu technicznego.
+- [ ] Dodać stanowisko balastowe z czytelnym podglądem dziobu, rufy, średniego zanurzenia i trymu.
+- [ ] Powiązać sterowanie z zasilaniem, hydrauliką, uszkodzeniami i przydziałem załogi.
+- [ ] Zweryfikować historyczne rozmieszczenie i pojemności zbiorników; do tego czasu parametry modelu pozostają jawną abstrakcją gry.
+
+**Ograniczenie:** obecny model procentowy i zakres kąta trymu ±8° są parametrami symulacji, nie zatwierdzonymi danymi historycznymi ORP „Orzeł”.
+
 ### 3. Załoga i obsługa urządzeń
 - [ ] Rozbudować ruch marynarzy po okręcie i omijanie przeszkód.
 - [x] Dodać fizyczną obsługę ręcznego przeładowania torped: przydzielony marynarz idzie do magazynu, podnosi torpedę i przenosi ją do wyrzutni; stan amunicji zmienia się dopiero po zakończeniu animacji.
