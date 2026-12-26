@@ -95,24 +95,29 @@ class ShipCommandTests(unittest.TestCase):
     def test_forward_and_aft_ballast_are_independent(self):
         execute(self.data, "ballast_forward_step", 20)
         execute(self.data, "ballast_aft_step", 5)
-        self.assertEqual(self.data.ballast_forward, 20.0)
-        self.assertEqual(self.data.ballast_aft, 5.0)
-        self.assertLess(self.data.trim_degrees, 0.0)
+        self.assertEqual(self.data.ballast_forward_target, 20.0)
+        self.assertEqual(self.data.ballast_aft_target, 5.0)
+        self.assertLess(self.data.target_trim_degrees, 0.0)
+        self.assertEqual(self.data.ballast_forward, 0.0)
+        self.assertEqual(self.data.ballast_aft, 0.0)
 
     def test_legacy_depth_step_preserves_trim(self):
         self.data.ballast_forward = 30.0
         self.data.ballast_aft = 10.0
-        old_trim = self.data.trim_degrees
+        self.data.ballast_forward_target = 30.0
+        self.data.ballast_aft_target = 10.0
+        old_trim = self.data.target_trim_degrees
         execute(self.data, "depth_step", 1)
-        self.assertEqual(self.data.ballast_forward, 30.5)
-        self.assertEqual(self.data.ballast_aft, 10.5)
-        self.assertEqual(self.data.trim_degrees, old_trim)
+        self.assertEqual(self.data.ballast_forward_target, 30.5)
+        self.assertEqual(self.data.ballast_aft_target, 10.5)
+        self.assertEqual(self.data.target_trim_degrees, old_trim)
+        self.assertEqual(self.data.trim_degrees, 1.6)
 
     def test_independent_ballast_is_clamped(self):
         execute(self.data, "ballast_forward_step", 200)
         execute(self.data, "ballast_aft_step", -200)
-        self.assertEqual(self.data.ballast_forward, 100.0)
-        self.assertEqual(self.data.ballast_aft, 0.0)
+        self.assertEqual(self.data.ballast_forward_target, 100.0)
+        self.assertEqual(self.data.ballast_aft_target, 0.0)
 
     def test_autopilot_requires_route_and_engines(self):
         self.assertFalse(execute(self.data, "autopilot_toggle")[0])
