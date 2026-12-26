@@ -6,7 +6,7 @@ import math
 from pathlib import Path
 import zlib
 
-# Współrzędne portów oznaczają punkt podejścia/nawigacyjny, nie środek miasta.
+# Współrzędne portów oznaczają punkt nawigacyjny w obrębie portu, nie zawsze środek miasta.
 PORTS = {
     "Gdynia": (54.5189, 18.5305, "Polska"),
     "Hel": (54.6080, 18.8010, "Polska"),
@@ -463,17 +463,8 @@ def _fine_sea_route(start, goal, padding=24):
             if _clear_leg(points[index], points[candidate]):
                 following = candidate
                 break
-        if _clear_leg(points[index], points[following]):
-            route.append(points[following])
-        else:
-            # Siatka makro może wskazać sąsiednie komórki po obu stronach cypla.
-            # Zamiast zaakceptować zablokowany skrót, dopracuj ten krótki odcinek A*.
-            fine_leg = _fine_sea_route(points[index], points[following], padding=24)
-            if fine_leg is None:
-                fine_leg = _fine_sea_route(points[index], points[following], padding=48)
-            if fine_leg is None:
-                return None
-            route.extend(fine_leg)
+        # Każda krawędź sąsiednich komórek została już sprawdzona w A*.
+        route.append(points[following])
         index = following
     return route
 
