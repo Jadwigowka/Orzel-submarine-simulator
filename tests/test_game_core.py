@@ -1,5 +1,6 @@
 import math
 import unittest
+from unittest.mock import patch
 
 from game_core import GameData, SHIPS, advance_navigation, fire_deck_gun, set_engine_state, advance_systems, apply_damage, set_propulsion_mode, advance_sonar, set_sonar_mode, trigger_active_sonar, initialize_sonar_contacts, select_sonar_target, fire_torpedo, advance_torpedoes, current_max_speed, teleport_near_nearest_enemy
 
@@ -122,7 +123,8 @@ class NavigationTests(unittest.TestCase):
         self.data.speed_level = 4
         self.data.world_latitude = 54.5
         self.data.world_longitude = 18.5
-        advance_navigation(self.data, 60, throttle_input=1)
+        with patch("game_core.is_sea", return_value=True):
+            advance_navigation(self.data, 60, throttle_input=1)
         self.assertNotEqual(self.data.world_longitude, 18.5)
 
     def test_deck_gun_damages_selected_detected_surface_target(self):
