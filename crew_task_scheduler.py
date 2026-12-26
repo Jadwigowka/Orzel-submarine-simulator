@@ -184,10 +184,20 @@ class CrewTaskScheduler:
         task["progress"] = min(task["duration"], task["progress"] + delta_time)
         if task["progress"] + 1e-9 >= task["duration"]:
             task["progress"] = task["duration"]
-            self._release(task)
-            task["state"] = "completed"
+            self.complete(task_id)
             return True
         return False
+
+    def complete(self, task_id):
+        """Kończy zadanie także wtedy, gdy jego czas nie jest modelowany tutaj."""
+        task = self.tasks.get(task_id)
+        if task is None or task["state"] not in ACTIVE_STATES:
+            return False
+        self._release(task)
+        if task["duration"] > 0:
+            task["progress"] = task["duration"]
+        task["state"] = "completed"
+        return True
 
     def interrupt(self, task_id, reason="alarm"):
         task = self.tasks.get(task_id)
