@@ -356,6 +356,21 @@ def _build_interior(cutaway=False, front_launchers=4, back_launchers=0, damage_s
         mesh.cylinder((0.60, y1 - 0.10, -0.62), (0.60, y1 - 0.14, -0.62), 0.14, BRASS, segments=14)
         _box(v, 0.03, y1 - 0.12, -0.10, 0.37, y1 - 0.02, 0.10, (1.45, 1.35, 1.10))
         _gauge(mesh, 1.30, y0 + 1.6, z0 + 0.01)
+        # Ręczne sterowanie i telegraf wewnątrz kiosku.
+        _box(v, -0.94, y0, 0.14, -0.36, y0 + 0.52, 0.54, (0.19, 0.24, 0.25))
+        mesh.cylinder((-0.65, y0 + 0.78, 0.25), (-0.65, y0 + 0.78, 0.42),
+                      0.29, (0.42, 0.34, 0.19), segments=24)
+        mesh.cylinder((-0.65, y0 + 0.78, 0.24), (-0.65, y0 + 0.78, 0.43),
+                      0.055, BRASS, segments=12)
+        for angle in (0.0, math.pi / 2, math.pi, math.pi * 1.5):
+            ex = -0.65 + math.cos(angle) * 0.24
+            ey = y0 + 0.78 + math.sin(angle) * 0.24
+            mesh.cylinder((-0.65, y0 + 0.78, 0.33), (ex, ey, 0.33),
+                          0.025, DARK_STEEL, segments=8)
+        for index, color in enumerate((GREEN_LAMP, RED_LAMP, (0.82, 0.67, 0.28))):
+            mesh.cylinder((-0.88 + index * 0.20, y0 + 0.58, 0.18),
+                          (-0.88 + index * 0.20, y0 + 0.66, 0.18),
+                          0.045, color, segments=10)
     v.extend(mesh.data)
     if damage_state:
         for key, label, x0, x1 in COMPARTMENTS:
@@ -597,7 +612,7 @@ class SubmarineInteriorRenderer:
     # --- stan stanowiska ---------------------------------------------------
     @property
     def helm_control(self):
-        return self.active_station == "navigation"
+        return self.active_station in ("navigation", "tower_helm")
 
     def leave_station(self):
         if self.active_station:
@@ -689,8 +704,8 @@ class SubmarineInteriorRenderer:
         cp, forward, camera_up, aspect, fov, width, height = camera
         if key == "deck_gun":
             point = (station.x, 1.05, station.z)
-        elif key == "periscope":
-            point = (station.x, 0.45, station.z)
+        elif key in ("periscope", "combat_periscope"):
+            point = (station.x, 3.15 if station.level == 1 else 0.45, station.z)
         else:
             point = (station.x, 0.30, station.z)
         return project_world_point(point, cp, forward, camera_up, aspect, fov, width, height)
@@ -709,7 +724,7 @@ class SubmarineInteriorRenderer:
             station = layout.STATION_BY_KEY["ladder_up" if self.level == 0 else "ladder_down"]
         if self.mode == "deck":
             stand_x, stand_z = station.stand
-            lane_z = -1.08
+            lane_z = -1.00
             self.path = [(self.position[0], lane_z), (stand_x, lane_z), (stand_x, stand_z)]
         else:
             self.path = layout.path_to(self.position[0], self.position[2], station)
