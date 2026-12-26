@@ -59,6 +59,8 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 **Cel:** stabilna, możliwa do rozegrania kampania bez błędów blokujących.
 
+### 1a. Dokumentacje 
+Przygotować dokumentacje która jest łatwa do przeczytania i modyfikowania
 ### 2. Wnętrze i interakcje
 - [ ] Poprawić jakość wizualną wnętrza bez zmiany działającego układu i sterowania.
 - [ ] Ulepszyć modele, materiały, oświetlenie i czytelność stanowisk.
@@ -66,6 +68,8 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [ ] Dodać wyraźne, kontekstowe interakcje z urządzeniami.
 - [ ] Upewnić się, że kiosk jest pełnoprawnym stanowiskiem sterowania, a nie tylko miejscem do wejścia.
 - [ ] Dopracować animacje i obsługę drabinek, włazów oraz wyjścia na pokład.
+- [ ] Dodać śluzy w razie zalanie możliwość odciećia wody
+- [ ] Dodać pompy wody do wypompowywania i werntylatory
 
 **Cel:** wnętrze ma być głównym, funkcjonalnym miejscem rozgrywki.
 
