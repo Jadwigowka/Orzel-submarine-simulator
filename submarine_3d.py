@@ -394,13 +394,16 @@ class Submarine3DRenderer:
                     self._model("boat", x, boat_y + bob, z, angle, math.sin(self.time * 0.6) * 0.006)
                     # Działo jest osobnym modelem: jego obrót i elewacja odpowiadają
                     # rzeczywistemu stanowi mechanizmu, również z kamery pokładowej.
-                    boat_scale = ship_models.BOAT_LENGTH_M.get(
+                    boat_length_m = ship_models.BOAT_LENGTH_M.get(
                         str(getattr(self, "boat_type", "Orzeł")), 84.0
-                    ) / 84.0
-                    local_gun_x = 1.35 * boat_scale
+                    )
+                    boat_scale = boat_length_m / 84.0
+                    deck_scale = (boat_length_m / ship_models.METERS_PER_UNIT) / 29.6
+                    # Oś deck-model x=8.70 odpowiada temu punktowi na zewnętrznym kadłubie.
+                    local_gun_x = 8.70 * deck_scale
                     gun_x = x + local_gun_x * math.cos(angle)
                     gun_z = z - local_gun_x * math.sin(angle)
-                    gun_y = boat_y + 0.30 * boat_scale + bob
+                    gun_y = boat_y + 0.305 * boat_scale + bob
                     gun_heading = angle - math.radians(float(gun_bearing_degrees))
                     gun_pitch = math.radians(max(0.0, min(45.0, float(gun_elevation_degrees))))
                     gun_size = (boat_scale, boat_scale, boat_scale)
