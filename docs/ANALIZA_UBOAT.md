@@ -801,3 +801,29 @@ Przegląd oficjalnych dzienników deweloperskich UBOAT z 2021–2024 r. ujawnia 
 - Automatyczny cykl zanurzenia i wynurzenia na rutynowy nasłuch hydrofonowy nie powinien być kopiowany bez potwierdzenia historycznego i dopasowania do warunków Orła. Potwierdzona jest obsługa hydrofonów przez podsłuchowców, nie automatyczny program.
 
 **Wniosek:** najważniejszą luką Orła nie jest liczba animacji, lecz brak wspólnego systemu zadań. Issue #14 / Z-41 już opisuje właściwy zakres; nie dodawać osobnego równoległego frameworka. Z-15 powinno korzystać z tego samego schedulera do reakcji na awarie i zalania.
+
+### 12.18 UBOAT 2025.1: uszkodzenia statków i zachowanie po trafieniu
+
+Aktualizacja UBOAT 2025.1 (20.01.2025) rozszerzyła symulację uszkodzeń statków nawodnych. Oficjalny changelog wymienia osobne obszary: maszynownie, magazyny amunicji, kotłownie, ładownie, pasy pancerne i ochronę przeciwtorpedową. Dodał też rzeczywiste przedziały kadłuba do danych statków, różną jakość wykonania jednostek, aktywną kontrolę uszkodzeń przez załogi NPC (łatanie mniejszych przestrzelin i pompowanie), stany grodzi i zależne od alarmu/damage control zamykanie ich. Przebicie grodzi przez ciśnienie ma być słyszalne przez hydrofon. Changelog zaznacza też, że w aktualizacji poprawiano balans i skuteczność tych mechanik.
+
+Źródło: oficjalny changelog UBOAT 2025.1, 20.01.2025: https://store.steampowered.com/news/posts/?appids=494840&enddate=1737739186&feed=steam_community_announcements.
+
+**Stan Orła po audycie kodu:**
+- Kontakty statków w `game_core.py` mają głównie pozycję, kurs, prędkość, typ, wykrycie, pewność i pojedyncze `hull_percent`/ `sunk`.
+- Trafienie torpedą w `advance_torpedoes()` natychmiast wywołuje `sink_contact()`: statek jest zatapiany bez modelowania miejsca trafienia, zalewania lub postępującej utraty pływalności.
+- Trafienie z działa w `fire_deck_gun()` odejmuje stałe 30 punktów procentowych kadłuba. Brak stref trafienia, pożarów, maszynowni, magazynów amunicji i napraw NPC.
+- `damage_model.py` dotyczy uszkodzeń własnego okrętu podwodnego, nie statków będących celami. Jego sześć sekcji nie jest modelem przedziałów przeciwnika.
+- `combat_ai.py` nakłada na Orła uproszczone uszkodzenia od ostrzału i bomb głębinowych, przypisując je do sekcji własnego kadłuba. Nie symuluje załóg wrogich statków usuwających szkody.
+
+**Proponowany etapowy model celów nawodnych:**
+1. Wspólny stan uszkodzeń per jednostka: przedziały/sekcje, integralność, zalanie, pożar, stan napędu i sterowania; typy jednostek mogą mieć różną szczegółowość.
+2. Trafienie ma pozycję i typ obrażeń. Torpeda nie zatapia automatycznie każdego celu; powoduje uszkodzenia i zalanie, a zatonięcie wynika z utraty pływalności/stabilności albo krytycznego zdarzenia.
+3. Działo zadaje mniejsze, lokalne uszkodzenia. Dopiero trafienie w odpowiedni obszar może unieruchomić napęd, wywołać pożar lub uszkodzić magazyn.
+4. Grodzie i pompy powinny spowalniać zatapianie, a stan alarmu określać gotowość załogi do reakcji. Na początek wystarczy uproszczony model kilku klas statków.
+5. Utrata napędu, sterowania lub łączności wpływa na zachowanie kontaktu w świecie: prędkość, kurs, możliwość alarmowania eskorty i ucieczki.
+6. Zapis zdarzeń musi rozróżniać: trafienie, uszkodzenie krytyczne, pożar, utratę napędu, opuszczenie statku i zatonięcie.
+
+**Priorytet i ograniczenia:**
+- To osobny etap po stabilizacji nawigacji, balastu i Z-41; nie łączyć go z migracją własnych ośmiu przedziałów Orła.
+- Nie kopiować bezpośrednio typów przedziałów Type VII C. Dla statków handlowych i eskort należy tworzyć modele zależne od klasy i tylko w zakresie potrzebnym rozgrywce.
+- Nie należy implementować wszystkich typów ładunków i pancerza naraz. Pierwszy testowalny etap to lokalne uszkodzenia, zalanie, utrata napędu i stopniowe tonięcie.
