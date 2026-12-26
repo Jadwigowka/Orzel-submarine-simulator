@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from chart_view import aircraft_symbol_segments
+from chart_geometry import aircraft_symbol_segments
 from ship_models import aircraft
 
 
