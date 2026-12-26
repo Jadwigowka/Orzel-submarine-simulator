@@ -7,7 +7,7 @@ from game_core import (GameData, autopilot_goal, advance_navigation, advance_son
                        current_max_speed, fire_deck_gun, fire_torpedo, initialize_sonar_contacts, set_engine_state)
 from mine_warfare import advance_minefields
 from save_system import from_dict, to_dict
-from world_map import PORTS, ensure_world_position, is_sea, keep_contacts_at_sea, local_to_world
+from world_map import PORTS, advance_position, ensure_world_position, is_sea, keep_contacts_at_sea, local_to_world
 
 
 class CombatTests(unittest.TestCase):
@@ -45,6 +45,14 @@ class CombatTests(unittest.TestCase):
 
     def test_port_is_safe(self):
         self.data.position_x_nm = 0.0
+        self.assertEqual(detection_range(self.data), 0.0)
+
+    def test_scapa_flow_safe_zone_protects_after_departing_gdynia(self):
+        self.data.position_x_nm = 20.0
+        self.data.position_y_nm = 20.0
+        self.data.world_latitude, self.data.world_longitude = advance_position(
+            *PORTS["Scapa Flow"][:2], 90.0, 1.0
+        )
         self.assertEqual(detection_range(self.data), 0.0)
 
     def test_torpedo_leads_moving_target(self):
