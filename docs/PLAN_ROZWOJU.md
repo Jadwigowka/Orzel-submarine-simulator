@@ -44,7 +44,13 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 ## Aktualny plan prac
 
 ### 1. Testy runtime i stabilność rozgrywki
-- [ ] Ręcznie sprawdzić w uruchomionej grze przechodzenie między przedziałami, kolizje i interakcje.
+
+**Audyt automatyczny wykonany 26.12.2026:**
+- [x] Potwierdzono, że `tests/test_interior_layout.py` obejmuje kolizje wyposażenia, przejścia w grodziach, drożność korytarza, dostępność stanowisk, kiosk, włazy oraz trasowanie po pokładzie.
+- [x] Sprawdzono najnowsze CI na `main` (commit `02caaeab8247705fa9b145e7d01c8819c8e71337`): workflow `Python tests` i `Python checks` zakończyły się powodzeniem; przeszły testy jednostkowe i kompilacja źródeł.
+
+**Nadal wymaga ręcznego sprawdzenia w uruchomionej grze:**
+- [ ] Ręcznie sprawdzić przechodzenie między przedziałami, kolizje i interakcje.
 - [ ] Zweryfikować wejście do kiosku, sterowanie z jego wnętrza oraz wyjście na pokład.
 - [ ] Sprawdzić włazy i drabinki w różnych stanach okrętu.
 - [ ] Zweryfikować stanowiska okrętowe, w tym przedziały torpedowe, w rzeczywistym oknie gry.
@@ -102,7 +108,14 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 **Cel:** stabilna grafika i płynna rozgrywka na docelowym sprzęcie.
 
-### 7. Multiplayer — etap późniejszy
+### 7. Dalsza zawartość — niski priorytet
+- [ ] Kolejne polskie okręty podwodne.
+- [ ] Historyczne scenariusze i alternatywne kampanie.
+- [ ] Edytor misji.
+- [ ] Bardziej zaawansowane AI jednostek.
+- [ ] Długie kampanie, wydarzenia losowe i narzędzia modowania.
+
+### 8. Multiplayer — etap późniejszy
 - [ ] Oddzielić logikę symulacji od prezentacji.
 - [ ] Zaprojektować serwer autorytatywny i synchronizację stanu.
 - [ ] Umożliwić kilku graczom obsługę różnych stanowisk na jednym okręcie.
@@ -110,13 +123,6 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [ ] Obsłużyć rozłączenia, ponowne dołączanie i zapis sesji.
 
 **Warunek rozpoczęcia:** tryb jednoosobowy jest stabilny, a podstawowe systemy okrętu są przetestowane.
-
-### 8. Dalsza zawartość — niski priorytet
-- [ ] Kolejne polskie okręty podwodne.
-- [ ] Historyczne scenariusze i alternatywne kampanie.
-- [ ] Edytor misji.
-- [ ] Bardziej zaawansowane AI jednostek.
-- [ ] Długie kampanie, wydarzenia losowe i narzędzia modowania.
 
 ## Znane ograniczenia i decyzje
 
@@ -134,7 +140,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 4. Dopracowanie walki oraz alarmów lotniczych.
 5. Zaopatrzenie i odzyskiwanie zasobów z wraków.
 6. Pomiar wydajności i dalsza optymalizacja.
-7. Multiplayer dopiero po wykonaniu powyższych fundamentów.
+7. Rozbudowa zawartości — niski priorytet, dopiero po ustabilizowaniu podstawowej rozgrywki.\n8. Multiplayer na samym końcu, po ustabilizowaniu trybu jednoosobowego.
 
 ## Kryterium gotowości do wydania
 
