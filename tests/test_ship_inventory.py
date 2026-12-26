@@ -1,8 +1,9 @@
 import unittest
 
 from game_core import GameData
-from ship_inventory import (add_item, advance_personal_weapon, consume_item, ensure_inventory,
-                             equip_vis, fire_vis, inventory_items, reload_vis, weapon_state)
+from ship_inventory import (add_item, advance_personal_weapon, advance_personal_weapon_visual,
+                             consume_item, ensure_inventory, equip_vis, fire_vis,
+                             inventory_items, reload_vis, weapon_state)
 
 
 class ShipInventoryTests(unittest.TestCase):
@@ -99,6 +100,17 @@ class ShipInventoryTests(unittest.TestCase):
         self.assertTrue(reload_vis(self.data)[0])
         self.assertEqual(weapon_state(self.data)["magazine"], 8)
         self.assertEqual(ensure_inventory(self.data)["amunicja 9 mm"], 224)
+
+    def test_vis_flash_uses_real_time_not_campaign_time_scale(self):
+        self.assertTrue(equip_vis(self.data)[0])
+        self.assertTrue(fire_vis(self.data)[0])
+        equipment = weapon_state(self.data)
+        self.assertAlmostEqual(equipment["shot_flash"], 0.12)
+        advance_personal_weapon(self.data, 4.0)
+        self.assertEqual(equipment["cooldown"], 0.0)
+        self.assertAlmostEqual(equipment["shot_flash"], 0.12)
+        advance_personal_weapon_visual(self.data, 0.05)
+        self.assertAlmostEqual(equipment["shot_flash"], 0.07)
 
     def test_legacy_personal_weapon_stock_migrates(self):
         self.data.campaign_state["ship_inventory"] = {
