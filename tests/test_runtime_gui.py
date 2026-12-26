@@ -37,6 +37,12 @@ class FirstPersonTests(GuiTestCase):
         super().setUp()
         self.press(K.I)
         self.interior = self.view.interior_renderer
+        # Widok I rozpoczyna w kiosku; do testów przedziałów schodzimy prawdziwą drabinką.
+        self.assertEqual(self.interior.level, 1)
+        self.assertEqual(self.interior.nearby_station().key, "ladder_down")
+        self.press(K.F)
+        self.run_frames(1.6)
+        self.assertEqual(self.interior.level, 0)
 
     def visit(self, key):
         """Dojście do stanowiska pieszo, bez teleportacji."""
@@ -138,7 +144,7 @@ class FirstPersonTests(GuiTestCase):
         self.interior.place_at("torpedoes")
         self.press(K.F, K.SPACE)
         self.assertEqual(self.data.active_torpedoes, [])
-        self.press(K.U, K.SPACE)
+        self.press(K.B, K.U, K.SPACE)
         self.draw()
         self.assertEqual(len(self.data.active_torpedoes), 1)
 
@@ -155,7 +161,7 @@ class FirstPersonTests(GuiTestCase):
         next(iter(self.data.crew.values()))["health"] = 30
         self.press(K.TAB)
         self.draw()
-        self.press(K.KEY_1, K.TAB)
+        self.press(K._1, K.TAB)
         self.assertEqual(dict(self.main.inventory_items(self.data))["apteczki"], 3)
         self.assertTrue(self.view.mouse_captured)
 
@@ -254,7 +260,7 @@ class FirstPersonTests(GuiTestCase):
         self.assertIsNone(self.interior.ladder_transition)
 
     def test_vis_can_also_fire_from_the_deck_spacebar(self):
-        self.press(K.TAB, K.KEY_3, K.TAB)
+        self.press(K.TAB, K._3, K.TAB)
         self.interior.mode = "deck"
         self.interior.level = 2
         before = weapon_state(self.data)["magazine"]
@@ -341,7 +347,15 @@ class PeriscopeRuntimeTests(GuiTestCase):
     def setUp(self):
         super().setUp()
         self.press(K.I)
-        self.view.interior_renderer.place_at("periscope")
+        self.interior = self.view.interior_renderer
+        self.assertEqual(self.interior.level, 1)
+        self.press(K.F)
+        self.run_frames(1.6)
+        self.assertEqual(self.interior.level, 0)
+        # Pierwsza salwa wymaga zalania istniejącej, załadowanej wyrzutni.
+        self.interior.place_at("torpedoes")
+        self.press(K.F, K.B, K.F)
+        self.interior.place_at("periscope")
 
     def test_full_attack_through_the_periscope(self):
         self.data.position_x_nm = 10.0
@@ -453,7 +467,7 @@ class TimeControlTests(GuiTestCase):
         for _ in range(4):
             self.press(K.X)
             scales.append(self.view.time_scale)
-        self.assertEqual(scales, [5, 20, 60, 1])
+        self.assertEqual(scales, [5, 20, 60, 120])
 
     def test_journal_opens_in_every_view(self):
         self.press(K.L)
