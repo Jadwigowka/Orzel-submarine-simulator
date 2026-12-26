@@ -1181,10 +1181,12 @@ class GameView(arcade.View):
             arcade.key.T: ("target_next", None),
         },
         "torpedoes": {
+            arcade.key.R: ("torpedo_reload_forward", None), arcade.key.B: ("tubes_flood_forward", None),
             arcade.key.U: ("tubes_arm", None), arcade.key.T: ("target_next", None),
             arcade.key.SPACE: ("torpedo_fire_forward", None),
         },
         "torpedoes_aft": {
+            arcade.key.R: ("torpedo_reload_aft", None), arcade.key.B: ("tubes_flood_aft", None),
             arcade.key.U: ("tubes_arm", None), arcade.key.T: ("target_next", None),
             arcade.key.SPACE: ("torpedo_fire_aft", None),
         },
@@ -1507,10 +1509,12 @@ class GameView(arcade.View):
                     (arcade.key.S, "S  WOLNIEJ"), (arcade.key.Z, "Z  WSTECZNY"), (arcade.key.F, "F  ODEJDŹ")),
         "sonar": ((arcade.key.H, "H  NASŁUCH"), (arcade.key.J, "J  IMPULS"), (arcade.key.T, "T  NASTĘPNY CEL"),
                   (arcade.key.F, "F  ODEJDŹ")),
-        "torpedoes": ((arcade.key.U, "U  UZBRÓJ"), (arcade.key.T, "T  NASTĘPNY CEL"),
-                      (arcade.key.SPACE, "SPACJA  DZIOBOWA"), (arcade.key.F, "F  ODEJDŹ")),
-        "torpedoes_aft": ((arcade.key.U, "U  UZBRÓJ"), (arcade.key.T, "T  NASTĘPNY CEL"),
-                          (arcade.key.SPACE, "SPACJA  RUFOWA"), (arcade.key.F, "F  ODEJDŹ")),
+        "torpedoes": ((arcade.key.R, "R  ZAŁADUJ"), (arcade.key.B, "B  ZALEJ"),
+                      (arcade.key.U, "U  UZBRÓJ"), (arcade.key.T, "T  CEL"),
+                      (arcade.key.SPACE, "SPACJA  STRZAŁ"), (arcade.key.F, "F  ODEJDŹ")),
+        "torpedoes_aft": ((arcade.key.R, "R  ZAŁADUJ"), (arcade.key.B, "B  ZALEJ"),
+                          (arcade.key.U, "U  UZBRÓJ"), (arcade.key.T, "T  CEL"),
+                          (arcade.key.SPACE, "SPACJA  STRZAŁ"), (arcade.key.F, "F  ODEJDŹ")),
         "radio": ((arcade.key.G, "G  WŁĄCZ/WYŁĄCZ"), (arcade.key.F, "F  ODEJDŹ")),
         "deck_gun": ((arcade.key.A, "A  LEWO"), (arcade.key.D, "D  PRAWO"),
                      (arcade.key.W, "W  PODNIEŚ"), (arcade.key.S, "S  OPUŚĆ"),
@@ -2272,13 +2276,16 @@ class GameView(arcade.View):
                     aim += f"   |   KURS TORPEDY {compass_degrees(solution[0]):03.0f}°   |   WZGLĘDEM OKRĘTU {relative:+.0f}°"
                     aim += "   |   SEKTOR OK" if (abs(relative) >= 110 if aft else abs(relative) <= 70) else "   |   CEL POZA SEKTOREM"
             armed = systems.get("torpedoes", "ZABEZPIECZONE")
+            from torpedo_system import tube_status
+            tubes = tube_status(data)
+            side = "stern" if aft else "bow"
+            loaded = tubes[f"{side}_loaded"]
+            flooded = tubes[f"{side}_flooded"]
             return (
-                f"WYRZUTNIE {launcher_name}: {launcher_count}   |   STAN: {armed}   |   TORPEDY: "
-                f"{data.torpedos_in_magazine}/{data.max_torpedo_in_magazine}   |   W BIEGU: {len(data.active_torpedoes)}",
+                f"WYRZUTNIE {launcher_name}: {launcher_count}   |   STAN: {armed}   |   "
+                f"ZAŁADOWANE: {loaded}/{launcher_count}   |   ZALANE: {flooded}   |   ZAPAS: {tubes['reserve']}",
                 aim,
-                f"ZASIĘG MAKS. {15:.0f} Mm   |   CEL: {data.selected_target_id or 'NIE WYBRANO'}   |   "
-                f"PRZEWIDYWANY CZAS BIEGU: {solution[1] / 60:.1f} min" if target and solution else
-                "U — uzbrój. Spacja — strzał; bez wybranego celu torpeda leci prosto kursem wyrzutni.",
+                f"R — ręcznie załaduj torpedę   |   B — zalej wyrzutnie   |   U — uzbrój   |   SPACJA — odpal",
             )
         if station == "deck_gun":
             target = next((item for item in data.sonar_contacts if item.get("id") == data.selected_target_id), None)
