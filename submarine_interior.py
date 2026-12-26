@@ -505,6 +505,7 @@ class SubmarineInteriorRenderer:
         self.hatch_entry_pending = False
         self.hatch_entry_remaining = 0.0
         self.hatch_entry_start_y = self.position[1]
+        self.ladder_transition = None
         self.hatch_geometry_cache = {}
         self.hatch_exit_start_y = self.position[1]
         self.hatch_exit_start_yaw = self.yaw
@@ -676,8 +677,9 @@ class SubmarineInteriorRenderer:
         self._clamp_pitch()
 
     def on_mouse_motion(self, x, y, dx, dy):
-        transitioning = (self.hatch_exit_pending or self.hatch_exit_remaining > 0.0
-                         or self.hatch_entry_pending or self.hatch_entry_remaining > 0.0)
+        transitioning = (self.ladder_transition is not None or self.hatch_exit_pending
+                         or self.hatch_exit_remaining > 0.0 or self.hatch_entry_pending
+                         or self.hatch_entry_remaining > 0.0)
         if not transitioning:
             self._rotate_camera(dx, dy)
 
@@ -729,12 +731,7 @@ class SubmarineInteriorRenderer:
         if station.level != self.level:
             # Najpierw drabinka; dalszą drogę gracz wybiera po zmianie poziomu.
             station = layout.STATION_BY_KEY["ladder_up" if self.level == 0 else "ladder_down"]
-        if self.mode == "deck":
-            stand_x, stand_z = station.stand
-            lane_z = -1.24
-            self.path = [(self.position[0], lane_z), (stand_x, lane_z), (stand_x, stand_z)]
-        else:
-            self.path = layout.path_to(self.position[0], self.position[2], station)
+        self.path = layout.path_to(self.position[0], self.position[2], station)
         self._path_yaw = math.atan2(station.z - station.stand[1], station.x - station.stand[0])
         if self.path:
             self._say(f"Idziesz do: {station.name}. WASD przerywa marsz.", 3.0)
@@ -743,8 +740,9 @@ class SubmarineInteriorRenderer:
 
     def interact(self):
         """Obsługuje urządzenie w zasięgu; działania na okręcie idą przez ship_commands."""
-        if (self.hatch_exit_pending or self.hatch_exit_remaining > 0.0
-                or self.hatch_entry_pending or self.hatch_entry_remaining > 0.0):
+        if (self.ladder_transition is not None or self.hatch_exit_pending
+                or self.hatch_exit_remaining > 0.0 or self.hatch_entry_pending
+                or self.hatch_entry_remaining > 0.0):
             return
         if self.active_station:
             self.leave_station()
@@ -801,11 +799,41 @@ class SubmarineInteriorRenderer:
             self.active_station = key
             self._say(f"{station.name}: przejęto stanowisko.", 2.5)
 
+    def _begin_ladder_transition(self, mode, level, destination, duration=1.35,
+                                 request=None, close_hatch=False, kind="ladder"):
+        """Płynne przejście po drabince/włazie bez teleportowania kamery."""
+        start = tuple(float(value) for value in self.position)
+        end = tuple(float(value) for value in destination)
+        self.path = []
+        self.active_station = None
+        self.is_moving = True
+        self.is_running = False
+        self.ladder_transition = {
+            "mode": mode,
+            "level": int(level),
+            "start": start,
+            "end": end,
+            "start_yaw": float(self.yaw),
+            "start_pitch": float(self.pitch),
+            "duration": max(0.35, float(duration)),
+            "elapsed": 0.0,
+            "request": request,
+            "close_hatch": bool(close_hatch),
+            "kind": kind,
+            "progress": 0.0,
+        }
+
     def _climb(self, up):
-        self.level = 1 if up else 0
-        self.place_at("ladder_down" if up else "ladder_up", face=False)
-        self._say("KIOSK — właz wyjściowy na lewej burcie, drabinka prowadzi w dół." if up
-                  else "Zszedłeś do centrali nawigacyjnej.", 4.0)
+        if up:
+            station = layout.STATION_BY_KEY["ladder_down"]
+            destination = (station.stand[0], layout.eye_y(1), station.stand[1])
+            self._begin_ladder_transition("first", 1, destination, duration=1.40, kind="climb_up")
+            self._say("Wchodzisz po drabince do kiosku.", 3.0)
+        else:
+            station = layout.STATION_BY_KEY["ladder_up"]
+            destination = (station.stand[0], layout.eye_y(0), station.stand[1])
+            self._begin_ladder_transition("first", 0, destination, duration=1.40, kind="climb_down")
+            self._say("Schodzisz po drabince do centrali.", 3.0)
 
     # --- ruch --------------------------------------------------------------
     def update(self, delta_time, pressed_keys):
@@ -826,37 +854,59 @@ class SubmarineInteriorRenderer:
         if self.hatch_exit_pending and self.hatch_angle >= math.pi / 2 - 0.01:
             self.hatch_exit_pending = False
             self.hatch_exit_remaining = self.hatch_exit_duration
+            # Wyjście kończy się przy włazie na pokładzie; bez skoku pozycji.
+            self._begin_ladder_transition(
+                "deck", 2, (0.60, 1.95, -1.20),
+                duration=self.hatch_exit_duration, request="deck", kind="hatch_exit",
+            )
         if self.hatch_entry_pending and self.hatch_angle >= math.pi / 2 - 0.01:
             self.hatch_entry_pending = False
-            self.hatch_entry_remaining = 1.15
+            self.hatch_entry_remaining = 1.55
+            # Punkt docelowy jest wolnym miejscem po wewnętrznej stronie włazu.
+            hatch = layout.STATION_BY_KEY["hatch"]
+            self._begin_ladder_transition(
+                "first", 1, (hatch.stand[0], layout.eye_y(1), hatch.stand[1]),
+                duration=1.55, request="enter_submarine", close_hatch=True, kind="hatch_entry",
+            )
 
-        # Animacja wspinania przez właz. Kamera unosi się ponad kiosk, po czym
-        # widok gry przełącza gracza na pokład; podczas ruchu dodajemy lekkie kołysanie.
-        if self.hatch_exit_remaining > 0.0:
-            self.hatch_exit_remaining = max(0.0, self.hatch_exit_remaining - delta_time)
-            progress = 1.0 - self.hatch_exit_remaining / self.hatch_exit_duration
+        if self.ladder_transition is not None:
+            transition = self.ladder_transition
+            transition["elapsed"] = min(
+                transition["duration"], transition["elapsed"] + max(0.0, delta_time)
+            )
+            progress = transition["elapsed"] / transition["duration"]
             eased = progress * progress * (3.0 - 2.0 * progress)
-            self.position[1] = self.hatch_exit_start_y + 1.18 * eased
-            if getattr(self.game_data, "speed_level", 0) > 0:
-                self.yaw = self.hatch_exit_start_yaw + math.sin(progress * math.pi * 3.0) * 0.018
-            if self.hatch_exit_remaining <= 0.0:
-                self.mode = "deck"
-                self.level = 2
-                self.position = [0.60, 2.65, -1.20]
-                # Oś +X jest dziobem; W musi prowadzić wzdłuż okrętu.
-                self.yaw, self.pitch = 0.0, 0.0
-                self.deck_entry_remaining = 0.45
-                self.request = "deck"
-            return
-
-        if self.hatch_entry_remaining > 0.0:
-            self.hatch_entry_remaining = max(0.0, self.hatch_entry_remaining - delta_time)
-            progress = 1.0 - self.hatch_entry_remaining / 1.15
-            eased = progress * progress * (3.0 - 2.0 * progress)
-            self.position[1] = self.hatch_entry_start_y + (0.48 - self.hatch_entry_start_y) * eased
-            if self.hatch_entry_remaining <= 0.0:
-                self.hatch_target = 0.0
-                self.request = "enter_submarine"
+            step_phase = progress * math.tau * 4.0
+            step_bob = abs(math.sin(step_phase)) * 0.035 * math.sin(math.pi * progress)
+            lateral = math.sin(step_phase * 0.5) * 0.035 * math.sin(math.pi * progress)
+            start, end = transition["start"], transition["end"]
+            self.position = [
+                start[0] + (end[0] - start[0]) * eased + lateral,
+                start[1] + (end[1] - start[1]) * eased + step_bob,
+                start[2] + (end[2] - start[2]) * eased,
+            ]
+            self.yaw = transition["start_yaw"] + math.sin(step_phase) * 0.018 * math.sin(math.pi * progress)
+            self.pitch = transition["start_pitch"] + math.sin(step_phase + math.pi / 2) * 0.055 * math.sin(math.pi * progress)
+            transition["progress"] = progress
+            remaining = max(0.0, transition["duration"] - transition["elapsed"])
+            if transition["kind"] == "hatch_exit":
+                self.hatch_exit_remaining = remaining
+            elif transition["kind"] == "hatch_entry":
+                self.hatch_entry_remaining = remaining
+            if progress >= 1.0:
+                self.mode = transition["mode"]
+                self.level = transition["level"]
+                self.position = list(end)
+                self.yaw = transition["start_yaw"]
+                self.pitch = 0.0
+                self.hatch_exit_remaining = 0.0
+                self.hatch_entry_remaining = 0.0
+                self.ladder_transition = None
+                self.is_moving = False
+                if transition["close_hatch"]:
+                    self.hatch_target = 0.0
+                if transition["request"]:
+                    self.request = transition["request"]
             return
 
         if self.deck_entry_remaining > 0.0:
@@ -899,24 +949,9 @@ class SubmarineInteriorRenderer:
             self._follow_path(movement_speed * delta_time)
 
     def _move(self, dx, dz):
-        if self.mode == "deck":
-            x, z = self.position[0], self.position[2]
-            steps = max(1, math.ceil(math.hypot(dx, dz) / 0.05))
-            sx, sz = dx / steps, dz / steps
-            for _ in range(steps):
-                nx = max(-14.0, min(14.0, x + sx))
-                nz = max(-1.20, min(1.20, z + sz))
-                tower = -2.85 <= nx <= 3.50 and -0.70 <= nz <= 0.70
-                gun = 4.10 <= nx <= 4.95 and -0.42 <= nz <= 0.42
-                if not tower and not gun:
-                    x, z = nx, nz
-                elif not (-2.85 <= nx <= 3.50 and -0.70 <= z <= 0.70) and not (4.10 <= nx <= 4.95 and -0.42 <= z <= 0.42):
-                    x = nx
-                elif not (-1.18 <= x <= 1.48 and -0.88 <= nz <= 0.88) and not (8.15 <= x <= 9.35 and -0.62 <= z <= 0.62):
-                    z = nz
-            self.position[0], self.position[2] = x, z
-        else:
-            self.position[0], self.position[2] = layout.move(self.position[0], self.position[2], dx, dz, self.level)
+        # Ten sam resolver kolizji działa w kadłubie, kiosku i na pokładzie.
+        x, z = layout.move(self.position[0], self.position[2], dx, dz, self.level)
+        self.position[0], self.position[2] = x, z
 
     def _follow_path(self, budget):
         while self.path and budget > 1e-6:
