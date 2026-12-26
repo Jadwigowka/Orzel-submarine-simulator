@@ -1157,11 +1157,18 @@ class GameView(arcade.View):
         },
         "torpedoes": {
             arcade.key.U: ("tubes_arm", None), arcade.key.T: ("target_next", None),
-            arcade.key.SPACE: ("torpedo_fire", None),
+            arcade.key.SPACE: ("torpedo_fire_forward", None),
+        },
+        "torpedoes_aft": {
+            arcade.key.U: ("tubes_arm", None), arcade.key.T: ("target_next", None),
+            arcade.key.SPACE: ("torpedo_fire_aft", None),
         },
         "radio": {arcade.key.G: ("radio_toggle", None)},
-        "deck_gun": {arcade.key.SPACE: ("gun_fire", None), arcade.key.G: ("gun_fire", None),
-                     arcade.key.T: ("target_next", None)},
+        "deck_gun": {
+            arcade.key.A: ("gun_aim", -5.0), arcade.key.D: ("gun_aim", 5.0),
+            arcade.key.W: ("gun_elevation", 2.0), arcade.key.S: ("gun_elevation", -2.0),
+            arcade.key.SPACE: ("gun_fire", None), arcade.key.T: ("target_next", None),
+        },
     }
     TURN_KEYS = (arcade.key.A, arcade.key.D, arcade.key.LEFT, arcade.key.RIGHT)
     WALK_KEYS = TURN_KEYS + (
@@ -1186,7 +1193,7 @@ class GameView(arcade.View):
             self.pressed_keys.clear()
             return
         if interior.active_station:
-            if symbol == arcade.key.ESCAPE:
+            if symbol in (arcade.key.ESCAPE, arcade.key.F):
                 interior.leave_station()
                 self.pressed_keys.clear()
             elif interior.active_station == "navigation" and symbol in self.TURN_KEYS:
@@ -1406,7 +1413,8 @@ class GameView(arcade.View):
     # Pasek stanowisk: lewa krawędź i szerokość jednego przycisku.
     STATION_BAR = (20, 103)
     BAR_LABELS = {"navigation": "STER", "periscope": "PERYSKOP", "engines": "SILNIKI", "radio": "RADIO",
-                  "torpedoes": "WYRZUTNIE", "mines": "MINY", "weapons": "MAGAZYN", "chart": "MAPA",
+                  "torpedoes": "DZIOBOWE", "torpedoes_aft": "RUFOWE",
+                  "mines": "MINY", "weapons": "MAGAZYN", "chart": "MAPA",
                   "sonar": "HYDROFONY", "ladder_up": "KIOSK", "ladder_down": "CENTRALA", "hatch": "WŁAZ",
                   "deck_hatch": "ZEJŚCIE", "deck_gun": "DZIAŁO"}
     PANEL_BUTTONS = {
@@ -1417,19 +1425,23 @@ class GameView(arcade.View):
                     (arcade.key.S, "S  WOLNIEJ"), (arcade.key.F, "F  ODEJDŹ")),
         "sonar": ((arcade.key.H, "H  NASŁUCH"), (arcade.key.J, "J  IMPULS"), (arcade.key.T, "T  NASTĘPNY CEL"),
                   (arcade.key.F, "F  ODEJDŹ")),
-        "torpedoes": ((arcade.key.U, "U  UZBRÓJ"), (arcade.key.T, "T  NASTĘPNY CEL"), (arcade.key.SPACE, "SPACJA  OGNIA"),
-                      (arcade.key.F, "F  ODEJDŹ")),
+        "torpedoes": ((arcade.key.U, "U  UZBRÓJ"), (arcade.key.T, "T  NASTĘPNY CEL"),
+                      (arcade.key.SPACE, "SPACJA  DZIOBOWA"), (arcade.key.F, "F  ODEJDŹ")),
+        "torpedoes_aft": ((arcade.key.U, "U  UZBRÓJ"), (arcade.key.T, "T  NASTĘPNY CEL"),
+                          (arcade.key.SPACE, "SPACJA  RUFOWA"), (arcade.key.F, "F  ODEJDŹ")),
         "radio": ((arcade.key.G, "G  WŁĄCZ/WYŁĄCZ"), (arcade.key.F, "F  ODEJDŹ")),
-        "deck_gun": ((arcade.key.T, "T  NASTĘPNY CEL"), (arcade.key.SPACE, "SPACJA  STRZAŁ"),
+        "deck_gun": ((arcade.key.A, "A  LEWO"), (arcade.key.D, "D  PRAWO"),
+                     (arcade.key.W, "W  PODNIEŚ"), (arcade.key.S, "S  OPUŚĆ"),
+                     (arcade.key.T, "T  CEL"), (arcade.key.SPACE, "STRZAŁ"),
                      (arcade.key.F, "F  ODEJDŹ")),
     }
 
     def _panel_buttons(self):
         """Prostokąty przycisków aktywnego pulpitu: (klawisz, napis, x, y, szer., wys.)."""
         buttons = self.PANEL_BUTTONS[self.interior_renderer.active_station]
-        width = min(200, (1080 - 8 * (len(buttons) - 1)) // len(buttons))
+        width = min(210, (1120 - 8 * (len(buttons) - 1)) // len(buttons))
         left = (WIDTH - (width + 8) * len(buttons) + 8) // 2
-        return [(symbol, label, left + index * (width + 8), 34, width, 40)
+        return [(symbol, label, left + index * (width + 8), 58, width, 48)
                 for index, (symbol, label) in enumerate(buttons)]
 
     def _panel_click(self, x, y):
@@ -1989,20 +2001,44 @@ class GameView(arcade.View):
             return (f"NASŁUCH: {'WŁĄCZONY' if data.sonar_mode == 'PASSIVE' else 'WYŁĄCZONY'}   |   "
                     f"IMPULS: {'W TOKU' if data.active_ping_timer > 0 else 'GOTOWY'}   |   CEL: {data.selected_target_id or 'brak'}",
                     heard)
-        if station == "torpedoes":
+        if station in ("torpedoes", "torpedoes_aft"):
+            aft = station == "torpedoes_aft"
+            launcher_name = "RUFOWE" if aft else "DZIOBOWE"
+            launcher_count = data.back_torpedo_launchers if aft else data.front_torpedo_launchers
             target = next((item for item in data.sonar_contacts if item["id"] == data.selected_target_id), None)
-            aim = "brak celu — T wybiera wykryty kontakt"
+            aim = "BRAK CELU — T WYBIERA WYKRYTY KONTAKT"
             if target:
                 aim = self._contact_line(target)
                 solution = intercept_solution(data, target)
                 if solution:
-                    aim += f"   |   KURS TORPEDY {compass_degrees(solution[0]):03.0f}°, BIEG {solution[1] / 60:.1f} min"
-            return (f"WYRZUTNIE: {systems['torpedoes']}   |   TORPEDY {data.torpedos_in_magazine}/{data.max_torpedo_in_magazine}"
-                    f"   |   W BIEGU: {len(data.active_torpedoes)}", aim)
+                    relative = (solution[0] - data.heading_degrees + 180.0) % 360.0 - 180.0
+                    aim += f"   |   KURS TORPEDY {compass_degrees(solution[0]):03.0f}°   |   WZGLĘDEM OKRĘTU {relative:+.0f}°"
+                    aim += "   |   SEKTOR OK" if (abs(relative) >= 110 if aft else abs(relative) <= 70) else "   |   CEL POZA SEKTROREM"
+            armed = systems.get("torpedoes", "ZABEZPIECZONE")
+            return (
+                f"WYRZUTNIE {launcher_name}: {launcher_count}   |   STAN: {armed}   |   TORPEDY: "
+                f"{data.torpedos_in_magazine}/{data.max_torpedo_in_magazine}   |   W BIEGU: {len(data.active_torpedoes)}",
+                aim,
+                f"ZASIĘG MAKS. {15:.0f} Mm   |   CEL: {data.selected_target_id or 'NIE WYBRANO'}   |   "
+                f"PRZEWIDYWANY CZAS BIEGU: {solution[1] / 60:.1f} min" if target and solution else
+                "Wybierz wykryty cel (T). U — uzbrój. Spacja — strzał z tego przedziału.",
+            )
         if station == "deck_gun":
-            target = data.selected_target_id or "brak celu"
-            return (f"DZIAŁO POKŁADOWE — AMUNICJA: {data.gun_ammo} | CEL: {target}",
-                    "T: następny wykryty cel | SPACJA: strzał | F: opuszczenie stanowiska")
+            target = next((item for item in data.sonar_contacts if item.get("id") == data.selected_target_id), None)
+            bearing_text = "brak celu"
+            if target:
+                dx = float(target["x_nm"]) - data.position_x_nm
+                dy = float(target["y_nm"]) - data.position_y_nm
+                target_bearing = math.degrees(math.atan2(-dy, dx)) % 360.0
+                relative = (target_bearing - data.heading_degrees + 180.0) % 360.0 - 180.0
+                error = (relative - data.gun_bearing_degrees + 180.0) % 360.0 - 180.0
+                bearing_text = f"{self._contact_line(target)}   |   POPRAWKA CELOWANIA {error:+.1f}°"
+            return (
+                f"AMUNICJA {data.gun_ammo}   |   PRZEŁADOWANIE {data.gun_cooldown:.1f} s   |   "
+                f"OBRÓT {data.gun_bearing_degrees:+.0f}°   |   PODNIESIENIE {data.gun_elevation_degrees:.0f}°",
+                bearing_text,
+                "A/D — obrót co 5°   |   W/S — podniesienie lufy   |   T — cel   |   SPACJA — strzał",
+            )
         reports = data.campaign_state.get("intel_reports", [])
         return (f"RADIOSTACJA: {systems['radio']}   |   antena działa do 12 m zanurzenia",
                 reports[-1]["text"] if reports else "Brak meldunków wywiadu.")
@@ -2035,15 +2071,36 @@ class GameView(arcade.View):
         station = interior.nearby_station() if interior.mode in ("first", "deck") else None
         if interior.active_station:
             title = next(item.name for item in interior.stations if item.key == interior.active_station)
-            draw_panel(90, 22, 1100, 128)
-            add(title, WIDTH // 2, 126, gold, 13, anchor_x="center", bold=True, key="panel-title")
-            for index, row in enumerate(self._panel_rows(interior.active_station)):
-                fitted, size = fit_text(row, 12, 1060)
-                add(fitted, WIDTH // 2, 104 - index * 20, text, size, anchor_x="center", key=("panel-row", index))
+            # Pulpit zajmuje prawie cały ekran; scena 3D pozostaje przyciemniona w tle.
+            arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (0, 7, 13, 225))
+            draw_panel(34, 30, WIDTH - 68, HEIGHT - 60)
+            add("CENTRALA WALKI / STANOWISKO OKRĘTOWE", WIDTH // 2, 655, muted, 12,
+                anchor_x="center", key="panel-kicker")
+            add(title, WIDTH // 2, 615, gold, 25, anchor_x="center", bold=True, key="panel-title")
+            arcade.draw_line(90, 590, WIDTH - 90, 590, (80, 135, 145, 180), 1)
+            rows = self._panel_rows(interior.active_station)
+            for index, row in enumerate(rows):
+                fitted, size = fit_text(row, 15 if index == 0 else 13, 1080)
+                add(fitted, WIDTH // 2, 535 - index * 62, text if index == 0 else muted,
+                    size, anchor_x="center", key=("panel-row", index))
+            # Wykryte kontakty jako czytelna lista taktyczna.
+            if interior.active_station in ("torpedoes", "torpedoes_aft", "deck_gun", "sonar"):
+                contacts = [item for item in data.sonar_contacts if item.get("detected") and not item.get("sunk")]
+                add("WYKRYTE KONTAKTY", 105, 315, gold, 13, bold=True, key="panel-contacts-title")
+                if not contacts:
+                    add("Brak wykrytych kontaktów", 105, 282, muted, 12, key="panel-no-contacts")
+                for index, contact in enumerate(contacts[:6]):
+                    line = self._contact_line(contact)
+                    selected = contact.get("id") == data.selected_target_id
+                    color = gold if selected else text
+                    add(("▶ " if selected else "   ") + line, 110, 280 - index * 32, color, 12,
+                        key=("panel-contact", index))
+            add("ESC / F — opuść stanowisko", WIDTH - 100, 82, muted, 11, anchor_x="right",
+                key="panel-exit-hint")
             for symbol, label, left, bottom, width, height in self._panel_buttons():
                 draw_rounded_box(left, bottom, width, height,
-                                 UI_COLORS["hover"] if symbol in self.pressed_keys else UI_COLORS["button"], 8)
-                add(label, left + width / 2, bottom + 14, text, 11, anchor_x="center", bold=True)
+                                 UI_COLORS["hover"] if symbol in self.pressed_keys else UI_COLORS["button"], 9)
+                add(label, left + width / 2, bottom + 17, text, 11, anchor_x="center", bold=True)
         elif not interior.inventory_open:
             # Celownik pokazuje, na co patrzy gracz.
             arcade.draw_circle_filled(WIDTH // 2, HEIGHT // 2, 2.5, (240, 240, 225, 200) if station else (240, 240, 225, 90))
