@@ -150,12 +150,14 @@ class FirstPersonTests(GuiTestCase):
 
     def test_b_key_floods_tubes_without_opening_port_inside_submarine(self):
         self.visit("torpedoes")
+        self.press(K.F)
         self.press(K.B)
         self.assertGreater(tube_status(self.data)["flooded"], 0)
         self.assertTrue(self.view.interior_active)
 
     def test_manual_torpedo_reload_uses_a_walking_crew_member(self):
         self.visit("torpedoes")
+        self.press(K.F)
         self.interior.crew_walkers = [{
             "name": "Marynarz testowy", "x": 10.8, "z": 0.0,
             "direction": 1, "speed": 0.42, "walk_phase": 0.0,
