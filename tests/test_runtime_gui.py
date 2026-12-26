@@ -154,7 +154,6 @@ class FirstPersonTests(GuiTestCase):
         self.press(K.B)
         self.assertGreater(tube_status(self.data)["flooded"], 0)
         self.assertTrue(self.view.interior_active)
-        self.assertTrue(self.view.interior_active)
 
     def test_manual_torpedo_reload_uses_a_walking_crew_member(self):
         self.visit("torpedoes")
