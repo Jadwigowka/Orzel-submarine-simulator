@@ -97,6 +97,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [x] Wskazać brak nieliniowych rozkazów, reputacji dowódcy, badań i trwałych ulepszeń okrętu.
 - [x] Wskazać brak zróżnicowania usług zależnie od historycznej kontroli portu.
 - [x] Wskazać statyczne przyciski ekranu bazy bez animacji hover.
+- [x] Zweryfikować dokładne daty kontroli bazy morskiej Gdynia: 19.09.1939 (upadek Oksywia) i 28.03.1945 — [PR #32](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/32).
 - [Z-43 / Issue #17 — rozkazy, reputacja, badania i ulepszenia](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/17).
 - [Z-44 / Issue #19 — kontrola portów i dostępność usług](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/19).
 - [Z-45 / Issue #21 — historyczny model ośmiu przedziałów wodoszczelnych](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/21): migracja modelu sześciu sekcji wymaga osobnego projektu i testów starych zapisów.
@@ -166,6 +167,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 ### 5. Świat, kampania i zaopatrzenie
 - [ ] Dopracować ruch jednostek, konwoje, eskorty i patrole.
+- [ ] Rozważyć opcjonalny model nawigacji z pozycją szacowaną, dryfem prądów i narastającą niepewnością podczas długiego zanurzenia; aktualizować pozycję na podstawie obserwacji, sondowań i wiarygodnych meldunków radiowych.
 - [ ] Rozbudować porty, bazy i interakcje dostępne po zacumowaniu — uwzględnić kontrolę historyczną i dostęp do usług ([Issue #19](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/19)).
 - [ ] Dodać odzyskiwanie wyposażenia z wraków i przejętych statków: amunicji, części, paliwa i żywności.
 - [ ] Uwzględnić limity ładowności oraz ryzyko i czas postoju podczas operacji odzyskiwania.
