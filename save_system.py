@@ -287,6 +287,8 @@ def from_dict(payload: Any) -> GameData:
         raise SaveError("Zapis aktualnych poziomów zbiorników jest niekompletny.")
     if any(has_targets) and not all(has_targets):
         raise SaveError("Zapis nastaw zbiorników jest niekompletny.")
+    if any(has_targets) and not all(has_actual):
+        raise SaveError("Zapis zawiera nastawy zbiorników bez aktualnych poziomów.")
     if all(has_actual):
         for field in actual_fields:
             value = _finite_number(payload[field], field)
