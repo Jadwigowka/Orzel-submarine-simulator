@@ -1078,7 +1078,7 @@ class GameView(arcade.View):
         elif symbol == arcade.key.M and not self.periscope_active:
             self.map_active = not self.map_active
             self.pressed_keys.clear()
-        elif symbol == arcade.key.B and not self.periscope_active:
+        elif symbol == arcade.key.B and not self.periscope_active and not self.interior_active:
             self._open_port()
         else:
             return False
