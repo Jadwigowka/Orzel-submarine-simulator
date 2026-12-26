@@ -502,10 +502,12 @@ class SubmarineInteriorRenderer:
             a, b = sorted((side * 0.20, side * 0.29))
             arm_stride = -stride if side < 0 else stride
             leg_stride = stride if side < 0 else -stride
-            mesh.box(-0.07, 0.07, 0.72, 1.28, a, b + arm_stride, uniform)
+            arm_center = (a + b) / 2 + arm_stride
+            mesh.box(-0.07, 0.07, 0.72, 1.28, arm_center - 0.045, arm_center + 0.045, uniform)
             a, b = sorted((side * 0.02, side * 0.16))
-            mesh.box(-0.09, 0.09, 0.08, 0.74, a, b + leg_stride, uniform)
-            mesh.box(-0.11, 0.15, 0.0, 0.10, a, b + leg_stride, boots)
+            leg_center = (a + b) / 2 + leg_stride
+            mesh.box(-0.09, 0.09, 0.08, 0.74, leg_center - 0.07, leg_center + 0.07, uniform)
+            mesh.box(-0.11, 0.15, 0.0, 0.10, leg_center - 0.07, leg_center + 0.07, boots)
         # Granatowa czapka z daszkiem.
         mesh.cylinder((0.0, 1.58, 0.0), (0.0, 1.64, 0.0), 0.12, (0.05, 0.07, 0.13), 0.13, 12)
         mesh.box(-0.13, 0.13, 1.57, 1.60, -0.18, -0.08, (0.04, 0.06, 0.11))
