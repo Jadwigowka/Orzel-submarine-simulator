@@ -648,3 +648,21 @@ Przegląd main.py, submarine_interior.py, interior_layout.py, crew_movement.py i
 Źródło: „Nasze Sygnały”, nr 162 (maj–sierpień 1988), s. 2–7, przedruk raportu z 21.10.1939 r. i przypisy Jerzego Pertka: https://muzeummw.pl/wp-content/uploads/2022/11/NS-162-1988.5-8.pdf#page=12.
 
 **Kandydaty na przyszłe mechaniki (do zatwierdzenia):** niezależne napełnianie/opróżnianie grup dziobowych i rufowych; osobny przedmuch awaryjny sprężonym powietrzem; kontakt hydrofoniczny z niepewnym namiarami i możliwością ciszy/położenia się na dnie; zapas wody słodkiej i wyparownik z warunkami pracy powiązanymi z silnikami Diesla i paliwem; kuchnia korzystająca z istniejących racji i zapasu wody.
+
+### 12.15 Audyt fizyki zanurzenia — obecny model kontra sterowanie Orła
+
+Dodatkowy przegląd game_core.py i ship_commands.py wykazał, że obecne zanurzanie jest bardzo uproszczone:
+- ship_commands._depth_step() zmienia jeden ballast_level; 1 punkt procentowy odpowiada 2 m zadanej głębokości.
+- game_core.advance_systems() wylicza target_depth bezpośrednio z ballast_level (plus dodatkowy wpływ ciężkiego zalania), a następnie przesuwa depth w stronę celu z ograniczeniem 1,2 m na sekundę.
+- Ten ruch nie zależy od prędkości okrętu, kąta dziobowych/rufowych sterów zanurzenia ani od hydrodynamicznego działania sterów. Okręt może więc w tym modelu zmieniać głębokość bez prędkości przez samą zmianę procentu balastu.
+- Nie ma osobnego trymu dziobowego/rufowego ani przechyłu. Brakuje niezależnego stanu zbiorników balastowych, wyrównawczych i sprężonego powietrza.
+- Model historyczny wskazuje hydrauliczne sterowanie sterami zanurzenia, zaworami balastów i peryskopami. „Nasze Sygnały” opisują rzeczywiste użycie przednich i tylnych grup balastowych do korekty trymu oraz awaryjne przedmuchanie balastów sprężonym powietrzem.
+
+**Wniosek:** nie wystarczy zastąpić ballast_level dwoma suwakami. Docelowy model powinien rozdzielić:
+1. stery zanurzenia dziobowe i rufowe — położenie/awaria oraz siła zależna od prędkości;
+2. zbiorniki balastowe — zawartość wody i zawory odpowietrzające/odwietrzniki;
+3. zbiorniki wyrównawcze/trymowe — korekta położenia wzdłużnego i poprzecznego;
+4. sprężone powietrze — ograniczony zasób do przedmuchiwania, szczególnie w sytuacji awaryjnej;
+5. wynik fizyczny — głębokość, trym i przechył wynikające z masy, wyporu, prędkości i sterów.
+
+**Bezpieczna kolejność:** najpierw projekt danych zbiorników i migracji zapisów; następnie osobny model trymu i sterów; dopiero potem zmiana dynamiki głębokości. Nie zmieniać obecnego modelu depth/ballast bez testów zapisów kampanii, zanurzania, wynurzania, zalania i sterowania.
