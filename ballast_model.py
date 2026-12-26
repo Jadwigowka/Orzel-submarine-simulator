@@ -30,6 +30,8 @@ def reset_tanks(data) -> None:
     data.ballast_aft = 0.0
     data.ballast_forward_target = 0.0
     data.ballast_aft_target = 0.0
+    data.ballast_fast_dive = False
+    data.ballast_emergency_blow = False
 
 
 def normalize_tanks(data) -> None:
