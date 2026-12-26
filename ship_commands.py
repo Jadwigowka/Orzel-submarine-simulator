@@ -80,13 +80,23 @@ def _tubes_arm(data, _):
     return True, "Wyrzutnie uzbrojone."
 
 
-def _torpedo_fire(data, _):
+def _torpedo_fire(data, launcher=None):
     if data.interior_systems.get("torpedoes") != "UZBROJONE":
         return False, "WYRZUTNIE ZABEZPIECZONE — uzbrój je (U)."
-    fired = fire_torpedo(data)
+    fired = fire_torpedo(data, launcher_preference=launcher)
     if data.torpedos_in_magazine <= 0:
         data.interior_systems["torpedoes"] = "ZABEZPIECZONE"
     return fired, data.last_torpedo_message
+
+
+def _gun_aim(data, step):
+    data.gun_bearing_degrees = max(-160.0, min(160.0, float(data.gun_bearing_degrees) + float(step)))
+    return True, f"Kąt obrotu działa: {data.gun_bearing_degrees:+.0f}°."
+
+
+def _gun_elevation(data, step):
+    data.gun_elevation_degrees = max(0.0, min(45.0, float(data.gun_elevation_degrees) + float(step)))
+    return True, f"Podniesienie lufy: {data.gun_elevation_degrees:.0f}°."
 
 
 def _gun_fire(data, _):
@@ -139,6 +149,10 @@ COMMANDS = {
     "target_next": _target_next,
     "tubes_arm": _tubes_arm,
     "torpedo_fire": _torpedo_fire,
+    "torpedo_fire_forward": lambda data, _: _torpedo_fire(data, "DZIÓB"),
+    "torpedo_fire_aft": lambda data, _: _torpedo_fire(data, "RUFA"),
+    "gun_aim": _gun_aim,
+    "gun_elevation": _gun_elevation,
     "gun_fire": _gun_fire,
     "periscope_toggle": _periscope_toggle,
     "radio_toggle": _radio_toggle,
@@ -152,7 +166,9 @@ STATION_COMMANDS = {
     "navigation": {"telegraph", "telegraph_step", "depth_step", "autopilot_toggle"},
     "engines": {"engine_toggle", "propulsion_toggle", "telegraph", "telegraph_step"},
     "sonar": {"sonar_toggle", "sonar_ping", "target_next"},
-    "torpedoes": {"tubes_arm", "torpedo_fire", "target_next"},
+    "torpedoes": {"tubes_arm", "torpedo_fire_forward", "target_next"},
+    "torpedoes_aft": {"tubes_arm", "torpedo_fire_aft", "target_next"},
+    "deck_gun": {"gun_aim", "gun_elevation", "gun_fire", "target_next"},
     "periscope": {"periscope_toggle", "target_next", "torpedo_fire"},
     "radio": {"radio_toggle"},
     "mines": {"mine_lay"},
