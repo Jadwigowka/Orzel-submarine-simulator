@@ -102,7 +102,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [x] Wyliczać uproszczony trym z różnicy napełnienia i udostępnić głębokość dziobu oraz rufy.
 - [x] Zapisywać oba poziomy i migrować stare zapisy z pojedynczym `ballast_level`.
 - [x] Dodać niezależne rozkazy zmiany poziomu obu zbiorników oraz testy regresji.
-- [ ] Dodać czasowe napełnianie i opróżnianie zamiast natychmiastowej zmiany poziomu.
+- [x] Dodać czasowe napełnianie i opróżnianie; rzeczywisty poziom podąża za nastawą z ograniczoną szybkością i bez przekraczania celu.
 - [ ] Rozdzielić zwykłe opróżnianie, szybkie zanurzanie i awaryjne przedmuchanie, po uzgodnieniu modelu technicznego.
 - [ ] Dodać stanowisko balastowe z czytelnym podglądem dziobu, rufy, średniego zanurzenia i trymu.
 - [ ] Powiązać sterowanie z zasilaniem, hydrauliką, uszkodzeniami i przydziałem załogi.
