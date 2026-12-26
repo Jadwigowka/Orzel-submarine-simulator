@@ -223,7 +223,8 @@ class FirstPersonTests(GuiTestCase):
         self.assertIn("SPACJA  RUFOWA", buttons)
         target = self.data.sonar_contacts[0]
         target.update(x_nm=-3.0, y_nm=0.0, detected=True, confidence=100.0)
-        self.view._panel_click(300, 280)
+        panel_left, panel_bottom, *_ = self.view._station_panel_geometry()
+        self.view._panel_click(panel_left + 120, panel_bottom + 183)
         self.assertEqual(self.data.selected_target_id, target["id"])
         self.assertTrue(flood_torpedo_tubes(self.data, "RUFA")[0])
         self.press(K.U, K.SPACE)
@@ -455,6 +456,7 @@ class TimeControlTests(GuiTestCase):
 
     def test_air_alert_restores_normal_time_and_can_be_evaded(self):
         self.data.position_x_nm = 9.0
+        self.run_frames(0.1)  # inicjalizuje stan środowiska kampanii
         self.data.campaign_state["calendar"]["elapsed_seconds"] = 12 * 60 * 60
         self.data.sonar_contacts.clear()
         world = self.data.campaign_state["world"]
@@ -546,7 +548,15 @@ class ChartTests(GuiTestCase):
             self.view._navigate(2.0)
             if not self.data.autopilot:
                 break
-        self.assertEqual(self.data.current_port, port, self.view.map_message)
+        self.assertEqual(
+            self.data.current_port,
+            port,
+            f"{self.view.map_message}; warning={self.data.last_system_warning}; "
+            f"autopilot={self.data.autopilot}; speed={self.data.speed_level}; "
+            f"position=({self.data.position_x_nm:.2f},{self.data.position_y_nm:.2f}); "
+            f"world=({self.data.world_latitude:.4f},{self.data.world_longitude:.4f}); "
+            f"route_index={self.data.campaign_state.get('navigation_route_index')}",
+        )
         self.assertEqual((self.data.position_x_nm, self.data.speed_level), (0.0, 0))
 
     def test_autopilot_sails_to_neighbouring_ports_and_back(self):
