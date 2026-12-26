@@ -117,6 +117,7 @@ STATIONS = (
     Station("PULPIT MASZYNOWY", -5.65, -1.20, "engines", (-5.65, -0.70)),
     Station("RADIOSTACJA", 7.20, 1.20, "radio", (7.20, 0.70)),
     Station("WYRZUTNIE DZIOBOWE", 13.85, 0.0, "torpedoes", (13.10, 0.0)),
+    Station("WYRZUTNIE RUFOWE", -14.20, 0.0, "torpedoes_aft", (-13.10, 0.0)),
     Station("STAWIANIE MIN", -0.70, -1.30, "mines", (-0.70, -0.75)),
     Station("MAGAZYN BRONI", 5.10, 1.25, "weapons", (5.10, 0.70)),
     Station("STÓŁ NAWIGACYJNY", 1.00, -1.00, "chart", (1.00, -0.45)),
