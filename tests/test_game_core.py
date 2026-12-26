@@ -215,6 +215,9 @@ class NavigationTests(unittest.TestCase):
         self.data.heading_degrees = 0.0
         self.data.world_latitude = 50.0
         self.data.world_longitude = -20.0
+        # Lokalny układ pozycji trzyma nas z dala od portowych przeszkód.
+        self.data.position_x_nm = 2.0
+        self.data.position_y_nm = 2.0
         self.data.speed_level = 4
 
         # Testuje wyłącznie kinematykę napędu. Osobne testy mapy sprawdzają
@@ -222,8 +225,8 @@ class NavigationTests(unittest.TestCase):
         with patch("game_core.is_sea", return_value=True):
             advance_navigation(self.data, 60, throttle_input=1)
 
-        self.assertLess(self.data.position_x_nm, 0.0)
-        self.assertAlmostEqual(self.data.position_y_nm, 0.0)
+        self.assertLess(self.data.position_x_nm, 2.0)
+        self.assertAlmostEqual(self.data.position_y_nm, 2.0)
         self.assertEqual(self.data.heading_degrees, 0.0)
         self.assertLess(self.data.world_longitude, -20.0)
 
