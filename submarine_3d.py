@@ -7,6 +7,7 @@ from arcade import gl
 
 import ship_models
 from periscope import periscope_direction
+from camera_projection import project_world_point
 
 # Model Orła ma 8.85 jednostki przy 84 m; ta sama skala obowiązuje dla ruchu.
 UNITS_PER_NM = 1852.0 / ship_models.METERS_PER_UNIT
@@ -243,18 +244,8 @@ class Submarine3DRenderer:
         """Położenie punktu na ekranie w pikselach okna albo None poza kadrem."""
         if self.camera is None:
             return None
-        eye, forward, right, up, tan_x, tan_y = self.camera
         x, z = self.to_scene(x_nm, y_nm)
-        d = (x - eye[0], height - eye[1], z - eye[2])
-        depth = sum(a * b for a, b in zip(d, forward))
-        if depth <= 0.5:
-            return None
-        sx = sum(a * b for a, b in zip(d, right)) / depth / tan_x
-        sy = sum(a * b for a, b in zip(d, up)) / depth / tan_y
-        if abs(sx) > 1 or abs(sy) > 1:
-            return None
-        width, height_px = self.window.get_size()
-        return (sx + 1) / 2 * width, (sy + 1) / 2 * height_px
+        return project_world_point(self.camera, (x, height, z), self.window.get_size())
 
     def _model(self, name, x, y, z, heading=0.0, pitch=0.0, size=(1.0, 1.0, 1.0), tint=(1.0, 1.0, 1.0, 1.0)):
         self.program["offset"] = x, y, z
@@ -266,6 +257,10 @@ class Submarine3DRenderer:
     def _draw_contact(self, contact, boat):
         x, z = self.to_scene(contact["x_nm"], contact["y_nm"])
         if math.hypot(x - boat[0], z - boat[1]) > VISIBLE_UNITS:
+            return
+        # Nie renderuj statku ani sześciu cząstek dymu, jeśli cały obiekt
+        # znajduje się poza kadrem kamery (także za jej plecami).
+        if self.project(contact["x_nm"], contact["y_nm"], height=1.5) is None:
             return
         heading = -math.radians(contact["course"])
         sunk = contact.get("sunk_seconds", 0.0) if contact.get("sunk") else 0.0
@@ -447,9 +442,13 @@ class Submarine3DRenderer:
                     for plane in aircraft:
                         ax, az = self.to_scene(plane.get("x_nm", 0.0), plane.get("y_nm", 0.0))
                         altitude = max(3.0, min(18.0, float(plane.get("altitude", 8.0))))
+                        if self.project(plane.get("x_nm", 0.0), plane.get("y_nm", 0.0), altitude) is None:
+                            continue
                         course = -math.radians(float(plane.get("course", 0.0)))
                         self._model("AIRCRAFT", ax, altitude, az, course, size=(0.96, 0.92, 0.96))
                 for torpedo in torpedoes:
+                    if self.project(torpedo["x_nm"], torpedo["y_nm"], 0.35) is None:
+                        continue
                     tx, tz = self.to_scene(torpedo["x_nm"], torpedo["y_nm"])
                     self._model("torpedo", tx, 0.0, tz, -math.radians(torpedo["course"]))
                 for kind, age, ex, ez in self.effects:
