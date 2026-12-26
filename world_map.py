@@ -286,6 +286,110 @@ def _nearest_sea_cell(position, limit=6):
     return best[1] if best else None
 
 
+def _fine_cell(position):
+    """Indeks komórki dokładnej siatki żeglowności."""
+    lat0, lon0, dlat, dlon, rows, cols = SEA_GRID
+    row = math.floor((position[0] - lat0) / (dlat / FINE))
+    column = math.floor((position[1] - lon0) / (dlon / FINE))
+    if 0 <= row < rows * FINE and 0 <= column < cols * FINE:
+        return row, column
+    return None
+
+
+def _fine_cell_center(cell):
+    lat0, lon0, dlat, dlon, _rows, _cols = SEA_GRID
+    return (
+        lat0 + (cell[0] + 0.5) * dlat / FINE,
+        lon0 + (cell[1] + 0.5) * dlon / FINE,
+    )
+
+
+def _fine_sea_route(start, goal, padding=24):
+    """Lokalny A* na dokładnej siatce dla krótkich tras przybrzeżnych."""
+    first, last = _fine_cell(start), _fine_cell(goal)
+    if first is None or last is None or not is_sea(*start) or not is_sea(*goal):
+        return None
+    if first == last:
+        return [goal] if _clear_leg(start, goal) else None
+
+    lat0, _lon0, dlat, dlon, rows, cols = SEA_GRID
+    fine_dlat, fine_dlon = dlat / FINE, dlon / FINE
+    min_row = max(0, min(first[0], last[0]) - padding)
+    max_row = min(rows * FINE - 1, max(first[0], last[0]) + padding)
+    min_col = max(0, min(first[1], last[1]) - padding)
+    max_col = min(cols * FINE - 1, max(first[1], last[1]) + padding)
+
+    def point(cell):
+        if cell == first:
+            return start
+        if cell == last:
+            return goal
+        return _fine_cell_center(cell)
+
+    mean_lat = (start[0] + goal[0]) / 2
+    step_y = fine_dlat * 60.0
+    step_x = fine_dlon * 60.0 * max(0.05, math.cos(math.radians(mean_lat)))
+
+    def heuristic(cell):
+        return math.hypot((last[0] - cell[0]) * step_y,
+                          (last[1] - cell[1]) * step_x)
+
+    queue = [(heuristic(first), 0.0, first)]
+    costs = {first: 0.0}
+    parents = {}
+    closed = set()
+    directions = (
+        (-1, 0), (1, 0), (0, -1), (0, 1),
+        (-1, -1), (-1, 1), (1, -1), (1, 1),
+    )
+
+    while queue:
+        _estimate, cost_so_far, cell = heapq.heappop(queue)
+        if cell in closed:
+            continue
+        if cell == last:
+            break
+        closed.add(cell)
+        current_point = point(cell)
+        for dr, dc in directions:
+            neighbour = (cell[0] + dr, cell[1] + dc)
+            if not (min_row <= neighbour[0] <= max_row and min_col <= neighbour[1] <= max_col):
+                continue
+            if neighbour in closed:
+                continue
+            next_point = point(neighbour)
+            if not is_sea(*next_point) or not _clear_leg(current_point, next_point):
+                continue
+            step = math.hypot(dr * step_y, dc * step_x)
+            candidate = cost_so_far + step
+            if candidate < costs.get(neighbour, math.inf):
+                costs[neighbour] = candidate
+                parents[neighbour] = cell
+                heapq.heappush(queue, (candidate + heuristic(neighbour), candidate, neighbour))
+    else:
+        return None
+
+    path = [last]
+    while path[-1] != first:
+        parent = parents.get(path[-1])
+        if parent is None:
+            return None
+        path.append(parent)
+    points = [start] + [point(cell) for cell in reversed(path[1:-1])] + [goal]
+
+    route = []
+    index = 0
+    while index < len(points) - 1:
+        following = index + 1
+        for candidate in range(len(points) - 1, index, -1):
+            if _clear_leg(points[index], points[candidate]):
+                following = candidate
+                break
+        route.append(points[following])
+        index = following
+    return route
+
+
 def sea_route(start, goal):
     """Punkty trasy omijającej ląd (bez startu, z celem); None, gdy drogi nie ma.
 
@@ -295,6 +399,10 @@ def sea_route(start, goal):
         return [goal]  # poza obszarem danych: odcinek bezpośredni
     if _clear_leg(start, goal):
         return [goal]
+    if distance_and_bearing(*start, *goal)[0] <= 80.0:
+        fine_route = _fine_sea_route(start, goal)
+        if fine_route is not None:
+            return fine_route
     first, last = _nearest_sea_cell(start), _nearest_sea_cell(goal)
     if first is None or last is None:
         return None
