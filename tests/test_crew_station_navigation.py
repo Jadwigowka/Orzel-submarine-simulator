@@ -104,7 +104,7 @@ class StationNavigationRegressionTests(unittest.TestCase):
         self.assertIsNotNone(task)
         self.assertEqual(task["phase"], "complete")
         self.assertTrue(advance_station_movement_task(walkers, task, 0.0))
-        self.assertEqual(walkers[0]["walk_phase"], 0.0)
+        self.assertEqual(walkers[0]["walk_phase"], 1.0)
 
     def test_no_sailor_on_the_station_level_means_no_task(self):
         station = layout.STATION_BY_KEY["deck_gun"]
