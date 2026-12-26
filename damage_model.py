@@ -49,6 +49,18 @@ def ensure_damage_state(data):
         except (TypeError, ValueError, OverflowError):
             leak_rate = 0.0
         section["leak_rate"] = max(0.0, min(0.05, leak_rate)) if math.isfinite(leak_rate) else 0.0
+
+    # Zachowaj starsze zapisy i naprawy, które wcześniej zmieniały tylko agregat.
+    average_integrity = sum(damage[key]["integrity"] for key in COMPARTMENT_KEYS) / len(COMPARTMENT_KEYS)
+    average_flooding = sum(damage[key]["flooding"] for key in COMPARTMENT_KEYS) / len(COMPARTMENT_KEYS)
+    integrity_delta = integrity - average_integrity
+    flooding_delta = flooding - average_flooding
+    if abs(integrity_delta) > 0.01:
+        for key in COMPARTMENT_KEYS:
+            damage[key]["integrity"] = _finite_percent(damage[key]["integrity"] + integrity_delta, integrity)
+    if abs(flooding_delta) > 0.01:
+        for key in COMPARTMENT_KEYS:
+            damage[key]["flooding"] = _finite_percent(damage[key]["flooding"] + flooding_delta, flooding)
     return damage
 
 
@@ -67,9 +79,9 @@ def compartment_for_contact(data, contact):
     return "control_room"
 
 
-def apply_compartment_hit(data, hull_damage=0.0, flooding=0.0, compartment=None):
+def apply_compartment_hit(data, hull_damage=0.0, flooding=0.0, compartment=None, damage=None):
     """Nakłada lokalne uszkodzenie; agregat kadłuba nadal liczy średnią okrętu."""
-    damage = ensure_damage_state(data)
+    damage = damage if isinstance(damage, dict) else ensure_damage_state(data)
     targets = COMPARTMENT_KEYS if compartment is None else (
         compartment if compartment in damage else "control_room",
     )
