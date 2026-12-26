@@ -40,6 +40,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [PR #3 – audyt i stabilizacja](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/3)
 - [PR #4 – optymalizacja renderowania 3D](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/4)
 - [PR #5 – zalewanie wyrzutni i ręczne przeładowanie](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/5)
+- [PR #24 – czas patrolu i atomowe rozpoczęcie misji](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/24)
 
 ## Aktualny plan prac
 
@@ -90,6 +91,17 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [ ] Uzupełnić porównanie po analizie konkretnych materiałów z rozgrywki.
 - [ ] Uzgodnić priorytety wdrożenia i dodać zaakceptowane zadania do planu.
 
+**Uzupełnienie audytu kampanii, portów i GUI (26.12.2026):**
+- [x] Porównać strukturę misji, nagród, zaopatrzenia, napraw i raportów z aktualnym kodem.
+- [x] Wskazać brak nieliniowych rozkazów, reputacji dowódcy, badań i trwałych ulepszeń okrętu.
+- [x] Wskazać brak zróżnicowania usług zależnie od historycznej kontroli portu.
+- [x] Wskazać statyczne przyciski ekranu bazy bez animacji hover.
+- [Z-43 / Issue #17 — rozkazy, reputacja, badania i ulepszenia](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/17).
+- [Z-44 / Issue #19 — kontrola portów i dostępność usług](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/19).
+- [Z-45 / Issue #21 — historyczny model ośmiu przedziałów wodoszczelnych](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/21): migracja modelu sześciu sekcji wymaga osobnego projektu i testów starych zapisów.
+- [x] Issue #22 — atomowe przygotowanie patrolu, scalone w [PR #24](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/24).
+- [x] Issue #23 — czas patrolu liczony na morzu, scalone w [PR #24](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/24).
+
 **Raport roboczy:** [ANALIZA_UBOAT.md](ANALIZA_UBOAT.md).
 
 **Aktualizacja historyczna (26.12.2026):** potwierdzono 8 przedziałów wodoszczelnych oraz konfigurację 8 wyrzutni wewnętrznych + 4 zewnętrznych obrotowych. Nie potwierdzono jeszcze pełnego schematu zbiorników balastowych/trymowych ani modelu hydrolokatora. Szczegóły i źródła w raporcie.
@@ -98,13 +110,14 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 ### 2. Wnętrze i interakcje
 - [ ] Poprawić jakość wizualną wnętrza bez zmiany działającego układu i sterowania.
+- [ ] Zaprojektować migrację modelu sześciu sekcji do historycznych ośmiu przedziałów wodoszczelnych — [Issue #21](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/21).
 - [ ] Ulepszyć modele, materiały, oświetlenie i czytelność stanowisk.
 - [ ] Dopracować kolizje wyposażenia oraz przejścia między przedziałami.
 - [ ] Dodać wyraźne, kontekstowe interakcje z urządzeniami.
 - [ ] Upewnić się, że kiosk jest pełnoprawnym stanowiskiem sterowania, a nie tylko miejscem do wejścia.
 - [ ] Dopracować animacje i obsługę drabinek, włazów oraz wyjścia na pokład.
-- [ ] Dodać śluzy w razie zalanie możliwość odciećia wody
-- [ ] Dodać pompy wody do wypompowywania i werntylatory
+- [ ] Dodać śluzy i możliwość odcinania zalanych przedziałów.
+- [ ] Dodać pompy wody do wypompowywania i wentylację.
 
 **Cel:** wnętrze ma być głównym, funkcjonalnym miejscem rozgrywki.
 
@@ -131,10 +144,13 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 ### 5. Świat, kampania i zaopatrzenie
 - [ ] Dopracować ruch jednostek, konwoje, eskorty i patrole.
-- [ ] Rozbudować porty, bazy i interakcje dostępne po zacumowaniu.
+- [ ] Rozbudować porty, bazy i interakcje dostępne po zacumowaniu — uwzględnić kontrolę historyczną i dostęp do usług ([Issue #19](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/19)).
 - [ ] Dodać odzyskiwanie wyposażenia z wraków i przejętych statków: amunicji, części, paliwa i żywności.
 - [ ] Uwzględnić limity ładowności oraz ryzyko i czas postoju podczas operacji odzyskiwania.
 - [ ] Uporządkować zaopatrzenie, naprawy i uzupełnianie zapasów w portach.
+- [ ] Rozbudować rozkazy kampanii, reputację, rozwój okrętu i zadania oficerów ([Issue #17](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/17)).
+- [x] Zabezpieczyć rozpoczęcie patrolu jako operację atomową — [Issue #22](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/22), scalone w [PR #24](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/24).
+- [x] Liczyć czas patrolu wyłącznie podczas służby na morzu — [Issue #23](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/23), scalone w [PR #24](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/24).
 - [ ] Zweryfikować spójność czasu, pogody, widoczności i zapisu kampanii.
 
 **Cel:** świat kampanii reaguje na działania gracza, a wyprawy mają konsekwencje logistyczne.
@@ -144,6 +160,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [ ] Profilować renderowanie wnętrza — dotychczasowe cullingowe zmiany dotyczyły głównie sceny zewnętrznej.
 - [ ] Ograniczyć kosztowne operacje renderowania bez pogarszania widoczności i interakcji.
 - [ ] Dopracować efekty wody, mgły, deszczu, oświetlenia i uszkodzeń.
+- [ ] Dodać reakcje hover i animacje do przycisków bazy morskiej.
 - [ ] Sprawdzić stabilność i płynność na słabszym sprzęcie.
 - [ ] Dodać lub poprawić dźwięki urządzeń, alarmów, maszyn i załogi.
 
