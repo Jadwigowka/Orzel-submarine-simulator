@@ -382,7 +382,7 @@ def _build_deck():
     mesh.cylinder((0.60, 0.43, -1.38), (0.60, 0.47, -1.38), 0.39, DARK_STEEL, segments=24)
     mesh.cylinder((8.70, 0.31, 0.0), (8.70, 0.72, 0.0), 0.52, DARK_STEEL, segments=24)
     mesh.cylinder((8.70, 0.72, 0.0), (8.70, 0.88, 0.0), 0.34, BRASS, segments=20)
-    mesh.cylinder((8.70, 0.83, 0.0), (10.45, 1.10, 0.0), 0.14, STEEL, segments=18)
+    # Lufa jest osobną geometrią aktualizowaną przy zmianie kąta i podniesienia.
     for side in (-1, 1):
         mesh.cylinder((8.45, 0.75, side * 0.42), (8.95, 0.75, side * 0.42), 0.045, BRASS, segments=8)
     for z in (-1.48, 1.48):
@@ -409,7 +409,11 @@ class SubmarineInteriorRenderer:
             vertex_shader=VERTEX_SHADER, fragment_shader=FRAGMENT_SHADER
         )
         self.geometries = {}
-        self.stations = layout.STATIONS
+        has_aft_tubes = bool(getattr(game_data, "back_torpedo_launchers", 0))
+        self.stations = tuple(
+            station for station in layout.STATIONS
+            if station.key != "torpedoes_aft" or has_aft_tubes
+        )
         self.mode = "first"
         self.level = 0
         self.position = [layout.SPAWN[0], layout.eye_y(0), layout.SPAWN[1]]
@@ -452,6 +456,8 @@ class SubmarineInteriorRenderer:
                 "walk_phase": index * 0.7,
             })
         self.crew_geometries = {}
+        self.deck_gun_geometry = None
+        self.deck_gun_state = None
         if self.crew_walkers:
             for facing in (-1, 1):
                 for gait in range(4):
@@ -539,6 +545,9 @@ class SubmarineInteriorRenderer:
 
     def place_at(self, key, face=True):
         """Ustawia postać przy stanowisku, zawsze w wolnym miejscu."""
+        if key == "torpedoes_aft" and not getattr(self.game_data, "back_torpedo_launchers", 0):
+            self._say("TEN OKRĘT NIE MA WYRZUTNI RUFOWYCH.", 4.0)
+            return
         station = layout.STATION_BY_KEY[key]
         self.level = station.level
         x, z = layout.nearest_free(*station.stand, station.level)
@@ -590,7 +599,10 @@ class SubmarineInteriorRenderer:
 
     def nearby_station(self):
         """Stanowisko obsługiwane klawiszem F: to, na które patrzy gracz."""
-        return layout.station_in_reach(self.position[0], self.position[2], self.yaw, self.level)
+        station = layout.station_in_reach(self.position[0], self.position[2], self.yaw, self.level)
+        if station and station.key == "torpedoes_aft" and not getattr(self.game_data, "back_torpedo_launchers", 0):
+            return None
+        return station
 
     def select_station(self, index):
         if 0 <= index < len(self.stations):
@@ -781,6 +793,34 @@ class SubmarineInteriorRenderer:
             if station:
                 self._say(f"{station.name}: F — obsługa.", 3.0)
 
+    def _render_deck_gun(self):
+        """Ruchoma lufa działa: obrót w poziomie i podniesienie są widoczne w 3D."""
+        bearing = float(getattr(self.game_data, "gun_bearing_degrees", 0.0))
+        elevation = float(getattr(self.game_data, "gun_elevation_degrees", 15.0))
+        state = (round(bearing, 2), round(elevation, 2))
+        if self.deck_gun_geometry is None or state != self.deck_gun_state:
+            mesh = Mesh()
+            base_x, base_y, base_z = 8.70, 0.88, 0.0
+            yaw = math.radians(bearing)
+            pitch = math.radians(elevation)
+            length = 1.75
+            end = (
+                base_x + math.cos(pitch) * math.cos(yaw) * length,
+                base_y + math.sin(pitch) * length,
+                base_z + math.cos(pitch) * math.sin(yaw) * length,
+            )
+            mesh.box(8.48, 8.92, 0.72, 0.98, -0.22, 0.22, DARK_STEEL, 0.04)
+            mesh.cylinder((base_x, base_y, base_z), end, 0.14, STEEL, segments=20)
+            muzzle = (
+                end[0] + math.cos(pitch) * math.cos(yaw) * 0.08,
+                end[1] + math.sin(pitch) * 0.08,
+                end[2] + math.cos(pitch) * math.sin(yaw) * 0.08,
+            )
+            mesh.cylinder(end, muzzle, 0.16, DARK_STEEL, segments=20)
+            self.deck_gun_geometry = self._geometry(mesh.data)
+            self.deck_gun_state = state
+        self.deck_gun_geometry.render(self.program)
+
     def draw(self):
         # Proporcje liczymy z rozmiaru framebuffer'a, także na ekranach HiDPI.
         width, height = self.ctx.screen.size
@@ -860,6 +900,8 @@ class SubmarineInteriorRenderer:
             with projector.activate():
                 self.program["offset"] = 0.0, 0.0, 0.0
                 scene.render(self.program)
+                if self.mode == "deck":
+                    self._render_deck_gun()
                 if self.crew_geometries and self.level in (0, 2):
                     for walker in self.crew_walkers:
                         # Marynarz mijany w korytarzu nie może zasłonić całego obrazu.
