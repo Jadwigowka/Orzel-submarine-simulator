@@ -227,9 +227,52 @@ def _cell_center(cell):
     return lat0 + (cell[0] + 0.5) * dlat, lon0 + (cell[1] + 0.5) * dlon
 
 
+# Wąskie kanały portowe są dużo węższe niż komórki siatki 1,2 Mm.
+# Ich przebieg jest przybliżony punktami podejścia; bez tego raster może zamknąć
+# wejście do portu i odciąć akwen od otwartego morza.
+_NAVIGABLE_CORRIDORS = (
+    (0.45, (
+        (54.5189, 18.5305),  # Gdynia — port
+        (54.5362, 18.5317),  # główne wejście do portu
+        (54.5342, 18.6640),  # GD Light Buoy / bezpieczna woda
+    )),
+    (0.45, (
+        (54.4517, 18.6950),  # podejście do Gdańska / pława NP
+        (54.4083, 18.6667),  # wejście do Nowego Portu
+        (54.3900, 18.6800),  # kanał portowy
+        (54.3700, 18.6700),  # Martwa Wisła
+        (54.3520, 18.6466),  # punkt portowy
+    )),
+)
+
+
+def _distance_to_segment_nm(latitude, longitude, start, end):
+    mean_lat = math.radians((latitude + start[0] + end[0]) / 3.0)
+    scale_x = 60.0 * math.cos(mean_lat)
+    px = (longitude - start[1]) * scale_x
+    py = (latitude - start[0]) * 60.0
+    bx = (end[1] - start[1]) * scale_x
+    by = (end[0] - start[0]) * 60.0
+    length_sq = bx * bx + by * by
+    if length_sq <= 1e-12:
+        return math.hypot(px, py)
+    projection = max(0.0, min(1.0, (px * bx + py * by) / length_sq))
+    return math.hypot(px - projection * bx, py - projection * by)
+
+
+def _inside_navigable_corridor(latitude, longitude):
+    for half_width, points in _NAVIGABLE_CORRIDORS:
+        for start, end in zip(points, points[1:]):
+            if _distance_to_segment_nm(latitude, longitude, start, end) <= half_width:
+                return True
+    return False
+
+
 def is_sea(latitude, longitude):
     """Czy punkt jest żeglowny; poza Europą brak danych, więc zwraca True."""
     lat0, lon0, dlat, dlon, rows, cols = SEA_GRID
+    if _inside_navigable_corridor(latitude, longitude):
+        return True
     row, column = int((latitude - lat0) / dlat * FINE), int((longitude - lon0) / dlon * FINE)
     if latitude < lat0 or longitude < lon0 or row >= rows * FINE or column >= cols * FINE:
         return True
