@@ -588,14 +588,19 @@ class ChartTests(GuiTestCase):
             )
             if not self.data.autopilot:
                 break
+        route = self.data.campaign_state.get("navigation_route", [])
+        route_index = int(self.data.campaign_state.get("navigation_route_index", 0))
+        route_window = route[max(0, route_index - 2):route_index + 3]
+        target = route[route_index] if route_index < len(route) else None
         self.assertEqual(
             self.data.current_port,
             port,
             f"{self.view.map_message}; warning={self.data.last_system_warning}; "
             f"autopilot={self.data.autopilot}; speed={self.data.speed_level}; "
+            f"heading={self.data.heading_degrees:.2f}; "
             f"position=({self.data.position_x_nm:.2f},{self.data.position_y_nm:.2f}); "
-            f"world=({self.data.world_latitude:.4f},{self.data.world_longitude:.4f}); "
-            f"route_index={self.data.campaign_state.get('navigation_route_index')}",
+            f"world=({self.data.world_latitude:.5f},{self.data.world_longitude:.5f}); "
+            f"route_index={route_index}; target={target}; route_window={route_window}",
         )
         self.assertEqual((self.data.position_x_nm, self.data.speed_level), (0.0, 0))
 
