@@ -17,12 +17,18 @@ class BallastModelTests(unittest.TestCase):
         self.data.ballast_aft = 60.0
         self.data.ballast_forward_target = 30.0
         self.data.ballast_aft_target = 70.0
+        self.data.compressed_air_percent = 15.0
+        self.data.ballast_fast_dive = True
+        self.data.ballast_emergency_blow = False
         from ballast_model import reset_tanks
         reset_tanks(self.data)
         self.assertEqual(self.data.ballast_forward, 0.0)
         self.assertEqual(self.data.ballast_aft, 0.0)
         self.assertEqual(self.data.ballast_forward_target, 0.0)
         self.assertEqual(self.data.ballast_aft_target, 0.0)
+        self.assertEqual(self.data.compressed_air_percent, 100.0)
+        self.assertFalse(self.data.ballast_fast_dive)
+        self.assertFalse(self.data.ballast_emergency_blow)
 
     def test_equal_tanks_have_zero_trim(self):
         self.data.ballast_forward = 35.0
