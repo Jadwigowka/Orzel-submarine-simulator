@@ -132,6 +132,21 @@ class SaveSystemTests(unittest.TestCase):
         with self.assertRaises(SaveError):
             from_dict(payload)
 
+    def test_intermediate_save_uses_actual_levels_as_targets(self):
+        payload = to_dict(self.make_game())
+        payload.pop("ballast_forward_target")
+        payload.pop("ballast_aft_target")
+        restored = from_dict(payload)
+        self.assertEqual(restored.ballast_forward_target, restored.ballast_forward)
+        self.assertEqual(restored.ballast_aft_target, restored.ballast_aft)
+
+    def test_rejects_targets_without_actual_ballast_levels(self):
+        payload = to_dict(self.make_game())
+        payload.pop("ballast_forward")
+        payload.pop("ballast_aft")
+        with self.assertRaises(SaveError):
+            from_dict(payload)
+
     def test_rejects_incomplete_ballast_targets(self):
         payload = to_dict(self.make_game())
         payload.pop("ballast_aft_target")
