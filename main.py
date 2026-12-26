@@ -1460,7 +1460,7 @@ class GameView(arcade.View):
         elif interior and interior.active_station == "deck_gun":
             # Działo pokładowe ma pierwszeństwo przed bronią osobistą.
             return
-        elif interior and interior.mode == "deck" and weapon_state(self.data).get("weapon"):
+        elif interior and interior.mode == "deck" and not self.cursor_free and weapon_state(self.data).get("weapon"):
             self._command("fire_vis")
         elif interior and interior.active_station:
             self._panel_click(x, y)
