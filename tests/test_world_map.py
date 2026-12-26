@@ -42,6 +42,27 @@ class WorldMapTests(unittest.TestCase):
                         (destination, segment_index, first, second, latitude, longitude),
                     )
 
+    def test_return_routes_from_scapa_flow_and_gdansk_stay_on_water(self):
+        for origin in ("Scapa Flow", "Gdańsk"):
+            with self.subTest(origin=origin):
+                start, goal = port_position(origin), port_position("Gdynia")
+                route = sea_route(start, goal)
+                self.assertIsNotNone(route, origin)
+                points = [start, *route]
+                for segment_index, (first, second) in enumerate(zip(points, points[1:])):
+                    self.assertTrue(_clear_leg(first, second), (origin, segment_index, first, second))
+                    distance = rhumb_distance_nm(*first, *second)
+                    bearing = rhumb_bearing(*first, *second)
+                    steps = max(1, math.ceil(distance / 0.05))
+                    for step in range(1, steps + 1):
+                        latitude, longitude = advance_rhumb_position(
+                            *first, bearing, distance * step / steps
+                        )
+                        self.assertTrue(
+                            is_sea(latitude, longitude),
+                            (origin, segment_index, first, second, latitude, longitude),
+                        )
+
     def test_distance_between_gdynia_and_hel_is_short(self):
         distance, bearing = distance_and_bearing(*PORTS["Gdynia"][:2], *PORTS["Hel"][:2])
         self.assertLess(distance, 12)
