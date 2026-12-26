@@ -388,6 +388,8 @@ def field_repair(data) -> tuple[bool, str]:
         consume_item(data, "zestawy naprawcze")
         data.flooding_percent = max(0.0, data.flooding_percent - 20.0)
         data.hull_integrity = max(data.hull_integrity, min(75.0, data.hull_integrity + 10.0))
+        from damage_model import repair_compartments
+        repair_compartments(data, 10.0)
         return True, (f"Uszczelniono kadłub: {data.hull_integrity:.0f}%, "
                       f"zalanie {data.flooding_percent:.0f}%.")
     if maintenance[system] < 90:
@@ -431,6 +433,8 @@ def service_ship(data, action: str) -> tuple[bool, str]:
         data.money -= cost
         data.hull_integrity = 100
         data.flooding_percent = 0
+        from damage_model import repair_compartments
+        repair_compartments(data, 100.0)
         return True, f"Kadłub naprawiony, zalanie usunięte. Koszt: {cost} zł."
     if action == "fuel":
         missing = math.ceil(100 - data.fuel_percent)
