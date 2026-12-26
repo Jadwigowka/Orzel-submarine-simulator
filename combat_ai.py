@@ -5,12 +5,11 @@ import math
 from typing import Final
 
 from game_core import GameData, apply_damage
-from world_simulation import log_event
+from world_simulation import PORT_SAFE_ZONE_NM, log_event
 from world_map import course_clear_of_land
 from damage_model import compartment_for_contact
 
 PORT_RADIUS_NM: Final = 0.5
-PORT_SAFE_ZONE_NM: Final = 1.5
 GUN_RANGE_NM: Final = 1.5
 DEPTH_CHARGE_RANGE_NM: Final = 0.15
 ALERT_SECONDS: Final = 300.0
