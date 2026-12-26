@@ -457,7 +457,7 @@ def _build_deck():
 class SubmarineInteriorRenderer:
     """Postać we wnętrzu, stanowiska i kamera (pierwszoosobowa lub przekrój)."""
 
-    PANELS = ("navigation", "engines", "radio", "torpedoes", "sonar")
+    PANELS = ("navigation", "ballast", "engines", "radio", "torpedoes", "sonar")
 
     def __init__(self, window, game_data=None):
         self.window = window
