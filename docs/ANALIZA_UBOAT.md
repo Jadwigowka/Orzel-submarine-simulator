@@ -476,3 +476,15 @@ Możliwe wyjaśnienia: obecny model umieścił przedni przedział akumulatorowy 
 6. Nie przesuwać kuchni ani nie przebudowywać jej przedziału, dopóki nie zostanie rozstrzygnięte historyczne mapowanie pomieszczeń.
 
 **Kolejność:** architektura zadań i rezerwacji → integracja obecnego przeładunku jako adaptera → kuchnia i oficerowie → pozostałe stanowiska (działo, naprawy, pompy, hydrofon). To odpowiada priorytetom projektu i nie narusza działającej procedury torpedowej.
+
+
+### 12.8 Powiązanie z istniejącym podziałem zadań projektu
+
+Audyt dokumentu docs/KOOPERACJA_AI.md wykazał, że wspólny system przydziałów i rozkazów załogi jest już objęty zadaniem **Z-14 — Przydziały stanowisk i rozkazy załogi** (AI-4, współpraca AI-2). Nie należy tworzyć drugiego, równoległego zadania o tym samym zakresie.
+
+- **Z-12 — Fizyczne przeładowywanie torped przez marynarzy** jest już wykonane. Nie otwierać go ponownie tylko po to, by przepisać architekturę. Jego działająca procedura ma być testem regresji i wzorcem integracyjnym.
+- **Z-14** powinno objąć wspólny model zadań, stabilne identyfikatory pracowników, przydziały, rezerwacje i rozkazy. AI-2 odpowiada za skutki w modelu symulacji, AI-4 za ruch i czynności NPC, AI-3 za interakcje i GUI, AI-5 za testy.
+- **Kuchnia** nie ma obecnie osobnego zadania w tabeli Z-01–Z-39. Najpierw należy uzgodnić, czy będzie podzadaniem Z-14, czy osobnym numerowanym zadaniem. Nie dopisywać nowego numeru bez decyzji właściciela projektu.
+- **Oficerowie** powinni być rozwinięci przez istniejące Z-14 oraz istniejące role i przydziały wacht, a nie przez duplikowanie systemu rekrutacji i statystyk.
+
+To utrzymuje jeden system rozkazów i zgodność z zasadą jednego właściciela zadania.
