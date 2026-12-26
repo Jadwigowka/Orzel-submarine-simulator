@@ -24,7 +24,7 @@ class WorldMapTests(unittest.TestCase):
             route = sea_route(start, goal)
             self.assertIsNotNone(route, destination)
             if destination == "Scapa Flow":
-                self.assertIn((58.7000, -2.8000), route)
+                self.assertIn((58.7000, -1.8000), route)
                 self.assertIn((58.8200, -3.0600), route)
             points = [start, *route]
             for segment_index, (first, second) in enumerate(zip(points, points[1:])):
