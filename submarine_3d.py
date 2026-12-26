@@ -267,6 +267,10 @@ class Submarine3DRenderer:
         x, z = self.to_scene(contact["x_nm"], contact["y_nm"])
         if math.hypot(x - boat[0], z - boat[1]) > VISIBLE_UNITS:
             return
+        # Nie renderuj statku ani sześciu cząstek dymu, jeśli cały obiekt
+        # znajduje się poza kadrem kamery (także za jej plecami).
+        if self.project(contact["x_nm"], contact["y_nm"], height=1.5) is None:
+            return
         heading = -math.radians(contact["course"])
         sunk = contact.get("sunk_seconds", 0.0) if contact.get("sunk") else 0.0
         if sunk > 90.0:
@@ -447,9 +451,13 @@ class Submarine3DRenderer:
                     for plane in aircraft:
                         ax, az = self.to_scene(plane.get("x_nm", 0.0), plane.get("y_nm", 0.0))
                         altitude = max(3.0, min(18.0, float(plane.get("altitude", 8.0))))
+                        if self.project(plane.get("x_nm", 0.0), plane.get("y_nm", 0.0), altitude) is None:
+                            continue
                         course = -math.radians(float(plane.get("course", 0.0)))
                         self._model("AIRCRAFT", ax, altitude, az, course, size=(0.96, 0.92, 0.96))
                 for torpedo in torpedoes:
+                    if self.project(torpedo["x_nm"], torpedo["y_nm"], 0.35) is None:
+                        continue
                     tx, tz = self.to_scene(torpedo["x_nm"], torpedo["y_nm"])
                     self._model("torpedo", tx, 0.0, tz, -math.radians(torpedo["course"]))
                 for kind, age, ex, ez in self.effects:
