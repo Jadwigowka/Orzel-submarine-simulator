@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from chart_geometry import aircraft_symbol_segments
+from chart_geometry import aircraft_symbol_segments, visible_chart_contacts
 from ship_models import aircraft
 
 
@@ -26,6 +26,24 @@ class TacticalMapAircraftTests(unittest.TestCase):
     def test_invalid_symbol_dimensions_are_ignored(self):
         self.assertEqual(aircraft_symbol_segments(0.0, 0.0, 90.0, 0.0), ())
         self.assertEqual(aircraft_symbol_segments(float("nan"), 0.0, 90.0), ())
+
+
+    def test_map_only_shows_detected_or_friendly_contacts(self):
+        contacts = [
+            {"id": "ALLY", "faction": "ALLIED", "detected": False, "sunk": False},
+            {"id": "FRIEND", "friendly": True, "detected": False, "sunk": False},
+            {"id": "RADAR", "faction": "AXIS", "detected": True, "sunk": False},
+            {"id": "HIDDEN", "faction": "AXIS", "detected": False, "sunk": False},
+            {"id": "WRECK", "faction": "ALLIED", "detected": True, "sunk": True},
+        ]
+
+        visible = visible_chart_contacts(contacts)
+
+        self.assertEqual([item["id"] for item in visible], ["ALLY", "FRIEND", "RADAR"])
+
+    def test_invalid_or_missing_contact_collections_are_ignored(self):
+        self.assertEqual(visible_chart_contacts(None), ())
+        self.assertEqual(visible_chart_contacts([None, "bad", {"id": "hidden"}]), ())
 
     def test_3d_patrol_aircraft_geometry_is_finite_and_triangular(self):
         geometry = aircraft()
