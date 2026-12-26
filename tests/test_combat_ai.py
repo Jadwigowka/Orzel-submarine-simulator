@@ -1,5 +1,6 @@
 import math
 import unittest
+from unittest.mock import patch
 
 from combat_ai import advance_enemies, detection_range, is_hunted, log_combat_event, mission_status, service_in_port
 from game_core import (GameData, autopilot_goal, advance_navigation, advance_sonar, advance_systems, advance_torpedoes,
@@ -92,6 +93,32 @@ class CombatTests(unittest.TestCase):
             advance_navigation(self.data, 1.0, throttle_input=-1)
         self.assertGreater(self.data.position_x_nm, -0.07)
         self.assertEqual(self.data.speed_level, 0)
+
+    def test_reverse_gear_moves_the_submarine_astern(self):
+        self.data.world_latitude = 0.0
+        self.data.world_longitude = 0.0
+        self.data.position_x_nm = 10.0
+        self.data.position_y_nm = 0.0
+        self.data.heading_degrees = 0.0
+        set_engine_state(self.data, True)
+        self.data.speed_level = 2
+        self.data.reverse_gear = True
+        before = self.data.position_x_nm
+        advance_navigation(self.data, 60.0, throttle_input=1)
+        self.assertLess(self.data.position_x_nm, before)
+
+    def test_shore_collision_stops_the_player_before_crossing_land(self):
+        self.data.world_latitude = 0.0
+        self.data.world_longitude = 0.0
+        self.data.position_x_nm = 10.0
+        set_engine_state(self.data, True)
+        self.data.speed_level = 2
+        before = (self.data.position_x_nm, self.data.position_y_nm)
+        with patch("game_core.is_sea", return_value=False):
+            advance_navigation(self.data, 10.0, throttle_input=1)
+        self.assertEqual((self.data.position_x_nm, self.data.position_y_nm), before)
+        self.assertEqual(self.data.speed_level, 0)
+        self.assertIn("BRZEGOWA", self.data.last_system_warning)
 
     def test_autopilot_goes_around_the_port(self):
         self.data.position_x_nm, self.data.position_y_nm = -3.0, 0.1
