@@ -7,6 +7,7 @@ from arcade import gl
 
 import ship_models
 from periscope import periscope_direction
+from camera_projection import project_world_point
 
 # Model Orła ma 8.85 jednostki przy 84 m; ta sama skala obowiązuje dla ruchu.
 UNITS_PER_NM = 1852.0 / ship_models.METERS_PER_UNIT
@@ -243,18 +244,8 @@ class Submarine3DRenderer:
         """Położenie punktu na ekranie w pikselach okna albo None poza kadrem."""
         if self.camera is None:
             return None
-        eye, forward, right, up, tan_x, tan_y = self.camera
         x, z = self.to_scene(x_nm, y_nm)
-        d = (x - eye[0], height - eye[1], z - eye[2])
-        depth = sum(a * b for a, b in zip(d, forward))
-        if depth <= 0.5:
-            return None
-        sx = sum(a * b for a, b in zip(d, right)) / depth / tan_x
-        sy = sum(a * b for a, b in zip(d, up)) / depth / tan_y
-        if abs(sx) > 1 or abs(sy) > 1:
-            return None
-        width, height_px = self.window.get_size()
-        return (sx + 1) / 2 * width, (sy + 1) / 2 * height_px
+        return project_world_point(self.camera, (x, height, z), self.window.get_size())
 
     def _model(self, name, x, y, z, heading=0.0, pitch=0.0, size=(1.0, 1.0, 1.0), tint=(1.0, 1.0, 1.0, 1.0)):
         self.program["offset"] = x, y, z
