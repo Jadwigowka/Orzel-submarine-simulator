@@ -50,7 +50,8 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 **Audyt automatyczny wykonany 26.12.2026:**
 - [x] Potwierdzono, że `tests/test_interior_layout.py` obejmuje kolizje wyposażenia, przejścia w grodziach, drożność korytarza, dostępność stanowisk, kiosk, włazy oraz trasowanie po pokładzie.
-- [x] Sprawdzono najnowsze CI na `main` (commit `02caaeab8247705fa9b145e7d01c8819c8e71337`): workflow `Python tests` i `Python checks` zakończyły się powodzeniem; przeszły testy jednostkowe i kompilacja źródeł.
+- [x] PR #45 — poprawa tras przybrzeżnych i wejść portowych: oba workflow CI zaliczone; 317 testów przeszło, 39 testów GUI pominięto z powodu braku DISPLAY. Trasy Gdynia–Gdańsk, Scapa Flow, Świnoujście i Lizbona przechodzą kontrolę lądu.
+- [ ] PR #33 — uruchomienie testów GUI przez Xvfb i Mesa: ponownie uruchomić pełny zestaw po scaleniu PR #45; nie oznaczać testów graficznych jako zaliczonych, dopóki workflow Xvfb nie przejdzie.
 
 **Nadal wymaga ręcznego sprawdzenia w uruchomionej grze:**
 - [ ] Ręcznie sprawdzić przechodzenie między przedziałami, kolizje i interakcje.
@@ -105,6 +106,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [Z-45 / Issue #21 — historyczny model ośmiu przedziałów wodoszczelnych](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/21): migracja modelu sześciu sekcji wymaga osobnego projektu i testów starych zapisów.
 - [x] Issue #22 — atomowe przygotowanie patrolu, scalone w [PR #24](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/24).
 - [x] Issue #23 — czas patrolu liczony na morzu, scalone w [PR #24](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/24).
+- [x] Audyt autopilota wykazał, że gruba siatka morska i brak odwzorowania kanałów portowych powodowały trasy przecinające ląd; poprawiono trasowanie na dokładniejszej siatce i dodano korytarze nawigacyjne — [Issue #43](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/43), [PR #45](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/45). Ręczny test autopilota nadal oczekuje na uruchomienie GUI przez Xvfb i sprawdzenie w grze.
 
 **Raport roboczy:** [ANALIZA_UBOAT.md](ANALIZA_UBOAT.md).
 
