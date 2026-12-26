@@ -87,6 +87,14 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 **Aktualizacja historyczna (26.12.2026):** potwierdzono 8 przedziałów wodoszczelnych oraz konfigurację 8 wyrzutni wewnętrznych + 4 zewnętrznych obrotowych. Nie potwierdzono jeszcze pełnego schematu zbiorników balastowych/trymowych ani modelu hydrolokatora. Szczegóły i źródła w raporcie.
 
+**Uzupełnienie audytu kampanii, portów i GUI (26.12.2026):**
+- [x] Porównać strukturę misji, nagród, zaopatrzenia, napraw i raportów z aktualnym kodem.
+- [x] Wskazać brak nieliniowych rozkazów, reputacji dowódcy, badań i trwałych ulepszeń okrętu.
+- [x] Wskazać brak zróżnicowania usług zależnie od historycznej kontroli portu.
+- [x] Wskazać statyczne przyciski ekranu bazy bez animacji hover.
+- [Z-43 / Issue #17 — rozkazy, reputacja, badania i ulepszenia](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/17).
+- [Z-44 / Issue #19 — kontrola portów i dostępność usług](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/19).
+
 **Zasada:** UBOAT jest wzorcem funkcjonalnym i jakościowym. Nie kopiujemy jego kodu ani assetów. Zachowujemy Python + Arcade 3.3.3, działające mechaniki Orła i obecny priorytet stabilizacji; multiplayer pozostaje na końcu.
 
 ### 2. Wnętrze i interakcje
@@ -122,10 +130,11 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 ### 5. Świat, kampania i zaopatrzenie
 - [ ] Dopracować ruch jednostek, konwoje, eskorty i patrole.
-- [ ] Rozbudować porty, bazy i interakcje dostępne po zacumowaniu.
+- [ ] Rozbudować porty, bazy i interakcje dostępne po zacumowaniu — uwzględnić kontrolę historyczną i dostęp do usług ([Issue #19](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/19)).
 - [ ] Dodać odzyskiwanie wyposażenia z wraków i przejętych statków: amunicji, części, paliwa i żywności.
 - [ ] Uwzględnić limity ładowności oraz ryzyko i czas postoju podczas operacji odzyskiwania.
 - [ ] Uporządkować zaopatrzenie, naprawy i uzupełnianie zapasów w portach.
+- [ ] Rozbudować rozkazy kampanii, reputację, rozwój okrętu i zadania oficerów ([Issue #17](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/17)).
 - [ ] Zweryfikować spójność czasu, pogody, widoczności i zapisu kampanii.
 
 **Cel:** świat kampanii reaguje na działania gracza, a wyprawy mają konsekwencje logistyczne.
@@ -135,6 +144,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [ ] Profilować renderowanie wnętrza — dotychczasowe cullingowe zmiany dotyczyły głównie sceny zewnętrznej.
 - [ ] Ograniczyć kosztowne operacje renderowania bez pogarszania widoczności i interakcji.
 - [ ] Dopracować efekty wody, mgły, deszczu, oświetlenia i uszkodzeń.
+- [ ] Dodać reakcje hover i animacje do przycisków bazy morskiej.
 - [ ] Sprawdzić stabilność i płynność na słabszym sprzęcie.
 - [ ] Dodać lub poprawić dźwięki urządzeń, alarmów, maszyn i załogi.
 
