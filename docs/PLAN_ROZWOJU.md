@@ -125,7 +125,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 ### 2a. Model balastu i trymu — Z-40
 
-**STATUS: W TRAKCIE — fundament modelu w PR #21.** [Issue #13](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/13).
+**STATUS: W TRAKCIE — fundament modelu w PR #40.** [Issue #13](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/13).
 
 - [x] Rozdzielić stan napełnienia zbiornika dziobowego i rufowego.
 - [x] Zachować średni poziom jako zgodny wstecznie interfejs dla dotychczasowego sterowania zanurzeniem.
