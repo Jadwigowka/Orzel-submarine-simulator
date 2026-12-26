@@ -264,13 +264,14 @@ class ChartView:
         """Tylko to, co okręt wie: wykryte kontakty, własne torpedy, miny i meldunki."""
         data = self.data
         for contact in data.sonar_contacts:
-            if not contact.get("detected") or contact.get("sunk"):
+            friendly = bool(contact.get("friendly")) or str(contact.get("faction", "")).upper() in {"ALLIED", "FRIENDLY"}
+            if (not contact.get("detected") and not friendly) or contact.get("sunk"):
                 continue
             x, y = self._place(contact)
             if not self.contains(x, y):
                 continue
-            color = (235, 235, 235, 255)
-            if contact_type_known(contact):
+            color = (105, 205, 255, 255) if friendly else (235, 235, 235, 255)
+            if not friendly and contact_type_known(contact):
                 color = (255, 110, 90, 255) if contact["kind"] == "ESCORT" else (130, 235, 180, 255)
             course = math.radians(compass_degrees(contact["course"]))
             arcade.draw_lines([(x, y), (x + math.sin(course) * 20, y + math.cos(course) * 20)], color, 2)
