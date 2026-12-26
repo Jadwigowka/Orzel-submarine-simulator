@@ -58,7 +58,7 @@ The first resource-simulation layer is integrated into the mission loop. Ballast
 - Batteries are consumed by electric propulsion and whenever the boat moves submerged; surfaced diesel operation charges them slowly.
 - Oxygen decreases while submerged and recovers on the surface. At zero oxygen, crew morale begins to fall.
 - Hull integrity and flooding are tracked independently. Pumps slowly reduce flooding; flooding above 50% pulls the boat down. Below 100 m the hull takes damage.
-- `Q` reduces ballast and `E` increases it. The boat holds the depth set by the ballast (1% = 2 m).
+- `Q` lowers and `E` raises the shared ballast target. The bow and stern tanks fill or drain gradually; their average actual level controls depth, while their difference produces a simplified trim. The independent tank commands are available through the command layer; a dedicated in-game ballast station is still pending.
 - Fuel, battery, oxygen, hull integrity, flooding, morale, ballast setting and propulsion mode are saved with the campaign.
 - Press `V` to select diesel or electric propulsion. This is a prototype-level resource model, not yet a historically calibrated engine-room simulation.
 
