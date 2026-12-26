@@ -18,7 +18,7 @@ class WorldMapTests(unittest.TestCase):
         self.assertAlmostEqual(longitude, 18.5305)
 
     def test_routes_from_gdynia_stay_on_water(self):
-        for destination in ("Gdańsk", "Scapa Flow"):
+        for destination in ("Gdańsk", "Scapa Flow", "Świnoujście", "Lizbona"):
             start = port_position("Gdynia")
             goal = port_position(destination)
             route = sea_route(start, goal)
