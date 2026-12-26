@@ -919,4 +919,11 @@ Uzupełniająco, Jak P. Mallmann Showell w *German Navy Handbook 1939–1945* op
 - Najbezpieczniejszy projekt przyszłej mechaniki rozdziela: stan gotowości wyrzutni, stan aparatu ŁS/ŁŚ (sprawny/uszkodzony), zasób powietrza (dopiero po potwierdzeniu) oraz widoczność śladu pęcherzy.
 - Jeżeli aparat jest sprawny, strzał z zanurzenia powinien pozostać dyskretny. Jeżeli jest uszkodzony lub nieprzygotowany, można rozważyć ślad pęcherzy i ryzyko wykrycia — po ustaleniu realnego sposobu awarii.
 
+
+**Dwie analogie techniczne — wyłącznie do postawienia pytań, nie do przenoszenia danych:**
+- Muzeum francuskiego okrętu podwodnego *Espadon* opisuje butlę sprężonego powietrza używaną do wyrzucania torped oraz oddzielny „avaleur de bulles” (pochłaniacz pęcherzy). To pokazuje, że zbiornik wyrzutowy i urządzenie dyskretnego strzału mogą być dwoma odrębnymi podsystemami. *Espadon* jest jednak jednostką powojenną: https://www.saint-nazaire-musees.com/liste-ressources/visite-360/poste-torpilles-sous-marin-espadon-360/.
+- Artykuł o współczesnym ORP „Orzeł” typu Kilo opisuje zasysanie pęcherzy do wnętrza okrętu. To także późniejsza konstrukcja, więc może służyć wyłącznie jako analogia działania, nie dowód dla jednostki z 1939 r.: https://szczecin.wyborcza.pl/szczecin/56,34939,11891160,Jak_wyglada_wewnatrz_najwiekszy_polksi_okret_podwodny_.html.
+
+W zapytaniu do MMW warto więc pytać konkretnie o francuski aparat ŁS/ŁŚ: czy był pochłaniaczem pęcherzy, czy odprowadzał powietrze do wnętrza, czy miał własną komorę/butlę i jak był połączony z wyrzutnią. Nie zakładać, że mechanizm z *Espadona* lub współczesnego Kilo jest identyczny.
+
 To ważna korekta wobec uproszczonego wniosku: nie chodzi o to, że Orzeł na pewno nie zużywał powietrza. Chodzi o to, że jego aparat dyskretnego strzału musi być rozpoznany jako osobny historyczny system, a nie zastąpiony niemieckim modelem Type VII C.
