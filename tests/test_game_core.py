@@ -163,6 +163,12 @@ class NavigationTests(unittest.TestCase):
         self.assertEqual(self.data.interior_systems["engines"], "PRACUJĄ")
         self.assertEqual(self.data.speed_level, 1)
 
+    def test_engine_start_does_not_auto_throttle_in_reverse(self):
+        self.data.reverse_gear = True
+        set_engine_state(self.data, True)
+        self.assertEqual(self.data.speed_level, 0)
+        self.assertEqual(self.data.interior_systems["engines"], "PRACUJĄ")
+
     def test_engines_stop_and_reset_throttle(self):
         self.data.speed_level = 4
         set_engine_state(self.data, False)
