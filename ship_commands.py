@@ -22,6 +22,26 @@ def _engines_running(data: GameData) -> bool:
     return data.interior_systems.get("engines") == "PRACUJĄ"
 
 
+def _ballast_system_status(data: GameData) -> tuple[bool, str]:
+    state = getattr(data, "campaign_state", {})
+    maintenance = state.get("maintenance", {}) if isinstance(state, dict) else {}
+    if not isinstance(maintenance, dict):
+        maintenance = {}
+    try:
+        integrity = float(maintenance.get("Hydraulika", 100.0))
+    except (TypeError, ValueError):
+        integrity = 0.0
+    if integrity <= 0.0:
+        return False, "AWARIA HYDRAULIKI — sterowanie balastem niedostępne."
+    diesel_power = (
+        data.depth <= 1.0 and _engines_running(data)
+        and not data.electric_motor and data.fuel_percent > 0.0
+    )
+    if data.battery_percent <= 0.0 and not diesel_power:
+        return False, "BRAK ZASILANIA HYDRAULIKI — uruchom diesle na powierzchni lub naładuj akumulatory."
+    return True, ""
+
+
 def _engine_toggle(data, _):
     running = not _engines_running(data)
     set_engine_state(data, running)
@@ -57,10 +77,76 @@ def _telegraph_step(data, step):
 
 
 def _depth_step(data, step):
-    # 1 punkt balastu odpowiada 2 m, więc 0,5 punktu daje dokładnie 1 m.
-    ballast_step = DEPTH_STEP_METERS / 2.0
-    data.ballast_level = max(0.0, min(100.0, data.ballast_level + ballast_step * int(step)))
+    # Zachowujemy stary rozkaz: równomierna zmiana obu zbiorników nie zmienia trymu.
+    ready, reason = _ballast_system_status(data)
+    if not ready:
+        return False, reason
+    from ballast_model import adjust_tank_target
+    ballast_step = DEPTH_STEP_METERS / 2.0 * int(step)
+    adjust_tank_target(data, "forward", ballast_step)
+    adjust_tank_target(data, "aft", ballast_step)
     return True, f"Zadane zanurzenie: {data.ballast_level * 2:.0f} m (krok {DEPTH_STEP_METERS:.0f} m)."
+
+
+def _ballast_tank_step(data, tank, step):
+    ready, reason = _ballast_system_status(data)
+    if not ready:
+        return False, reason
+    from ballast_model import adjust_tank_target
+    if isinstance(step, bool) or not isinstance(step, int):
+        return False, "Nastawa zbiornika musi być całkowitym krokiem."
+    value = adjust_tank_target(data, tank, float(step))
+    label = "dziobowego" if tank == "forward" else "rufowego"
+    return True, f"Nastawa balastu zbiornika {label}: {value:.0f}%."
+
+
+def _ballast_both_step(data, step):
+    ready, reason = _ballast_system_status(data)
+    if not ready:
+        return False, reason
+    from ballast_model import adjust_tank_target
+    if isinstance(step, bool) or not isinstance(step, int):
+        return False, "Nastawa zbiorników musi być całkowitym krokiem."
+    forward = adjust_tank_target(data, "forward", float(step))
+    aft = adjust_tank_target(data, "aft", float(step))
+    return True, f"Obie nastawy balastu: dziób {forward:.0f}%, rufa {aft:.0f}%."
+
+
+def _ballast_hold(data, _):
+    data.ballast_forward_target = data.ballast_forward
+    data.ballast_aft_target = data.ballast_aft
+    data.ballast_fast_dive = False
+    data.ballast_emergency_blow = False
+    return True, "Napełnianie i opróżnianie zbiorników wstrzymane."
+
+
+def _ballast_quick_dive(data, _):
+    ready, reason = _ballast_system_status(data)
+    if not ready:
+        return False, reason
+    if data.depth > 1.0:
+        return False, "SZYBKIE ZANURZENIE MOŻNA ROZPOCZĄĆ NA POWIERZCHNI."
+    if data.ballast_forward >= 100.0 and data.ballast_aft >= 100.0:
+        return False, "ZBIORNIKI SĄ JUŻ CAŁKOWICIE NAPEŁNIONE."
+    data.ballast_forward_target = 100.0
+    data.ballast_aft_target = 100.0
+    data.ballast_emergency_blow = False
+    data.ballast_fast_dive = True
+    return True, "SZYBKIE ZANURZENIE — OTWARTO NASTAWY OBU ZBIORNIKÓW."
+
+
+def _ballast_emergency_blow(data, _):
+    if data.depth <= 1.0:
+        return False, "AWARYJNE PRZEDMUCHIWANIE WYMAGA ZANURZENIA."
+    if data.compressed_air_percent <= 0.0:
+        return False, "BRAK SPRĘŻONEGO POWIETRZA — PRZEDMUCH NIEMOŻLIWY."
+    if data.ballast_forward + data.ballast_aft <= 0.0:
+        return False, "ZBIORNIKI BALASTOWE SĄ JUŻ PUSTE."
+    data.ballast_forward_target = 0.0
+    data.ballast_aft_target = 0.0
+    data.ballast_fast_dive = False
+    data.ballast_emergency_blow = True
+    return True, "ALARM: AWARYJNE PRZEDMUCHIWANIE ZBIORNIKÓW!"
 
 
 def _sonar_toggle(data, _):
@@ -191,6 +277,12 @@ COMMANDS = {
     "telegraph": _telegraph,
     "telegraph_step": _telegraph_step,
     "depth_step": _depth_step,
+    "ballast_forward_step": lambda data, step: _ballast_tank_step(data, "forward", step),
+    "ballast_aft_step": lambda data, step: _ballast_tank_step(data, "aft", step),
+    "ballast_both_step": _ballast_both_step,
+    "ballast_hold": _ballast_hold,
+    "ballast_quick_dive": _ballast_quick_dive,
+    "ballast_emergency_blow": _ballast_emergency_blow,
     "autopilot_toggle": _autopilot_toggle,
     "sonar_toggle": _sonar_toggle,
     "sonar_ping": _sonar_ping,
@@ -219,7 +311,8 @@ COMMANDS = {
 
 # Które stanowisko może wydać który rozkaz. Dowódca może wydać każdy.
 STATION_COMMANDS = {
-    "navigation": {"telegraph", "telegraph_step", "depth_step", "autopilot_toggle", "reverse_toggle"},
+    "navigation": {"telegraph", "telegraph_step", "depth_step", "ballast_forward_step", "ballast_aft_step", "ballast_both_step", "ballast_quick_dive", "ballast_emergency_blow", "autopilot_toggle", "reverse_toggle"},
+    "ballast": {"ballast_forward_step", "ballast_aft_step", "ballast_both_step", "ballast_hold", "ballast_quick_dive", "ballast_emergency_blow"},
     "engines": {"engine_toggle", "propulsion_toggle", "telegraph", "telegraph_step", "reverse_toggle"},
     "sonar": {"sonar_toggle", "sonar_ping", "target_next"},
     "torpedoes": {"tubes_arm", "tubes_flood_forward", "torpedo_reload_forward", "torpedo_fire_forward", "target_next"},

@@ -1177,6 +1177,17 @@ class GameView(arcade.View):
             arcade.key.P: ("autopilot_toggle", None),
             arcade.key.KEY_0: ("telegraph", 0),
         },
+        "ballast": {
+            arcade.key.W: ("ballast_forward_step", 2),
+            arcade.key.S: ("ballast_forward_step", -2),
+            arcade.key.D: ("ballast_aft_step", 2),
+            arcade.key.A: ("ballast_aft_step", -2),
+            arcade.key.E: ("ballast_both_step", 2),
+            arcade.key.Q: ("ballast_both_step", -2),
+            arcade.key.R: ("ballast_quick_dive", None),
+            arcade.key.B: ("ballast_emergency_blow", None),
+            arcade.key.H: ("ballast_hold", None),
+        },
         "engines": {
             arcade.key.G: ("engine_toggle", None), arcade.key.V: ("propulsion_toggle", None),
             arcade.key.W: ("telegraph_step", 1), arcade.key.S: ("telegraph_step", -1),
@@ -1417,7 +1428,9 @@ class GameView(arcade.View):
             self._notify("CHEAT: uzupełniono amunicję.")
         elif symbol == arcade.key.KEY_6:
             self._moor("Scapa Flow")
-            self.data.depth = self.data.ballast_level = 0.0
+            self.data.depth = 0.0
+            from ballast_model import reset_tanks
+            reset_tanks(self.data)
             self.data.speed_level = 0
             self.data.autopilot = False
             self.data.interior_systems["engines"] = "ZATRZYMANE"
@@ -1425,7 +1438,9 @@ class GameView(arcade.View):
             self.data.campaign_state["navigation_route_index"] = 0
             self._notify("CHEAT: przeniesiono okręt do Scapa Flow.")
         elif symbol == arcade.key.KEY_7:
-            self.data.depth = self.data.ballast_level = 0.0
+            self.data.depth = 0.0
+            from ballast_model import reset_tanks
+            reset_tanks(self.data)
             self.data.speed_level = 0
             self.data.autopilot = False
             self._notify("CHEAT: awaryjne wynurzenie i zatrzymanie okrętu.")
@@ -1506,7 +1521,7 @@ class GameView(arcade.View):
     BAR_LABELS = {"navigation": "STER", "periscope": "PERYSKOP", "engines": "SILNIKI", "radio": "RADIO",
                   "torpedoes": "DZIOBOWE", "torpedoes_aft": "RUFOWE",
                   "mines": "MINY", "weapons": "MAGAZYN", "chart": "MAPA",
-                  "sonar": "HYDROFONY", "ladder_up": "KIOSK", "ladder_down": "CENTRALA", "hatch": "WŁAZ",
+                  "sonar": "HYDROFONY", "ballast": "BALAST", "ladder_up": "KIOSK", "ladder_down": "CENTRALA", "hatch": "WŁAZ",
                   "deck_hatch": "ZEJŚCIE", "deck_gun": "DZIAŁO", "tower_helm": "STER KIOSKU", "combat_periscope": "PERYSKOP BOJOWY"}
     PANEL_BUTTONS = {
         "navigation": ((arcade.key.A, "A  LEWO"), (arcade.key.D, "D  PRAWO"), (arcade.key.W, "W  SZYBCIEJ"),
@@ -1516,6 +1531,11 @@ class GameView(arcade.View):
         "tower_helm": ((arcade.key.A, "A  LEWO"), (arcade.key.D, "D  PRAWO"), (arcade.key.W, "W  SZYBCIEJ"),
                        (arcade.key.S, "S  WOLNIEJ"), (arcade.key.Q, "Q  WYNURZ"), (arcade.key.E, "E  ZANURZ"),
                        (arcade.key.Z, "Z  WSTECZNY"), (arcade.key.P, "P  AUTO"), (arcade.key.F, "F  ODEJDŹ")),
+        "ballast": ((arcade.key.W, "W  + DZIOB"), (arcade.key.S, "S  - DZIOB"),
+                     (arcade.key.D, "D  + RUFA"), (arcade.key.A, "A  - RUFA"),
+                     (arcade.key.E, "E  + OBA"), (arcade.key.Q, "Q  - OBA"),
+                     (arcade.key.R, "R  SZYBKO"), (arcade.key.B, "B  PRZEDMUCH"),
+                     (arcade.key.H, "H  STOP"), (arcade.key.F, "F  ODEJDŹ")),
         "engines": ((arcade.key.G, "G  START/STOP"), (arcade.key.V, "V  DIESEL/ELEKTR."), (arcade.key.W, "W  SZYBCIEJ"),
                     (arcade.key.S, "S  WOLNIEJ"), (arcade.key.Z, "Z  WSTECZNY"), (arcade.key.F, "F  ODEJDŹ")),
         "sonar": ((arcade.key.H, "H  NASŁUCH"), (arcade.key.J, "J  IMPULS"), (arcade.key.T, "T  NASTĘPNY CEL"),
@@ -1605,6 +1625,19 @@ class GameView(arcade.View):
             arcade.draw_line(cx, cy, tip_x, tip_y, bright, 3)
             arcade.draw_circle_filled(cx, cy, 4, (230, 205, 145, 255))
             arcade.draw_text(value, cx, cy - radius - 15, bright, 9, anchor_x="center")
+        elif station == "ballast":
+            for offset, label, actual, target in (
+                (-18, "D", data.ballast_forward, data.ballast_forward_target),
+                (18, "R", data.ballast_aft, data.ballast_aft_target),
+            ):
+                x = cx + offset
+                arcade.draw_lrbt_rectangle_filled(x - 7, x + 7, cy - 22, cy + 22, (35, 65, 72, 230))
+                fill_top = cy - 22 + 44 * actual / 100.0
+                arcade.draw_lrbt_rectangle_filled(x - 6, x + 6, cy - 22, fill_top, bright)
+                target_y = cy - 22 + 44 * target / 100.0
+                arcade.draw_line(x - 10, target_y, x + 10, target_y, (255, 190, 105, 255), 2)
+                arcade.draw_text(label, x, cy - 39, muted, 9, anchor_x="center")
+            arcade.draw_text(f"{data.trim_degrees:+.1f}°", cx, cy + 27, bright, 10, anchor_x="center")
         elif station == "engines":
             for degree in range(-130, 131, 26):
                 angle = math.radians(degree)
@@ -2267,8 +2300,21 @@ class GameView(arcade.View):
         if station == "navigation":
             return (f"KURS {compass_degrees(data.heading_degrees):05.1f}°   |   PRĘDKOŚĆ {speed} (telegraf {self.speed_level}/4)   |   "
                     f"ZANURZENIE {data.depth:.0f} m, zadane {data.ballast_level * 2:.0f} m",
+                    f"TRYM {data.trim_degrees:+.1f}° (dziób {data.ballast_forward:.0f}/{data.ballast_forward_target:.0f}% / "
+                    f"rufa {data.ballast_aft:.0f}/{data.ballast_aft_target:.0f}%)   |   "
                     f"BIEG: {direction}   |   SILNIKI: {systems['engines']}   |   "
                     f"AUTOPILOT: {'WŁĄCZONY' if data.autopilot else 'WYŁĄCZONY'}")
+        if station == "ballast":
+            return (
+                f"DZIOB — {data.ballast_forward:.1f}% / CEL {data.ballast_forward_target:.1f}%",
+                f"RUFA — {data.ballast_aft:.1f}% / CEL {data.ballast_aft_target:.1f}%",
+                f"TRYM {data.trim_degrees:+.1f}° / CEL {data.target_trim_degrees:+.1f}°   |   "
+                f"GŁĘBOKOŚĆ DZIOBU/RUFY {data.bow_depth_m:.1f}/{data.stern_depth_m:.1f} m",
+                f"POWIETRZE SPRĘŻONE {data.compressed_air_percent:.1f}%   |   "
+                f"AKUMULATORY {data.battery_percent:.1f}%   |   "
+                f"HYDRAULIKA {data.campaign_state.get('maintenance', {}).get('Hydraulika', 100.0):.0f}%   |   "
+                f"TRYB: {'PRZEDMUCH AWARYJNY' if data.ballast_emergency_blow else 'SZYBKIE ZANURZENIE' if data.ballast_fast_dive else 'NORMALNY'}",
+            )
         if station == "engines":
             maintenance = data.campaign_state.get("maintenance", {})
             temperature = data.campaign_state.get("world", {}).get("engine_temperature", 25.0)
@@ -2766,6 +2812,8 @@ class GameView(arcade.View):
             "F — interakcja; O — automatyczne dojście do włazu lub stanowiska",
             "Prawy przycisk — lista stanowisk; kliknięcie prowadzi do wybranego",
             "Przy pulpicie: klawisze lub przyciski na ekranie; F / ESC — odejście",
+            "Pulpit balastowy: W/S — dziób, D/A — rufa, E/Q — oba, R — szybkie zanurzenie",
+            "Pulpit balastowy: B — awaryjny przedmuch (zużywa sprężone powietrze), H — STOP",
             "Peryskop: F — podnieś, P — okular (do 12 m zanurzenia)",
             "TAB — ekwipunek: 1 apteczka; 2 naprawa; 3 dobywa VIS; 4 przeładuj",
             "Pokład: LPM/SPACE — VIS; R — przeładuj; F — obsługa włazu i stanowisk",
@@ -2869,6 +2917,9 @@ class GameView(arcade.View):
             ("Prędkość", f"{speed:.1f} / {self.max_speed:.1f} w.", None),
             ("Kurs", f"{compass_degrees(data.heading_degrees):05.1f}°", None),
             ("Zanurzenie / zadane", f"{data.depth:.1f} / {data.ballast_level * 2:.0f} m", None),
+            ("Balast D/R: stan / cel", f"{data.ballast_forward:.0f}/{data.ballast_forward_target:.0f}% / "
+             f"{data.ballast_aft:.0f}/{data.ballast_aft_target:.0f}%", None),
+            ("Trym / głębokość końców", f"{data.trim_degrees:+.1f}° / {data.bow_depth_m:.1f}–{data.stern_depth_m:.1f} m", None),
             ("Czas misji", f"{minutes // 60:02d}:{minutes % 60:02d}   "
              + (f"przewijanie {self.time_skip_remaining / 3600:.1f} h" if self.time_skip_remaining > 0 else f"x{self.time_scale}"), None),
             ("Zegar okrętowy", f"{int(clock // 60) % 24:02d}:{int(clock % 60):02d}", None),

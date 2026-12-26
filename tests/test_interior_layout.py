@@ -65,6 +65,22 @@ class LayoutTests(unittest.TestCase):
                 yaw = math.atan2(station.z - z, station.x - x)
                 self.assertIs(layout.station_in_reach(x, z, yaw, station.level), station)
 
+    def test_ballast_station_has_walkable_route_from_spawn(self):
+        station = layout.STATION_BY_KEY["ballast"]
+        route = layout.path_to(*layout.SPAWN, station)
+        self.assertTrue(route)
+        current = layout.SPAWN
+        for point in route:
+            current = layout.move(
+                current[0], current[1],
+                point[0] - current[0], point[1] - current[1],
+                station.level,
+            )
+        self.assertAlmostEqual(current[0], station.stand[0], delta=0.02)
+        self.assertAlmostEqual(current[1], station.stand[1], delta=0.02)
+        yaw = math.atan2(station.z - current[1], station.x - current[0])
+        self.assertIs(layout.station_in_reach(*current, yaw, station.level), station)
+
     def test_walls_stop_the_player_outside_doorways(self):
         x, _ = layout.move(3.0, 0.9, 5.0, 0.0)
         self.assertLess(x, 4.0)
