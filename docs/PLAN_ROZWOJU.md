@@ -62,6 +62,7 @@
 - Hydrofony/sonar i wykrywanie zależne od hałasu, odległości oraz warunków.
 - Obliczanie rozwiązania torpedowego.
 - Obsługa wyrzutni, torped i zapasu amunicji.
+- Czas przeładowania torped: osobny cykl dla wyrzutni dziobowych i rufowych, widoczne odliczanie oraz wpływ sprawności wyrzutni i obsady.
 - Działo pokładowe i miny morskie.
 - Spójne uszkodzenia celów, dziennik walki i raport misji.
 
@@ -119,16 +120,57 @@
 - Długie kampanie i wydarzenia losowe.
 - Udokumentowane API modów i wsparcie rozszerzeń.
 
+## Stan prac — 26.12.2026
+
+**Gałąź:** `fix/audyt-stabilizacja`  
+**PR:** [#3 — Audyt i stabilizacja](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/3), otwarty i niescalony.  
+**Ostatni potwierdzony commit funkcjonalny:** `19a306b1e1a0a2ffed9e8c77c5fd44fd92e78b04`.
+
+### Ostatnio wykonane
+- [x] Samoloty patrolowe mają model 3D i własny symbol na mapie taktycznej z kursem.
+- [x] Mapa taktyczna pokazuje tylko kontakty wykryte lub przyjazne; pomija zatopione jednostki.
+- [x] Ochrona portowa wykorzystuje globalne współrzędne wszystkich portów. Scapa Flow jest chronione również wtedy, gdy lokalny początek akwenu leży gdzie indziej.
+- [x] Eskorty i lotnictwo stosują tę samą geograficzną regułę ochrony portowej.
+- [x] Wnętrze otrzymało testowalną geometrię zalania: objętość wody, powierzchnię i refleksy; ślady przebicia są rysowane po obu burtach.
+- [x] HUD pokazuje bieg wsteczny oraz ograniczoną prędkość astern.
+- [x] Dodano strzelanie torpedami bez blokady celu: dziobem po kursie okrętu, rufą po kursie przeciwnym; torpeda może trafić jednostkę na swojej trasie bez wcześniejszego wykrycia.
+- [x] Zachowano dotychczasowe rozwiązanie przechwycenia dla wykrytego i wybranego kontaktu.
+- [x] Peryskop ma przyciski ekranowe do uzbrajania i odpalania torped; PPM zwalnia kursor do obsługi GUI, a ponowne PPM wraca do celowania.
+- [x] Zaktualizowano instrukcję sterowania: W/S zmieniają telegraf, a Z przełącza bieg wsteczny.
+- [x] Dodano testy symboli samolotów, widoczności kontaktów, geometrii uszkodzeń, cofania i ochrony portów.
+
+### Automatyczna kontrola jakości
+- **290 testów uruchomionych, 39 pominiętych** z powodu braku środowiska graficznego.
+- Pozostałe testy zakończyły się sukcesem.
+- Kontrola składni i kompilacja plików Python zakończyły się sukcesem.
+- Ostatni commit gałęzi został porównany z pobranym SHA: gałąź jest aktualna.
+- Testy CI nie potwierdzają działania grafiki OpenGL, przechwytywania myszy ani animacji w rzeczywistym oknie.
+- Dodany test klikalnych przycisków peryskopu jest w grupie testów okienkowych i został pominięty w CI bez ekranu.
+
+### Nadal niezweryfikowane w runtime
+- Wejście do kiosku, przechodzenie po drabince i wyjście na pokład.
+- Rzeczywiste dopasowanie modelu samolotu do położenia patrolu i jego widoczność z kamery.
+- Wygląd zalania oraz pęknięć kadłuba w widoku pierwszoosobowym.
+- Ruch wsteczny, sterowanie w kiosku i animacje na komputerze docelowym.
+- Odpalenie torped na wprost z obu przedziałów oraz ich zachowanie w rzeczywistym oknie gry.
+- Klikanie przycisków peryskopu z widocznym kursorem i płynny powrót do trybu celowania PPM.
+
 ## Najbliższa kolejność prac
 
 1. Naprawić wszystkie błędy i potwierdzić stabilne uruchamianie gry.
-2. Doprowadzić ruch pierwszoosobowy, kamerę i kolizje do pełnej sprawności.
-3. Naprawić przejścia, stanowiska, drabinkę i właz.
-4. Uporządkować wnętrze według planu ORP Orzeł.
-5. Zweryfikować ekwipunek, broń i zapis stanu magazynu.
-6. Doprowadzić peryskop do pełnej funkcjonalności.
-7. Zweryfikować systemy okrętowe, czas, pogodę i załogę.
-8. Dopiero potem rozwijać multiplayer.
+2. Doprowadzić ruch pierwszoosobowy, kamerę i kolizje do pełnej sprawności, w tym wejście do kiosku i przechodzenie przez włazy bez przenikania.
+3. Naprawić sterowanie z kiosku oraz obsługę peryskopu bojowego z właściwego stanowiska.
+4. Naprawić przejścia, stanowiska, drabinkę i animowane włazy.
+5. Zweryfikować ekwipunek, broń osobistą VIS, amunicję i możliwość strzelania na pokładzie.
+6. Przetestować w runtime strzał torpedą bez blokady celu z dziobu i rufy.
+7. Zweryfikować odwrócony bieg, model uszkodzeń przestrzennych i ich wpływ na przedziały.
+8. Uporządkować wnętrze według planu ORP Orzeł.
+9. Zweryfikować systemy okrętowe, czas, pogodę i załogę.
+10. Dopiero potem rozwijać multiplayer.
+
+### Niski priorytet — zawartość po ustabilizowaniu podstaw
+- Lootowanie wraków i przejętych statków: przeszukiwanie jednostek, odzyskiwanie amunicji, części zamiennych, paliwa i żywności; limity ładowności oraz ryzyko podczas postoju.
+- Obsługa działa pokładowego przez załogę: przydział marynarzy do stanowiska, dojście do działa, obsada, ładowanie, celowanie i prowadzenie ognia; skuteczność zależna od liczby i umiejętności załogantów.
 
 ## Procedura jakości dla każdej zmiany
 

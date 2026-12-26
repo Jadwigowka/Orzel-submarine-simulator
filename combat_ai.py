@@ -5,9 +5,11 @@ import math
 from typing import Final
 
 from game_core import GameData, apply_damage
+from world_simulation import PORT_SAFE_ZONE_NM, log_event
+from world_map import course_clear_of_land, within_port_safe_zone
+from damage_model import compartment_for_contact
 
 PORT_RADIUS_NM: Final = 0.5
-PORT_SAFE_ZONE_NM: Final = 1.5
 GUN_RANGE_NM: Final = 1.5
 DEPTH_CHARGE_RANGE_NM: Final = 0.15
 ALERT_SECONDS: Final = 300.0
@@ -23,7 +25,7 @@ def port_distance(data: GameData) -> float:
 
 def detection_range(data: GameData) -> float:
     """Z jakiej odległości [Mm] eskorta może teraz wykryć okręt gracza."""
-    if port_distance(data) <= PORT_SAFE_ZONE_NM:
+    if within_port_safe_zone(data, PORT_SAFE_ZONE_NM):
         return 0.0
     if data.depth <= 1.0:
         result = 5.0
@@ -64,9 +66,29 @@ def _attack(data: GameData, contact: dict, distance: float) -> None:
         message = "BOMBY GŁĘBINOWE"
     else:
         return
-    apply_damage(data, hull=hull * factor, flooding=hull * factor * 0.6)
+    apply_damage(data, hull=hull * factor, flooding=hull * factor * 0.6,
+                 compartment=compartment_for_contact(data, contact))
     data.last_system_warning = f"{message} — {contact['id']}"
     data.combat_events.append({"kind": kind, "x_nm": data.position_x_nm, "y_nm": data.position_y_nm})
+
+
+def _avoid_land(data: GameData, contact: dict, delta_time: float) -> bool:
+    """Skręca jednostkę od brzegu; ma pierwszeństwo przed patrolem i pościgiem."""
+    if data.world_latitude is None:
+        return False
+    contact["land_check"] = contact.get("land_check", 0.0) - delta_time
+    if contact["land_check"] <= 0.0:
+        contact["land_check"] = 5.0
+        contact["clear_course"] = course_clear_of_land(data, contact)
+    hold = contact["land_hold"] = max(0.0, contact.get("land_hold", 0.0) - delta_time)
+    if contact.get("clear_course") is None:
+        return hold > 0.0  # po zwrocie chwilę trzyma kurs, by nie wracać od razu ku brzegowi
+    contact["land_hold"] = 60.0
+    if contact["clear_course"] < 0:
+        contact["speed"] = 0.0  # zamknięta zatoka: jednostka kotwiczy
+        return True
+    _steer(contact, contact["clear_course"], delta_time)
+    return True
 
 
 def advance_enemies(data: GameData, delta_time: float) -> None:
@@ -74,6 +96,9 @@ def advance_enemies(data: GameData, delta_time: float) -> None:
     if not math.isfinite(delta_time) or delta_time < 0:
         raise ValueError("Czas symulacji przeciwnika musi być nieujemny i skończony")
     reach = detection_range(data)
+    # Środek akwenu; przesuwa się tylko, gdy zmienia się port odniesienia.
+    area_x = float(data.campaign_state.get("area_x_nm", 0.0))
+    area_y = float(data.campaign_state.get("area_y_nm", 0.0))
     for contact in data.sonar_contacts:
         if contact.get("sunk"):
             contact["sunk_seconds"] = min(600.0, contact.get("sunk_seconds", 0.0) + delta_time)
@@ -97,18 +122,23 @@ def advance_enemies(data: GameData, delta_time: float) -> None:
         if alert <= 0:
             contact["speed"] = contact["patrol_speed"]
             # Na skraju akwenu jednostka zawraca ku jego środkowi.
-            if abs(contact["x_nm"]) > 45.0 or abs(contact["y_nm"]) > 21.0:
-                _steer(contact, _course_to(-contact["x_nm"], -contact["y_nm"]), delta_time)
+            if _avoid_land(data, contact, delta_time):
+                continue
+            off_x, off_y = contact["x_nm"] - area_x, contact["y_nm"] - area_y
+            if abs(off_x) > 45.0 or abs(off_y) > 21.0:
+                _steer(contact, _course_to(-off_x, -off_y), delta_time)
             continue
         to_x = contact.get("last_x_nm", contact["x_nm"]) - contact["x_nm"]
         to_y = contact.get("last_y_nm", contact["y_nm"]) - contact["y_nm"]
         if not escort:
             contact["speed"] = max(10.0, contact["patrol_speed"])
-            _steer(contact, _course_to(-to_x, -to_y), delta_time, 2.0)
+            if not _avoid_land(data, contact, delta_time):
+                _steer(contact, _course_to(-to_x, -to_y), delta_time, 2.0)
             continue
         if seen or math.hypot(to_x, to_y) > 0.2:
             contact["speed"] = 18.0
-            _steer(contact, _course_to(to_x, to_y), delta_time)
+            if not _avoid_land(data, contact, delta_time):
+                _steer(contact, _course_to(to_x, to_y), delta_time)
         else:
             contact["speed"] = 12.0
             contact["course"] = (contact["course"] + 1.5 * delta_time) % 360.0
@@ -116,8 +146,25 @@ def advance_enemies(data: GameData, delta_time: float) -> None:
             _attack(data, contact, distance)
 
 
+def log_combat_event(data: GameData, event: dict) -> None:
+    """Wpis w dzienniku: kto, czym i z jakim skutkiem."""
+    name, sunk = event.get("target_id", "cel"), event.get("sunk")
+    weapon = {"TORPEDO_HIT": "Torpeda", "GUN_HIT": "Działo pokładowe", "MINE_HIT": "Mina"}.get(event.get("kind"))
+    if weapon:
+        log_event(data, f"{weapon}: {name} {'zatopiony' if sunk else 'trafiony'}.", "WALKA")
+    elif event.get("kind") == "SHELL":
+        log_event(data, f"Ostrzał artyleryjski eskorty. Kadłub: {data.hull_integrity:.0f}%.", "USZKODZENIA")
+    elif event.get("kind") == "DEPTH_CHARGE":
+        log_event(data, f"Bomby głębinowe w pobliżu okrętu. Kadłub: {data.hull_integrity:.0f}%.", "USZKODZENIA")
+
+
 def merchants_left(data: GameData) -> int:
     return sum(1 for item in data.sonar_contacts if item["kind"] == "MERCHANT" and not item.get("sunk"))
+
+
+def contacts_discovered(data: GameData) -> int:
+    """Kontakty wykryte kiedykolwiek w tej misji; do portu wraca się już bez kontaktu."""
+    return sum(1 for item in data.sonar_contacts if item.get("discovered") or item.get("detected"))
 
 
 def mission_status(data: GameData) -> str:
@@ -139,7 +186,7 @@ def mission_status(data: GameData) -> str:
             return "WON"
         return "ACTIVE"
     if mission_id == "recon":
-        discovered = sum(1 for item in data.sonar_contacts if item.get("detected"))
+        discovered = contacts_discovered(data)
         if state.get("has_left_port") and discovered >= 2 and at_port:
             return "WON"
         return "ACTIVE"
@@ -160,7 +207,7 @@ def objective_text(data: GameData) -> str:
             return f"CEL: patroluj akwen ({remaining} min) — wróć do portu"
         return f"CEL: wróć do portu ({distance:.1f} Mm)"
     if mission_id == "recon":
-        discovered = sum(1 for item in data.sonar_contacts if item.get("detected"))
+        discovered = contacts_discovered(data)
         if discovered < 2:
             return f"CEL: rozpoznaj kontakty ({discovered}/2)"
         return f"CEL: wróć do portu ({distance:.1f} Mm)"

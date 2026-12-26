@@ -1,12 +1,16 @@
 """Dane geograficzne świata i nawigacja po mapie globalnej."""
-import math
 from datetime import date, timedelta
+from functools import lru_cache
+import heapq
+import math
+from pathlib import Path
+import zlib
 
 PORTS = {
     "Gdynia": (54.5189, 18.5305, "Polska"),
     "Hel": (54.6080, 18.8010, "Polska"),
-    "Gdańsk": (54.3520, 18.6466, "Polska"),
-    "Świnoujście": (53.9100, 14.2470, "Polska"),
+    "Gdańsk": (54.3520, 18.6466, "Wolne Miasto Gdańsk"),
+    "Świnoujście": (53.9100, 14.2470, "Niemcy"),
     "Kiel": (54.3233, 10.1228, "Niemcy"),
     "Wilhelmshaven": (53.5323, 8.1069, "Niemcy"),
     "Rotterdam": (51.9244, 4.4777, "Holandia"),
@@ -24,7 +28,7 @@ PORTS = {
     "Helsinki": (60.1699, 24.9384, "Finlandia"),
     "Tallinn": (59.4370, 24.7536, "Estonia"),
     "Ryga": (56.9496, 24.1052, "Łotwa"),
-    "Kłajpeda": (55.7033, 21.1443, "Litwa"),
+    "Kłajpeda": (55.7033, 21.1443, "Niemcy"),
     "Malta": (35.8992, 14.5141, "Malta"),
     "Gibraltar": (36.1408, -5.3536, "Gibraltar"),
     "Toulon": (43.1242, 5.9280, "Francja"),
@@ -32,6 +36,15 @@ PORTS = {
     "Tarent": (40.4644, 17.2470, "Włochy"),
     "Pireus": (37.9420, 23.6465, "Grecja"),
     "Konstanca": (44.1598, 28.6348, "Rumunia"),
+    "Sewastopol": (44.62, 33.00, "ZSRR"),
+    "Stambuł": (41.0082, 28.9784, "Turcja"),
+    "Lizbona": (38.7223, -9.1393, "Portugalia"),
+    "Casablanca": (33.60, -7.90, "Maroko"),
+    "Reykjavik": (64.1466, -21.9426, "Islandia"),
+    "Lorient": (47.7483, -3.3661, "Francja"),
+    "Bordeaux": (44.8378, -0.5792, "Francja"),
+    "Aleksandria": (31.2001, 29.9187, "Egipt"),
+    "Cagliari": (38.90, 9.12, "Włochy"),
 }
 
 # Historycznie istotne bazy i kotwicowiska morskie Europy; status zależy od daty kampanii.
@@ -125,7 +138,10 @@ def ensure_campaign_calendar(data):
     calendar.setdefault("start_date", start.isoformat())
     calendar["date"] = current.isoformat()
     try:
-        calendar["elapsed_seconds"] = max(0.0, float(calendar.get("elapsed_seconds", 0.0)))
+        # Nowa kampania zaczyna się o 6:00; starszy zapis zachowuje swoją godzinę.
+        minutes = float(getattr(data, "game_minutes", 0.0))
+        default = minutes * 60.0 if minutes > 0 else 6 * 3600.0
+        calendar["elapsed_seconds"] = max(0.0, float(calendar.get("elapsed_seconds", default)))
     except (TypeError, ValueError):
         calendar["elapsed_seconds"] = 0.0
     calendar.setdefault("last_month", current.strftime("%Y-%m"))
@@ -175,20 +191,263 @@ def naval_bases_for_campaign(data):
     return naval_bases_for_date(current)
 
 
-# Uproszczone obrysy kontynentów w stopniach długości i szerokości.
-LAND_POLYGONS = (
-    ((-168,72),(-145,70),(-130,55),(-124,48),(-117,32),(-105,23),(-97,18),(-83,9),(-78,25),(-80,31),(-75,40),(-67,47),(-58,52),(-60,60),(-78,70),(-105,74),(-135,72)),
-    ((-81,12),(-70,10),(-61,-2),(-50,-5),(-44,-18),(-52,-34),(-67,-56),(-75,-42),(-79,-20)),
-    ((-53,60),(-45,82),(-20,83),(-22,65),(-40,58)),
-    ((-12,36),(-8,50),(-5,58),(8,71),(28,71),(42,60),(32,54),(40,47),(30,40),(18,36),(5,43),(-2,36)),
-    ((-17,35),(5,37),(34,31),(44,12),(40,-12),(28,-34),(17,-35),(5,-28),(-5,-5),(-17,15)),
-    ((30,70),(55,72),(90,72),(125,60),(145,50),(160,58),(180,55),(180,10),(145,5),(125,20),(105,5),(80,8),(60,25),(45,38),(35,50)),
-    ((68,25),(90,25),(105,8),(120,-5),(130,-10),(145,-8),(155,-20),(145,-40),(115,-45),(95,-35),(78,-10)),
-    ((112,-11),(154,-10),(153,-28),(140,-39),(115,-35),(112,-20)),
-    ((-10,58),(-5,59),(0,55),(-3,50),(-8,50)),
-    ((130,32),(142,45),(146,43),(140,34)),
-    ((-180,-70),(180,-70),(180,-85),(-180,-85)),
-)
+MAP_DIR = Path(__file__).resolve().parent / "assets" / "map"
+# Siatka żeglowności Europy: szer. i dł. początku, krok w stopniach, wiersze, kolumny.
+SEA_GRID = (30.0, -30.0, 1 / 6, 1 / 4, 252, 288)
+FINE = 8  # tyle dokładnych komórek (ok. 1,2 Mm) mieści się w boku komórki siatki
+_sea_cells = None
+
+
+def mercator(latitude, longitude):
+    """Rzut Merkatora; świat ma szerokość 1, a kursy na mapie są prawdziwe."""
+    angle = math.radians(max(-85.0, min(85.0, latitude)))
+    return longitude / 360.0 + 0.5, math.asinh(math.tan(angle)) / math.tau + 0.5
+
+
+def inverse_mercator(x, y):
+    return math.degrees(math.atan(math.sinh((y - 0.5) * math.tau))), (x - 0.5) * 360.0
+
+
+def _sea():
+    global _sea_cells
+    if _sea_cells is None:
+        _sea_cells = zlib.decompress((MAP_DIR / "sea.bin").read_bytes())
+    return _sea_cells
+
+
+def _cell(latitude, longitude):
+    lat0, lon0, dlat, dlon, rows, cols = SEA_GRID
+    row, column = math.floor((latitude - lat0) / dlat), math.floor((longitude - lon0) / dlon)
+    return (row, column) if 0 <= row < rows and 0 <= column < cols else None
+
+
+def _cell_center(cell):
+    lat0, lon0, dlat, dlon, _rows, _cols = SEA_GRID
+    return lat0 + (cell[0] + 0.5) * dlat, lon0 + (cell[1] + 0.5) * dlon
+
+
+def is_sea(latitude, longitude):
+    """Czy punkt jest żeglowny; poza Europą brak danych, więc zwraca True."""
+    lat0, lon0, dlat, dlon, rows, cols = SEA_GRID
+    row, column = int((latitude - lat0) / dlat * FINE), int((longitude - lon0) / dlon * FINE)
+    if latitude < lat0 or longitude < lon0 or row >= rows * FINE or column >= cols * FINE:
+        return True
+    bit = row * cols * FINE + column
+    return bool(_sea()[rows * cols + (bit >> 3)] >> (7 - (bit & 7)) & 1)
+
+
+@lru_cache(maxsize=65536)
+def _clear_leg(start, end):
+    """Czy odcinek (na mapie Merkatora) biegnie w całości przez morze."""
+    (x1, y1), (x2, y2) = mercator(*start), mercator(*end)
+    cells, cols = _sea(), SEA_GRID[5]
+    samples = max(2, int(max(abs(start[0] - end[0]) / SEA_GRID[2], abs(start[1] - end[1]) / SEA_GRID[3]) * FINE * 2))
+    index = 0
+    while index <= samples:
+        point = inverse_mercator(x1 + (x2 - x1) * index / samples, y1 + (y2 - y1) * index / samples)
+        cell = _cell(*point)
+        if cell is not None and cells[cell[0] * cols + cell[1]] != 1:
+            if not is_sea(*point):
+                return False
+            index += 1
+        else:
+            index += FINE // 2  # otwarte morze: wystarczy rzadsze próbkowanie
+    return True
+
+
+# Sund pod Helsingørem: środek cieśniny jest widoczny z obu jej końców.
+_STRAITS = {_cell(56.06, 12.64): (56.06, 12.64)}
+
+
+@lru_cache(maxsize=None)
+def _cell_point(cell):
+    """Punkt żeglowny komórki, możliwie blisko jej środka."""
+    if cell in _STRAITS:
+        return _STRAITS[cell]
+    latitude, longitude = _cell_center(cell)
+    offsets = [(i + 0.5) / FINE - 0.5 for i in range(FINE)]
+    options = [(a * a + b * b, latitude + a * SEA_GRID[2], longitude + b * SEA_GRID[3]) for a in offsets for b in offsets]
+    return next(((lat, lon) for _, lat, lon in sorted(options) if is_sea(lat, lon)), (latitude, longitude))
+
+
+def _nearest_sea_cell(position, limit=6):
+    cell = _cell(*position)
+    if cell is None:
+        return None
+    cells, cols, best = _sea(), SEA_GRID[5], None
+    for row in range(max(0, cell[0] - limit), min(SEA_GRID[4], cell[0] + limit + 1)):
+        for column in range(max(0, cell[1] - limit), min(cols, cell[1] + limit + 1)):
+            if cells[row * cols + column]:
+                distance = distance_and_bearing(*position, *_cell_center((row, column)))[0]
+                if best is None or distance < best[0]:
+                    best = distance, (row, column)
+    return best[1] if best else None
+
+
+def sea_route(start, goal):
+    """Punkty trasy omijającej ląd (bez startu, z celem); None, gdy drogi nie ma.
+
+    A* na siatce ok. 10 Mm, potem usunięcie punktów, które można minąć prosto.
+    """
+    if _cell(*start) is None or _cell(*goal) is None:
+        return [goal]  # poza obszarem danych: odcinek bezpośredni
+    if _clear_leg(start, goal):
+        return [goal]
+    first, last = _nearest_sea_cell(start), _nearest_sea_cell(goal)
+    if first is None or last is None:
+        return None
+    cells = _sea()
+    lat0, _lon0, dlat, dlon, rows, cols = SEA_GRID
+    dy = dlat * 60.0
+    widths = [dlon * 60.0 * math.cos(math.radians(lat0 + (row + 0.5) * dlat)) for row in range(rows)]
+    narrow = min(widths)
+    source, target = first[0] * cols + first[1], last[0] * cols + last[1]
+    costs, parents, queue = {source: 0.0}, {source: source}, [(0.0, source)]
+    done = set()
+    while queue:
+        _, node = heapq.heappop(queue)
+        if node == target:
+            break
+        if node in done:
+            continue
+        done.add(node)
+        row, column = divmod(node, cols)
+        width = widths[row]
+        diagonal = math.hypot(width, dy)
+        for next_row, next_column, step in (
+                (row, column - 1, width), (row, column + 1, width), (row - 1, column, dy), (row + 1, column, dy),
+                (row - 1, column - 1, diagonal), (row - 1, column + 1, diagonal),
+                (row + 1, column - 1, diagonal), (row + 1, column + 1, diagonal)):
+            if not (0 <= next_row < rows and 0 <= next_column < cols):
+                continue
+            neighbour = next_row * cols + next_column
+            if not cells[neighbour]:
+                continue
+            if cells[neighbour] == 1 and cells[node] == 1:
+                cost = costs[node] + step
+            else:
+                # Między komórkami przybrzeżnymi może leżeć mierzeja: przejście przez nią to ostateczność.
+                blocked = not _clear_leg(_cell_point((row, column)), _cell_point((next_row, next_column)))
+                cost = costs[node] + step * 1.5 + (80.0 if blocked else 0.0)
+            if cost < costs.get(neighbour, math.inf):
+                costs[neighbour] = cost
+                parents[neighbour] = node
+                estimate = math.hypot((next_row - last[0]) * dy, (next_column - last[1]) * max(narrow, min(width, widths[last[0]]) * 0.98))
+                heapq.heappush(queue, (cost + estimate, neighbour))
+    else:
+        return None
+    path = [target]
+    while path[-1] != source:
+        path.append(parents[path[-1]])
+    points = [start] + [_cell_point(divmod(node, cols)) for node in reversed(path)] + [goal]
+    route, index = [], 0
+    while index < len(points) - 1:
+        # Najdalszy punkt widoczny w linii prostej; sąsiedni jest osiągalny zawsze.
+        following, reach = index + 1, 1
+        while index + reach < len(points):
+            if _clear_leg(points[index], points[index + reach]):
+                following = index + reach
+            reach = reach + 1 if reach < 12 else reach + 4
+        if index + 1 < len(points) - 1 and _clear_leg(points[index], points[-1]):
+            following = len(points) - 1
+        route.append(points[following])
+        index = following
+    return route
+
+
+def local_to_world(data, x_nm, y_nm):
+    """Położenie geograficzne punktu z lokalnego układu akwenu (Mm)."""
+    latitude = data.world_latitude + (y_nm - data.position_y_nm) / 60.0
+    cosine = max(0.05, math.cos(math.radians((latitude + data.world_latitude) / 2)))
+    longitude = data.world_longitude + (x_nm - data.position_x_nm) / 60.0 / cosine
+    return latitude, (longitude + 180.0) % 360.0 - 180.0
+
+
+def _at_sea(data, x_nm, y_nm, margin_nm=0.0):
+    points = [(x_nm, y_nm)]
+    if margin_nm:
+        points += [(x_nm + margin_nm * math.cos(a), y_nm + margin_nm * math.sin(a))
+                   for a in (i * math.tau / 8 for i in range(8))]
+    return all(is_sea(*local_to_world(data, *point)) for point in points)
+
+
+def keep_contacts_at_sea(data):
+    """Przenosi na najbliższą wodę kontakty, które wypadły na lądzie (inny port, starszy zapis)."""
+    for contact in data.sonar_contacts:
+        if contact.get("sunk") or _at_sea(data, contact["x_nm"], contact["y_nm"]):
+            continue
+        # Najpierw ta sama odległość od portu w innym kierunku (trudność misji się nie zmienia),
+        # potem coraz dalej od pierwotnego miejsca; w fiordach wystarcza jakakolwiek woda.
+        distance, bearing = math.hypot(contact["x_nm"], contact["y_nm"]), math.atan2(contact["y_nm"], contact["x_nm"])
+        options = [(distance * math.cos(bearing + turn), distance * math.sin(bearing + turn))
+                   for i in range(1, 13) for turn in (i * math.pi / 12, -i * math.pi / 12)]
+        options += [(contact["x_nm"] + radius * math.cos(i * math.tau / 24),
+                    contact["y_nm"] + radius * math.sin(i * math.tau / 24))
+                   for radius in range(1, 61) for i in range(24)]
+        others = [(item["x_nm"], item["y_nm"]) for item in data.sonar_contacts if item is not contact]
+        options = [point for point in options if math.hypot(*point) > 3.0
+                   and all(math.dist(point, other) > 1.0 for other in others)]
+        spot = next((p for p in options if _at_sea(data, *p, 2.0)), None) or next(
+            (p for p in options if _at_sea(data, *p)), None)
+        if spot:
+            contact["x_nm"], contact["y_nm"] = spot
+
+
+def course_clear_of_land(data, contact):
+    """Kurs [°] najbliższy obecnemu, na którym w ciągu 2 Mm nie ma lądu.
+
+    None — obecny kurs jest dobry; -1 — nie ma dokąd płynąć.
+    """
+    def clear(course, probes):
+        angle = math.radians(course)
+        return all(_at_sea(data, contact["x_nm"] + math.cos(angle) * d, contact["y_nm"] - math.sin(angle) * d)
+                   for d in probes)
+
+    offsets = [sign * angle for angle in range(20, 181, 20) for sign in (1, -1)]
+    for probes in ((0.1, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0), (0.1, 0.2, 0.3, 0.45, 0.6)):  # w ciasnej zatoce wystarczy bliższy zapas
+        if clear(contact["course"], probes):
+            return None
+        for offset in offsets:
+            if clear(contact["course"] + offset, probes):
+                return (contact["course"] + offset) % 360.0
+    return -1.0
+
+
+def world_to_local(data, latitude, longitude):
+    """Odwrotność local_to_world; dokładna w obrębie akwenu wokół okrętu."""
+    delta = (longitude - data.world_longitude + 180.0) % 360.0 - 180.0
+    cosine = math.cos(math.radians((latitude + data.world_latitude) / 2))
+    return data.position_x_nm + delta * 60.0 * cosine, data.position_y_nm + (latitude - data.world_latitude) * 60.0
+
+
+def dock_at(data, port):
+    """Czyni port nowym początkiem układu lokalnego, zachowując położenie reszty świata."""
+    x, y = world_to_local(data, *port_position(port))
+    for group in (data.sonar_contacts, data.active_torpedoes, data.campaign_state.get("minefields", []),
+                  data.campaign_state.get("intel_reports", [])):
+        for item in group:
+            item["x_nm"] -= x
+            item["y_nm"] -= y
+            if "last_x_nm" in item:
+                item["last_x_nm"] -= x
+                item["last_y_nm"] -= y
+    state = data.campaign_state
+    state["area_x_nm"] = float(state.get("area_x_nm", 0.0)) - x
+    state["area_y_nm"] = float(state.get("area_y_nm", 0.0)) - y
+    data.position_x_nm -= x
+    data.position_y_nm -= y
+    data.waypoint_x_nm = data.waypoint_y_nm = None
+    data.current_port = port
+
+
+def nearby_port(data, radius_nm=0.4):
+    """Port, do którego właśnie wpłynięto, inny niż bieżący początek układu."""
+    for name, (latitude, longitude, _country) in PORTS.items():
+        if name == data.current_port or abs(latitude - data.world_latitude) > 0.05:
+            continue
+        if distance_and_bearing(data.world_latitude, data.world_longitude, latitude, longitude)[0] <= radius_nm:
+            return name
+    return None
 
 
 def port_position(name):
@@ -210,6 +469,34 @@ def distance_and_bearing(lat1, lon1, lat2, lon2):
     x = math.cos(p1) * math.sin(p2) - math.sin(p1) * math.cos(p2) * math.cos(dlon)
     bearing = math.degrees(math.atan2(y, x)) % 360.0
     return distance, bearing
+
+
+def within_port_safe_zone(data, radius_nm=1.5):
+    """Czy okręt znajduje się w osłonie dowolnego znanego portu lub bazy.
+
+    W odróżnieniu od port_distance(), ta funkcja używa współrzędnych globalnych,
+    więc działa także w Scapa Flow po wypłynięciu z Gdyni. Stary zapis bez
+    geolokacji zachowuje dotychczasową ochronę wokół lokalnego początku akwenu.
+    """
+    try:
+        latitude = float(getattr(data, "world_latitude", None))
+        longitude = float(getattr(data, "world_longitude", None))
+        radius = float(radius_nm)
+    except (TypeError, ValueError, OverflowError):
+        return math.hypot(float(data.position_x_nm), float(data.position_y_nm)) <= radius_nm
+    if not all(math.isfinite(value) for value in (latitude, longitude, radius)) or radius < 0:
+        return False
+    return any(
+        distance_and_bearing(latitude, longitude, port_lat, port_lon)[0] <= radius
+        for port_lat, port_lon, _country in PORTS.values()
+    )
+
+
+def rhumb_bearing(lat1, lon1, lat2, lon2):
+    """Stały kurs do celu: prosta na mapie Merkatora, ta sama, którą sprawdza sea_route."""
+    (x1, y1), (x2, y2) = mercator(lat1, lon1), mercator(lat2, lon2)
+    dx = (x2 - x1 + 0.5) % 1.0 - 0.5
+    return math.degrees(math.atan2(dx, y2 - y1)) % 360.0
 
 
 def advance_position(latitude, longitude, heading_degrees, distance_nm):

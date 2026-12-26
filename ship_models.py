@@ -173,7 +173,7 @@ def submarine(boat_type="Orzeł"):
     fx = -0.68 * size
     m.quad((fx, 1.22, 0), (fx - .30, 1.22, .02), (fx - .30, 1.31, .02), (fx, 1.31, 0), WHITE)
     m.quad((fx, 1.13, 0), (fx - .30, 1.13, .02), (fx - .30, 1.22, .02), (fx, 1.22, 0), (0.80, 0.08, 0.12))
-    m.gun(1.35, top, size=0.95)
+    # Działo pokładowe jest osobnym modelem, aby lufa mogła obracać się i podnosić.
     # Lina antenowa, relingi i pachoły.
     m.cylinder((4.2, .40, 0), (0.55, .95, 0), .006, BLACK, segments=4)
     m.cylinder((-3.9, .32, 0), (-0.5, .95, 0), .006, BLACK, segments=4)
@@ -198,6 +198,39 @@ def submarine(boat_type="Orzeł"):
     return m.data
 
 
+def deck_gun_base():
+    """Nieruchomy cokół działa pokładowego."""
+    mesh = Mesh()
+    mesh.cylinder((0.0, 0.0, 0.0), (0.0, 0.123, 0.0), 0.156, GREY, segments=18)
+    mesh.cylinder((0.0, 0.123, 0.0), (0.0, 0.171, 0.0), 0.102, DARK, segments=18)
+    mesh.box(-0.055, 0.065, 0.13, 0.21, -0.10, 0.10, GREY, 0.015)
+    return mesh.data
+
+
+def deck_gun_barrel():
+    """Obracana i podnoszona lufa działa; początek geometrii to oś łożyska."""
+    mesh = Mesh()
+    mesh.box(-0.075, 0.10, -0.055, 0.055, -0.09, 0.09, GREY, 0.015)
+    mesh.cylinder((0.0, 0.0, 0.0), (0.523, 0.0, 0.0), 0.042, DARK, segments=12)
+    mesh.cylinder((0.505, 0.0, 0.0), (0.535, 0.0, 0.0), 0.048, LIGHT, segments=14)
+    return mesh.data
+
+
+def deck_gun():
+    """Pełna geometria dla testów i narzędzi; renderer używa oddzielnych części."""
+    return deck_gun_base() + deck_gun_barrel()
+
+
+def deck_gun_flash():
+    """Krótki, przestrzenny błysk wylotowy działa."""
+    mesh = Mesh()
+    mesh.cylinder((0.53, 0.0, 0.0), (0.70, 0.0, 0.0), 0.040,
+                  (0.95, 0.66, 0.22), segments=16)
+    mesh.cylinder((0.53, 0.0, 0.0), (0.62, 0.0, 0.0), 0.023,
+                  (1.0, 0.91, 0.62), segments=16)
+    return mesh.data
+
+
 def _ship_hull(mesh, length, beam, draught, freeboard, color):
     """Kadłub nawodny z wychyloną dziobnicą; zwraca wysokość pokładu."""
     rings = []
@@ -216,6 +249,39 @@ def _ship_hull(mesh, length, beam, draught, freeboard, color):
     for a, b in zip(rings, rings[1:]):
         mesh.quad(a[0], b[0], b[-1], a[-1], (0.36, 0.30, 0.24))
 
+
+
+def aircraft():
+    """Dwusilnikowy samolot patrolowy; dziób wskazuje +X, skrzydła biegną w osi Z."""
+    m = Mesh()
+    body = (0.30, 0.34, 0.34)
+    wing = (0.38, 0.42, 0.39)
+    dark = (0.12, 0.15, 0.16)
+    canopy = (0.10, 0.17, 0.20)
+
+    # Kadłub z wydłużonym nosem i wyraźnym ogonem.
+    m.box(-0.88, 0.82, -0.07, 0.10, -0.13, 0.13, body, 0.045)
+    m.box(0.29, 0.55, 0.095, 0.205, -0.078, 0.078, canopy, 0.025)
+    m.box(0.59, 0.78, 0.005, 0.075, -0.045, 0.045, body, 0.018)
+
+    # Duże skrzydło główne, usterzenie poziome i pionowy statecznik.
+    m.box(-0.34, 0.25, -0.015, 0.055, -1.82, 1.82, wing, 0.03)
+    m.box(-0.80, -0.48, 0.015, 0.075, -0.57, 0.57, wing, 0.025)
+    m.box(-0.82, -0.49, 0.035, 0.42, -0.065, 0.065, body, 0.018)
+
+    # Dwie gondole silnikowe i widoczne śmigła pod skrzydłami.
+    for side in (-1, 1):
+        z = side * 0.72
+        m.cylinder((-0.25, 0.025, z), (0.19, 0.025, z), 0.095, dark, segments=12)
+        m.cylinder((0.19, 0.025, z), (0.25, 0.025, z), 0.060, body, segments=10)
+        m.box(0.255, 0.285, -0.16, 0.16, z - 0.018, z + 0.018, dark, 0.004)
+        m.box(0.255, 0.285, -0.018, 0.018, z - 0.16, z + 0.16, dark, 0.004)
+        m.box(-0.04, 0.05, -0.12, -0.035, z - 0.12, z + 0.12, body, 0.012)
+
+    # Antena grzbietowa i osłona dziobowa.
+    m.cylinder((-0.52, 0.10, 0.0), (-0.68, 0.34, 0.0), 0.009, dark, segments=5)
+    m.cylinder((0.74, 0.025, 0.0), (0.82, 0.025, 0.0), 0.045, dark, segments=10)
+    return m.data
 
 def merchant():
     """Parowiec handlowy, ok. 115 m."""

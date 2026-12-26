@@ -12,8 +12,11 @@ except ModuleNotFoundError:
 from game_core import GameData, current_max_speed
 from combat_ai import mission_status, objective_text
 from save_system import from_dict, to_dict
+from ship_commands import execute
 from campaign_management import (
     advance_crew,
+    advance_side_mission,
+    MISSIONS,
     buy_supply,
     choose_mission,
     crew_members,
@@ -37,6 +40,32 @@ class CampaignManagementTests(unittest.TestCase):
         data.captain = "Jan Grudziński"
         ensure_campaign_data(data)
         return data
+
+    def test_depth_command_changes_target_in_one_metre_steps(self):
+        data = self.make_game()
+        data.ballast_level = 0.0
+        ok, message = execute(data, "depth_step", 1)
+        self.assertTrue(ok)
+        self.assertAlmostEqual(data.ballast_level * 2.0, 1.0)
+        self.assertIn("krok 1 m", message)
+        ok, _ = execute(data, "depth_step", -1)
+        self.assertTrue(ok)
+        self.assertAlmostEqual(data.ballast_level * 2.0, 0.0)
+
+    def test_side_patrol_objective_requires_ten_minutes_and_return(self):
+        data = self.make_game()
+        choose_mission(data, "patrol")
+        data.position_x_nm = 2.0
+        data.depth = 30.0
+        advance_side_mission(data, 600.0)
+        self.assertFalse(data.campaign_state["side_mission"]["completed"])
+        data.position_x_nm = 0.0
+        data.depth = 0.0
+        advance_side_mission(data, 1.0)
+        self.assertTrue(data.campaign_state["side_mission"]["completed"])
+        before = data.money
+        record_mission(data, "WON")
+        self.assertEqual(data.money - before, MISSIONS["patrol"]["reward"] + 400)
 
     def test_initial_roster_respects_ship_complement(self):
         data = self.make_game()

@@ -20,6 +20,7 @@ class SaveSystemTests(unittest.TestCase):
         data.torpedos_in_magazine = 13
         set_engine_state(data, True)
         data.speed_level = 3
+        data.reverse_gear = True
         data.waypoint_x_nm = 18.0
         data.waypoint_y_nm = -7.5
         data.autopilot = True
@@ -54,6 +55,7 @@ class SaveSystemTests(unittest.TestCase):
         self.assertEqual(restored.heading_degrees, 5)
         self.assertEqual(restored.torpedos_in_magazine, 13)
         self.assertEqual(restored.speed_level, 3)
+        self.assertTrue(restored.reverse_gear)
         self.assertEqual(restored.waypoint_x_nm, 18.0)
         self.assertEqual(restored.waypoint_y_nm, -7.5)
         self.assertTrue(restored.autopilot)
@@ -114,6 +116,12 @@ class SaveSystemTests(unittest.TestCase):
     def test_rejects_incomplete_waypoint(self):
         payload = to_dict(self.make_game())
         payload['waypoint_y_nm'] = None
+        with self.assertRaises(SaveError):
+            from_dict(payload)
+
+    def test_rejects_non_boolean_reverse_gear(self):
+        payload = to_dict(self.make_game())
+        payload["reverse_gear"] = "reverse"
         with self.assertRaises(SaveError):
             from_dict(payload)
 

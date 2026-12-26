@@ -11,8 +11,10 @@ from game_core import GameData, SHIPS, DEFAULT_INTERIOR_SYSTEMS
 from historical_data import commander_matches_boat
 
 SAVE_VERSION = 1
-DEFAULT_SAVE_PATH = Path("saves/autosave.json")
+# Zapis leży obok gry, niezależnie od katalogu, z którego ją uruchomiono.
+DEFAULT_SAVE_PATH = Path(__file__).resolve().parent / "saves" / "autosave.json"
 MAX_CAPTAIN_LENGTH = 80
+MAX_ROUTE_POINTS = 200
 ALLOWED_DIFFICULTIES = {"Easy", "Normal", "Hard"}
 
 
@@ -30,6 +32,79 @@ def _finite_number(value: Any, field: str) -> float:
     if not math.isfinite(result):
         raise SaveError(f"Nieprawidłowa wartość liczbowa: {field}")
     return result
+
+
+def _without_non_finite(value: Any) -> Any:
+    """Usuwa NaN i nieskończoności, które json.loads akceptuje w starych plikach."""
+    if isinstance(value, dict):
+        return {str(key): _without_non_finite(item) for key, item in value.items()
+                if not (isinstance(item, float) and not math.isfinite(item))}
+    if isinstance(value, list):
+        return [_without_non_finite(item) for item in value
+                if not (isinstance(item, float) and not math.isfinite(item))]
+    return value
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _clean_campaign_state(raw: dict) -> dict:
+    """Odrzuca uszkodzone fragmenty kampanii; brakujące pola uzupełniają moduły gry."""
+    state = _without_non_finite(raw)
+    for key in ("world", "calendar", "supplies", "maintenance", "ship_inventory"):
+        if key in state and not isinstance(state[key], dict):
+            del state[key]
+
+    world = state.get("world")
+    if world is not None:
+        texts = {"weather", "day_phase", "active_watch"}
+        for key in list(world):
+            if key == "journal":
+                valid = isinstance(world[key], list)
+            elif key in texts:
+                valid = isinstance(world[key], str)
+            else:
+                valid = _is_number(world[key])
+            if not valid:
+                del world[key]
+        world["journal"] = [entry for entry in world.get("journal", [])
+                            if isinstance(entry, dict) and _is_number(entry.get("minute", 0))]
+
+    route = state.get("navigation_route", [])
+    route = [point for point in route if isinstance(point, dict)
+             and _is_number(point.get("latitude")) and _is_number(point.get("longitude"))
+             and -90 <= point["latitude"] <= 90 and -180 <= point["longitude"] <= 180
+             ] if isinstance(route, list) else []
+    state["navigation_route"] = route[:MAX_ROUTE_POINTS]
+    index = state.get("navigation_route_index", 0)
+    if not isinstance(index, int) or isinstance(index, bool) or not 0 <= index < max(1, len(route)):
+        index = 0
+    state["navigation_route_index"] = index
+
+    mines = state.get("minefields", [])
+    state["minefields"] = [mine for mine in mines if isinstance(mine, dict)
+                           and _is_number(mine.get("x_nm")) and _is_number(mine.get("y_nm"))
+                           and _is_number(mine.get("age_seconds", 0))
+                           ] if isinstance(mines, list) else []
+    for key in ("area_x_nm", "area_y_nm"):
+        if key in state and not _is_number(state[key]):
+            del state[key]
+    for key in ("mine_inventory", "mines_laid"):
+        if key in state:
+            if _is_number(state[key]):
+                state[key] = max(0, int(state[key]))
+            else:
+                del state[key]
+    reports = state.get("intel_reports", [])
+    state["intel_reports"] = [item for item in reports if isinstance(item, dict)
+                              and _is_number(item.get("x_nm")) and _is_number(item.get("y_nm"))
+                              and _is_number(item.get("minute")) and isinstance(item.get("text"), str)
+                              ] if isinstance(reports, list) else []
+    history = state.get("mission_history", [])
+    state["mission_history"] = [item for item in history if isinstance(item, dict)
+                                ] if isinstance(history, list) else []
+    return state
 
 
 def to_dict(data: GameData) -> dict[str, Any]:
@@ -58,6 +133,7 @@ def to_dict(data: GameData) -> dict[str, Any]:
         "heading_degrees": float(data.heading_degrees),
         "game_minutes": float(data.game_minutes),
         "speed_level": int(data.speed_level),
+        "reverse_gear": bool(getattr(data, "reverse_gear", False)),
         "waypoint_x_nm": data.waypoint_x_nm,
         "waypoint_y_nm": data.waypoint_y_nm,
         "autopilot": bool(data.autopilot),
@@ -136,11 +212,13 @@ def from_dict(payload: Any) -> GameData:
     data.starting_port = port
     data.difficulty = difficulty
     data.money = money
-    data.crew = crew
+    data.crew = _without_non_finite(crew)
     campaign_state = payload.get("campaign_state", {})
     if not isinstance(campaign_state, dict):
         raise SaveError("Nieprawidłowy stan kampanii.")
-    data.campaign_state = campaign_state
+    # Pusty stan oznacza zapis sprzed systemu kampanii i musi pozostać pusty:
+    # po tym GameView rozpoznaje starszą kampanię.
+    data.campaign_state = _clean_campaign_state(campaign_state) if campaign_state else {}
     data.depth = max(0.0, _finite_number(payload.get("depth", 0), "depth"))
     data.torpedos_in_magazine = torpedoes
     from world_map import PORTS
@@ -171,6 +249,10 @@ def from_dict(payload: Any) -> GameData:
     data.heading_degrees = _finite_number(payload.get("heading_degrees", 0), "heading_degrees") % 360.0
     data.game_minutes = max(0.0, _finite_number(payload.get("game_minutes", 0), "game_minutes"))
     data.speed_level = speed_level
+    reverse_gear = payload.get("reverse_gear", False)
+    if not isinstance(reverse_gear, bool):
+        raise SaveError("Nieprawidłowy bieg napędu.")
+    data.reverse_gear = reverse_gear
     waypoint_x = payload.get("waypoint_x_nm")
     waypoint_y = payload.get("waypoint_y_nm")
     if (waypoint_x is None) != (waypoint_y is None):
@@ -183,6 +265,7 @@ def from_dict(payload: Any) -> GameData:
         raise SaveError("Nieprawidłowy stan autopilota.")
     data.autopilot = autopilot and (
         data.waypoint_x_nm is not None or data.world_waypoint_port is not None
+        or bool(data.campaign_state.get("navigation_route"))
     )
     data.interior_systems = clean_systems
     for field in ("fuel_percent", "battery_percent", "oxygen_percent",
@@ -236,6 +319,11 @@ def from_dict(payload: Any) -> GameData:
         sunk = contact.get("sunk", False)
         if not isinstance(sunk, bool):
             raise SaveError("Nieprawidłowy stan zatopienia kontaktu.")
+        clean["identified"] = contact.get("identified") is True
+        clean["discovered"] = contact.get("discovered") is True or detected
+        for field in ("range_nm", "bearing"):
+            if field in contact:
+                clean[field] = max(0.0, _finite_number(contact[field], f"sonar_contacts.{field}"))
         for field in ("alert_seconds", "cooldown_seconds", "sunk_seconds", "patrol_speed",
                       "last_x_nm", "last_y_nm"):
             if field in contact:

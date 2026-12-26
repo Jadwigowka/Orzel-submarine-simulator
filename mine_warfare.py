@@ -1,14 +1,18 @@
 """Prosta symulacja min morskich stawianych przez okręt podwodny."""
 import math
 
-DEFAULT_MINE_STOCK = 8
+from game_core import sink_contact
+from ship_inventory import MINES, consume_item, ensure_inventory
+
+MAX_MINES = 20
 MINE_TRIGGER_RADIUS_NM = 0.22
 MINE_DAMAGE = 100.0
 
 
 def ensure_mine_inventory(data):
     state = data.campaign_state.setdefault("minefields", [])
-    data.campaign_state.setdefault("mine_inventory", DEFAULT_MINE_STOCK)
+    if "mine_inventory" not in data.campaign_state:
+        ensure_inventory(data)
     data.campaign_state.setdefault("mines_laid", 0)
     if not isinstance(state, list):
         data.campaign_state["minefields"] = []
@@ -36,7 +40,7 @@ def deploy_minefield(data):
         "age_seconds": 0.0,
     }
     data.campaign_state["minefields"].append(mine)
-    data.campaign_state["mine_inventory"] -= 1
+    consume_item(data, MINES)
     data.campaign_state["mines_laid"] += 1
     return True, f"Postawiono minę morską. Pozostało: {data.campaign_state['mine_inventory']}."
 
@@ -64,7 +68,7 @@ def advance_minefields(data, delta_seconds):
                     0.0, float(contact.get("hull_percent", 100.0)) - MINE_DAMAGE
                 )
                 if contact["hull_percent"] <= 0:
-                    contact["sunk"] = True
+                    sink_contact(data, contact)
                 mine["triggered"] = True
                 mine["triggered_by"] = contact.get("id")
                 data.combat_events.append({
@@ -72,5 +76,6 @@ def advance_minefields(data, delta_seconds):
                     "x_nm": mine["x_nm"],
                     "y_nm": mine["y_nm"],
                     "target_id": contact.get("id"),
+                    "sunk": bool(contact.get("sunk")),
                 })
                 break

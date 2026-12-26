@@ -34,11 +34,11 @@ vec3 sky_color(vec3 ray) {
     return color + vec3(1.0, 0.82, 0.58) * pow(max(dot(ray, normalize(SUN)), 0.0), 350.0) * sun_strength;
 }
 vec3 with_fog(vec3 color, vec3 world) {
-    float fog_range = underwater > 0.5 ? 42.0 : max(85.0, visibility_nm * 195.0 * 0.72);
+    float fog_range = underwater > 0.5 ? 42.0 : max(260.0, visibility_nm * 195.0 * 1.20);
     float d = distance(eye, world) / fog_range;
     vec3 ray = normalize(world - eye);
     vec3 fog_color = sky_color(vec3(ray.x, max(ray.y, 0.0), ray.z) * 0.999);
-    return mix(fog_color, color, exp(-d * d * 1.45));
+    return mix(fog_color, color, exp(-d * d * 0.85));
 }
 """
 
@@ -157,6 +157,9 @@ EFFECTS = {  # czas trwania [s], wysokość, barwa
     "SHELL": (2.0, 3.0, (0.85, 0.92, 0.95)),
     "DEPTH_CHARGE": (3.5, 7.0, (0.80, 0.90, 0.94)),
     "TORPEDO_HIT": (4.0, 9.0, (1.0, 0.62, 0.25)),
+    "GUN_HIT": (2.0, 4.0, (1.0, 0.70, 0.35)),
+    "MINE_HIT": (4.0, 10.0, (0.95, 0.80, 0.55)),
+    "AIR_ATTACK": (3.0, 6.0, (0.85, 0.90, 0.92)),
 }
 
 
@@ -169,6 +172,7 @@ class Submarine3DRenderer:
 
     def __init__(self, window, boat_type="Orzeł", port_name="Gdynia"):
         self.window = window
+        self.boat_type = boat_type
         self.ctx = window.ctx
         self.program = self.ctx.program(vertex_shader=MODEL_VERTEX, fragment_shader=MODEL_FRAGMENT)
         self.sea_program = self.ctx.program(vertex_shader=SEA_VERTEX, fragment_shader=SEA_FRAGMENT)
@@ -176,7 +180,12 @@ class Submarine3DRenderer:
         self.models = {
             name: self._geometry(data, "3f 3f 3f", ["in_position", "in_color", "in_normal"])
             for name, data in (
-                ("boat", ship_models.submarine(boat_type)), ("MERCHANT", ship_models.merchant()),
+                ("boat", ship_models.submarine(boat_type)),
+                ("deck_gun_base", ship_models.deck_gun_base()),
+                ("deck_gun_barrel", ship_models.deck_gun_barrel()),
+                ("deck_gun_flash", ship_models.deck_gun_flash()),
+                ("AIRCRAFT", ship_models.aircraft()),
+                ("MERCHANT", ship_models.merchant()),
                 ("ESCORT", ship_models.escort()), ("torpedo", ship_models.torpedo()),
                 ("wake", ship_models.wake()), ("buoy", ship_models.buoy()),
                 ("splash", ship_models.splash()), ("puff", ship_models.puff()),
@@ -219,6 +228,9 @@ class Submarine3DRenderer:
         return x_nm * UNITS_PER_NM, -y_nm * UNITS_PER_NM
 
     def add_effect(self, kind, x_nm, y_nm):
+        # Nieznane zdarzenie nie może przerwać gry; po prostu nie ma efektu.
+        if kind not in EFFECTS:
+            return
         self.effects.append([kind, 0.0, *self.to_scene(x_nm, y_nm)])
 
     def update(self, delta_time):
@@ -273,18 +285,55 @@ class Submarine3DRenderer:
                         size=(radius + age * radius * 2,) * 3, tint=(shade, shade, shade, 0.45 * (1 - age)))
 
     def draw(self, depth_m=0.0, position=(0.0, 0.0), heading=0.0, contacts=(), torpedoes=(), moving=True,
-             periscope=False, periscope_yaw=0.0, periscope_pitch=0.0, periscope_fov=18.0,
-             weather="clear", day_phase="day", visibility_nm=18.0, sea_state=1):
+             aircraft=(), periscope=False, periscope_yaw=0.0, periscope_pitch=0.0, periscope_fov=18.0,
+             weather="clear", daylight=1.0, visibility_nm=18.0, sea_state=1, deck_camera=None,
+             gun_bearing_degrees=0.0, gun_elevation_degrees=15.0, gun_flash=0.0):
         """position w Mm na mapie, heading w stopniach świata mapy."""
         x, z = self.to_scene(*position)
         angle = -math.radians(heading)
         boat_y = -min(max(float(depth_m), 0.0) / ship_models.METERS_PER_UNIT, 14.0)
 
         if periscope:
-            look_angle = angle + math.radians(periscope_yaw)
+            # Głowica wystaje kilka metrów nad wodę, niezależnie od zanurzenia do 12 m.
             forward = periscope_direction(heading, periscope_yaw, periscope_pitch)
-            eye = [x + math.cos(look_angle) * 0.55, 2.35,
-                   z + math.sin(look_angle) * 0.55]
+            eye = [x, 0.55, z]
+        elif deck_camera is not None:
+            # Kamera pierwszoosobowa jest osadzona na modelu zewnętrznym okrętu.
+            # Wnętrze ma długość ok. 29.6 jednostki, model zewnętrzny ok. 8.85.
+            model_length = ship_models.BOAT_LENGTH_M.get(
+                str(getattr(self, "boat_type", "Orzeł")), 84.0
+            ) / ship_models.METERS_PER_UNIT
+            deck_scale = model_length / 29.6
+            local_position = deck_camera.get("position", (0.0, 1.95, 0.0))
+            local_x_position = float(local_position[0])
+            local_y_position = float(local_position[1])
+            local_z_position = float(local_position[2])
+            gun_recoil = max(0.0, min(0.24, float(deck_camera.get("gun_recoil", 0.0))))
+            if gun_recoil > 0.0:
+                kick = gun_recoil * 1.6
+                local_x_position -= math.cos(float(deck_camera.get("yaw", 0.0))) * kick
+                local_z_position -= math.sin(float(deck_camera.get("yaw", 0.0))) * kick
+                local_y_position += gun_recoil * 0.45
+            local_x = local_x_position * deck_scale
+            local_z = local_z_position * deck_scale
+            cosine, sine = math.cos(angle), math.sin(angle)
+            eye = [
+                x + local_x * cosine + local_z * sine,
+                boat_y + local_y_position * deck_scale,
+                z - local_x * sine + local_z * cosine,
+            ]
+            yaw = float(deck_camera.get("yaw", 0.0))
+            pitch = max(-1.25, min(1.25, float(deck_camera.get("pitch", 0.0))))
+            local_forward = (
+                math.cos(yaw) * math.cos(pitch),
+                math.sin(pitch),
+                math.sin(yaw) * math.cos(pitch),
+            )
+            forward = (
+                local_forward[0] * cosine + local_forward[2] * sine,
+                local_forward[1],
+                -local_forward[0] * sine + local_forward[2] * cosine,
+            )
         else:
             target = (x, boat_y + 0.35, z)
             camera_yaw = self.yaw + angle
@@ -307,7 +356,11 @@ class Submarine3DRenderer:
         if not width or not height:
             width, height = self.window.get_size()
         aspect = max(0.1, width / max(1, height))
-        active_fov = max(6.0, min(28.0, float(periscope_fov))) if periscope else FOV
+        active_fov = (
+            max(6.0, min(28.0, float(periscope_fov))) if periscope else
+            (82.0 if deck_camera is not None and deck_camera.get("running", False) else
+             74.0 if deck_camera is not None else FOV)
+        )
         tan_y = math.tan(math.radians(active_fov) / 2)
         self.camera = (eye, forward, right, up, tan_y * aspect, tan_y)
         projector = arcade.camera.PerspectiveProjector(
@@ -319,7 +372,7 @@ class Submarine3DRenderer:
         under = 1.0 if eye[1] < 0 else 0.0
         weather_codes = {"clear": 0.0, "cloudy": 1.0, "rain": 2.0, "fog": 3.0, "storm": 4.0}
         weather_mode = weather_codes.get(str(weather).lower(), 0.0)
-        daylight = 1.0 if str(day_phase).lower() == "day" else 0.12
+        daylight = 0.12 + 0.88 * max(0.0, min(1.0, float(daylight)))
         visibility_nm = max(0.5, min(30.0, float(visibility_nm)))
         for program in (self.program, self.sea_program, self.sky_program):
             program["underwater"] = under
@@ -349,13 +402,53 @@ class Submarine3DRenderer:
                 if not periscope:
                     bob = math.sin(self.time * 0.8) * 0.02 if depth_m <= 1 else 0.0
                     self._model("boat", x, boat_y + bob, z, angle, math.sin(self.time * 0.6) * 0.006)
+                    # Działo jest osobnym modelem: jego obrót i elewacja odpowiadają
+                    # rzeczywistemu stanowi mechanizmu, również z kamery pokładowej.
+                    boat_length_m = ship_models.BOAT_LENGTH_M.get(
+                        str(getattr(self, "boat_type", "Orzeł")), 84.0
+                    )
+                    boat_scale = boat_length_m / 84.0
+                    deck_scale = (boat_length_m / ship_models.METERS_PER_UNIT) / 29.6
+                    # Oś deck-model x=8.70 odpowiada temu punktowi na zewnętrznym kadłubie.
+                    local_gun_x = 8.70 * deck_scale
+                    gun_x = x + local_gun_x * math.cos(angle)
+                    gun_z = z - local_gun_x * math.sin(angle)
+                    gun_y = boat_y + 0.305 * boat_scale + bob
+                    gun_heading = angle - math.radians(float(gun_bearing_degrees))
+                    gun_pitch = math.radians(max(0.0, min(45.0, float(gun_elevation_degrees))))
+                    gun_size = (boat_scale, boat_scale, boat_scale)
+                    # Cokół pozostaje pionowy; osobno obracamy i podnosimy lufę.
+                    self._model("deck_gun_base", gun_x, gun_y, gun_z, angle, 0.0,
+                                size=gun_size)
+                    barrel_y = gun_y + 0.171 * boat_scale
+                    self._model("deck_gun_barrel", gun_x, barrel_y, gun_z,
+                                gun_heading, gun_pitch, size=gun_size)
+                    flash = max(0.0, min(0.24, float(gun_flash)))
+                    if flash > 0.01:
+                        intensity = min(1.0, flash / 0.18)
+                        flash_scale = boat_scale * (0.50 + 0.65 * intensity)
+                        self._model(
+                            "deck_gun_flash", gun_x, barrel_y, gun_z,
+                            gun_heading, gun_pitch,
+                            size=(flash_scale, flash_scale, flash_scale),
+                            tint=(1.0, 0.72 + 0.24 * intensity, 0.42 + 0.38 * intensity, 1.0),
+                        )
                 self._draw_buoys(x, z)
                 # Woda jest półprzezroczysta, więc rysujemy ją po obiektach stałych.
                 self.sea.render(self.sea_program)
                 if depth_m < 2 and moving and not periscope:
                     self._model("wake", x, 0.0, z, angle)
                 for contact in contacts:
+                    if not (contact.get("detected") or contact.get("friendly")
+                            or str(contact.get("faction", "")).upper() in {"ALLIED", "FRIENDLY"}):
+                        continue
                     self._draw_contact(contact, (x, z))
+                if not periscope or eye[1] >= 0.0:
+                    for plane in aircraft:
+                        ax, az = self.to_scene(plane.get("x_nm", 0.0), plane.get("y_nm", 0.0))
+                        altitude = max(3.0, min(18.0, float(plane.get("altitude", 8.0))))
+                        course = -math.radians(float(plane.get("course", 0.0)))
+                        self._model("AIRCRAFT", ax, altitude, az, course, size=(0.96, 0.92, 0.96))
                 for torpedo in torpedoes:
                     tx, tz = self.to_scene(torpedo["x_nm"], torpedo["y_nm"])
                     self._model("torpedo", tx, 0.0, tz, -math.radians(torpedo["course"]))

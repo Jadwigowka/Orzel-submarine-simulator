@@ -1,0 +1,212 @@
+"""Rozkazy wydawane okrętowi, niezależne od okna, klawiszy i widoku.
+
+Klawiatura, stanowiska we wnętrzu i (w przyszłości) gracze sieciowi wydają te
+same rozkazy przez execute(). Każdy zwraca (powodzenie, komunikat). Dzięki temu
+stanowisko nie może robić czegoś innego niż skrót klawiszowy.
+"""
+from __future__ import annotations
+
+from campaign_management import field_repair, treat_crew
+from game_core import (GameData, fire_deck_gun, fire_torpedo, fire_torpedo_straight, select_sonar_target, set_engine_state,
+                       set_propulsion_mode, set_sonar_mode, trigger_active_sonar)
+from mine_warfare import deploy_minefield
+from world_map import PORTS
+from ship_inventory import equip_vis, fire_vis, holster_weapon, reload_vis
+
+DEPTH_STEP_METERS = 1.0
+
+
+def _engines_running(data: GameData) -> bool:
+    return data.interior_systems.get("engines") == "PRACUJĄ"
+
+
+def _engine_toggle(data, _):
+    running = not _engines_running(data)
+    set_engine_state(data, running)
+    if not running:
+        data.autopilot = False
+    return True, "Silniki uruchomione." if running else "Silniki zatrzymane."
+
+
+def _reverse_toggle(data, _):
+    data.reverse_gear = not bool(getattr(data, "reverse_gear", False))
+    data.speed_level = 0
+    data.autopilot = False
+    return True, "BIEG WSTECZNY — telegraf od zera." if data.reverse_gear else "BIEG NAPRZÓD — telegraf od zera."
+
+
+def _propulsion_toggle(data, _):
+    wanted = not data.electric_motor
+    set_propulsion_mode(data, wanted)
+    return data.electric_motor == wanted, data.last_system_warning
+
+
+def _telegraph(data, level):
+    level = max(0, min(4, int(level)))
+    if level and not _engines_running(data):
+        data.speed_level = 0
+        return False, "SILNIKI ZATRZYMANE — uruchom je (G lub pulpit maszynowy)."
+    data.speed_level = level
+    return True, f"Telegraf maszynowy: {level}/4."
+
+
+def _telegraph_step(data, step):
+    return _telegraph(data, data.speed_level + int(step))
+
+
+def _depth_step(data, step):
+    # 1 punkt balastu odpowiada 2 m, więc 0,5 punktu daje dokładnie 1 m.
+    ballast_step = DEPTH_STEP_METERS / 2.0
+    data.ballast_level = max(0.0, min(100.0, data.ballast_level + ballast_step * int(step)))
+    return True, f"Zadane zanurzenie: {data.ballast_level * 2:.0f} m (krok {DEPTH_STEP_METERS:.0f} m)."
+
+
+def _sonar_toggle(data, _):
+    mode = "OFF" if data.sonar_mode == "PASSIVE" else "PASSIVE"
+    set_sonar_mode(data, mode)
+    return True, "SONAR PASYWNY WŁĄCZONY" if mode == "PASSIVE" else "SONAR WYŁĄCZONY"
+
+
+def _sonar_ping(data, _):
+    if trigger_active_sonar(data):
+        return True, "IMPULS AKTYWNEGO SONARU — OKRĘT MOŻE ZOSTAĆ WYKRYTY"
+    return False, data.last_system_warning
+
+
+def _target_next(data, _):
+    return select_sonar_target(data) is not None, data.last_torpedo_message
+
+
+def _tubes_arm(data, _):
+    systems = data.interior_systems
+    if systems["torpedoes"] == "UZBROJONE":
+        systems["torpedoes"] = "ZABEZPIECZONE"
+        return True, "Wyrzutnie zabezpieczone."
+    if data.torpedos_in_magazine <= 0:
+        return False, "Magazyn torped jest pusty. Nie można uzbroić wyrzutni."
+    systems["torpedoes"] = "UZBROJONE"
+    return True, "Wyrzutnie uzbrojone."
+
+
+def _torpedo_fire(data, launcher=None):
+    if data.interior_systems.get("torpedoes") != "UZBROJONE":
+        return False, "WYRZUTNIE ZABEZPIECZONE — uzbrój je (U)."
+    selected_contact = next(
+        (item for item in data.sonar_contacts
+         if item.get("id") == data.selected_target_id
+         and item.get("detected") and not item.get("sunk", False)),
+        None,
+    )
+    if selected_contact is None:
+        fired = fire_torpedo_straight(data, launcher_preference=launcher)
+    else:
+        fired = fire_torpedo(data, launcher_preference=launcher)
+    if data.torpedos_in_magazine <= 0:
+        data.interior_systems["torpedoes"] = "ZABEZPIECZONE"
+    return fired, data.last_torpedo_message
+
+
+def _gun_aim(data, step):
+    data.gun_bearing_degrees = max(-160.0, min(160.0, float(data.gun_bearing_degrees) + float(step)))
+    return True, f"Kąt obrotu działa: {data.gun_bearing_degrees:+.0f}°."
+
+
+def _gun_elevation(data, step):
+    data.gun_elevation_degrees = max(0.0, min(45.0, float(data.gun_elevation_degrees) + float(step)))
+    return True, f"Podniesienie lufy: {data.gun_elevation_degrees:.0f}°."
+
+
+def _gun_fire(data, _):
+    fired = fire_deck_gun(data)
+    if fired:
+        data.gun_flash = 0.24
+    return fired, data.last_torpedo_message
+
+
+def _periscope_toggle(data, _):
+    raised = data.interior_systems["periscope"] == "PODNIESIONY"
+    data.interior_systems["periscope"] = "SCHOWANY" if raised else "PODNIESIONY"
+    return True, "Peryskop schowany." if raised else "Peryskop podniesiony. P — spójrz przez okular."
+
+
+def _radio_toggle(data, _):
+    on = data.interior_systems["radio"] == "WŁĄCZONE"
+    if not on and float(data.campaign_state.get("maintenance", {}).get("Radiostacja", 100)) < 10:
+        return False, "Radiostacja uszkodzona — wymaga naprawy."
+    data.interior_systems["radio"] = "WYŁĄCZONE" if on else "WŁĄCZONE"
+    return True, "Radiostacja wyłączona." if on else "Radiostacja włączona — nasłuch meldunków wywiadu (do 12 m)."
+
+
+def _autopilot_toggle(data, _):
+    state = data.campaign_state
+    route = state.setdefault("navigation_route", [])
+    if data.autopilot:
+        data.autopilot = False
+        return True, "AUTOPILOT WYŁĄCZONY"
+    if not route and data.world_waypoint_port in PORTS:
+        latitude, longitude, _country = PORTS[data.world_waypoint_port]
+        route.append({"latitude": latitude, "longitude": longitude, "name": data.world_waypoint_port})
+        state["navigation_route_index"] = 0
+    if not route and data.waypoint_x_nm is None:
+        return False, "Dodaj punkty na mapie (M), aby wyznaczyć trasę."
+    if not _engines_running(data):
+        return False, "Autopilot wymaga uruchomionych silników (G)."
+    if getattr(data, "reverse_gear", False):
+        data.reverse_gear = False
+        data.speed_level = 0
+    data.autopilot = True
+    if data.speed_level == 0:
+        data.speed_level = 2
+    return True, "AUTOPILOT TRASY WŁĄCZONY"
+
+
+COMMANDS = {
+    "engine_toggle": _engine_toggle,
+    "propulsion_toggle": _propulsion_toggle,
+    "reverse_toggle": _reverse_toggle,
+    "telegraph": _telegraph,
+    "telegraph_step": _telegraph_step,
+    "depth_step": _depth_step,
+    "autopilot_toggle": _autopilot_toggle,
+    "sonar_toggle": _sonar_toggle,
+    "sonar_ping": _sonar_ping,
+    "target_next": _target_next,
+    "tubes_arm": _tubes_arm,
+    "torpedo_fire": _torpedo_fire,
+    "torpedo_fire_forward": lambda data, _: _torpedo_fire(data, "DZIÓB"),
+    "torpedo_fire_aft": lambda data, _: _torpedo_fire(data, "RUFA"),
+    "gun_aim": _gun_aim,
+    "gun_elevation": _gun_elevation,
+    "gun_fire": _gun_fire,
+    "periscope_toggle": _periscope_toggle,
+    "radio_toggle": _radio_toggle,
+    "mine_lay": lambda data, _: deploy_minefield(data),
+    "use_medkit": lambda data, _: treat_crew(data),
+    "use_repair_kit": lambda data, _: field_repair(data),
+    "equip_vis": lambda data, _: equip_vis(data),
+    "holster_weapon": lambda data, _: holster_weapon(data),
+    "reload_vis": lambda data, _: reload_vis(data),
+    "fire_vis": lambda data, _: fire_vis(data),
+}
+
+# Które stanowisko może wydać który rozkaz. Dowódca może wydać każdy.
+STATION_COMMANDS = {
+    "navigation": {"telegraph", "telegraph_step", "depth_step", "autopilot_toggle", "reverse_toggle"},
+    "engines": {"engine_toggle", "propulsion_toggle", "telegraph", "telegraph_step", "reverse_toggle"},
+    "sonar": {"sonar_toggle", "sonar_ping", "target_next"},
+    "torpedoes": {"tubes_arm", "torpedo_fire_forward", "target_next"},
+    "torpedoes_aft": {"tubes_arm", "torpedo_fire_aft", "target_next"},
+    "deck_gun": {"gun_aim", "gun_elevation", "gun_fire", "target_next"},
+    "periscope": {"periscope_toggle", "target_next", "torpedo_fire"},
+    "radio": {"radio_toggle"},
+    "mines": {"mine_lay"},
+    "weapons": {"use_medkit", "use_repair_kit", "equip_vis", "holster_weapon", "reload_vis", "fire_vis"},
+}
+
+
+def execute(data: GameData, command: str, value=None) -> tuple[bool, str]:
+    try:
+        handler = COMMANDS[command]
+    except KeyError as exc:
+        raise ValueError(f"Nieznany rozkaz: {command}") from exc
+    return handler(data, value)
