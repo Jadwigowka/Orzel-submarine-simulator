@@ -155,7 +155,7 @@ class FirstPersonTests(GuiTestCase):
         next(iter(self.data.crew.values()))["health"] = 30
         self.press(K.TAB)
         self.draw()
-        self.press(K.KEY_1, K.TAB)
+        self.press(K._1, K.TAB)
         self.assertEqual(dict(self.main.inventory_items(self.data))["apteczki"], 3)
         self.assertTrue(self.view.mouse_captured)
 
@@ -254,7 +254,7 @@ class FirstPersonTests(GuiTestCase):
         self.assertIsNone(self.interior.ladder_transition)
 
     def test_vis_can_also_fire_from_the_deck_spacebar(self):
-        self.press(K.TAB, K.KEY_3, K.TAB)
+        self.press(K.TAB, K._3, K.TAB)
         self.interior.mode = "deck"
         self.interior.level = 2
         before = weapon_state(self.data)["magazine"]
@@ -263,7 +263,7 @@ class FirstPersonTests(GuiTestCase):
         self.assertGreater(weapon_state(self.data)["shot_flash"], 0.0)
 
     def test_deck_vis_can_be_equipped_and_fired(self):
-        self.press(K.TAB, K.KEY_3, K.TAB)
+        self.press(K.TAB, K._3, K.TAB)
         self.assertEqual(weapon_state(self.data)["weapon"], "VIS wz. 35")
         self.interior.mode = "deck"
         self.interior.level = 2
