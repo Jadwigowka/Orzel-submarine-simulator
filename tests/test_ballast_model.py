@@ -12,6 +12,18 @@ class BallastModelTests(unittest.TestCase):
         self.data = GameData()
         self.data.set_boat("orzel")
 
+    def test_reset_tanks_clears_actual_levels_and_targets(self):
+        self.data.ballast_forward = 20.0
+        self.data.ballast_aft = 60.0
+        self.data.ballast_forward_target = 30.0
+        self.data.ballast_aft_target = 70.0
+        from ballast_model import reset_tanks
+        reset_tanks(self.data)
+        self.assertEqual(self.data.ballast_forward, 0.0)
+        self.assertEqual(self.data.ballast_aft, 0.0)
+        self.assertEqual(self.data.ballast_forward_target, 0.0)
+        self.assertEqual(self.data.ballast_aft_target, 0.0)
+
     def test_equal_tanks_have_zero_trim(self):
         self.data.ballast_forward = 35.0
         self.data.ballast_aft = 35.0
