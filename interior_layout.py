@@ -126,7 +126,7 @@ STATIONS = (
     Station("DRABINKA DO CENTRALI", -0.40, 0.85, "ladder_down", (-0.40, 0.30), 1),
     Station("WŁAZ WYJŚCIOWY", 0.60, -0.85, "hatch", (0.60, -0.30), 1),
     Station("WŁAZ DO OKRĘTU", 0.60, -1.38, "deck_hatch", (0.60, -1.20), 2),
-    Station("DZIAŁO POKŁADOWE", 8.70, 0.0, "deck_gun", (8.05, -0.92), 2),
+    Station("DZIAŁO POKŁADOWE", 4.52, 0.0, "deck_gun", (4.52, -1.05), 2),
 )
 STATION_BY_KEY = {station.key: station for station in STATIONS}
 SPAWN = (-0.4, 0.0)
@@ -147,7 +147,7 @@ def bounds(level=0):
     """Granice poruszania się (x0, x1, z0, z1) dla środka postaci."""
     r = PLAYER_RADIUS
     if level == 2:
-        x0, x1, z0, z1 = -14.0, 14.0, -1.55, 1.55
+        x0, x1, z0, z1 = -14.0, 14.0, -1.30, 1.30
     elif level:
         x0, x1, z0, z1 = TOWER_BOUNDS
     else:
@@ -165,7 +165,7 @@ def is_free(x, z, level=0, radius=PLAYER_RADIUS):
     if not (x0 - 1e-6 <= x <= x1 + 1e-6 and z0 - 1e-6 <= z <= z1 + 1e-6):
         return False
     if level == 2:
-        obstacles = ((-1.18, 1.48, -0.88, 0.88), (8.15, 9.35, -0.62, 0.62))
+        obstacles = ((-2.85, 3.50, -0.70, 0.70), (4.10, 4.95, -0.42, 0.42))
         for x0, x1, z0, z1 in obstacles:
             dx = x - max(x0, min(x1, x))
             dz = z - max(z0, min(z1, z))
