@@ -910,10 +910,12 @@ Dokumentacja techniczna Type VII C dostępna w U-Boat Archive opisuje wyrzutnię
 
 Źródło: U-Boat Type VIIC, *Ship Information*, s. 49, rozdział Armament, instrukcja techniczna: https://uboatarchive.net/Manual/Manual.htm. Dodatkowo oficjalny B129 Dev Diary #4 UBOAT potwierdza, że w grze odpalenie torpedy zużywa zapas sprężonego powietrza: https://store.steampowered.com/news/posts/?appids=494840&enddate=1623183279&feed=steam_community_announcements.
 
+Uzupełniająco, Jak P. Mallmann Showell w *German Navy Handbook 1939–1945* opisuje niemieckie rozwiązanie, w którym powietrze użyte do wyrzucenia torpedy jest odprowadzane do wnętrza okrętu, aby nie wypływało na powierzchnię w postaci pęcherzy; autor zaznacza, że zwiększa to ciśnienie wewnątrz U-Boota. To możliwa analogia techniczna do idei aparatu ŁS/ŁŚ, ale nie dowód, że polski aparat działał identycznie. Źródło: https://www.academia.edu/25008130/German_Navy_Handbook, rozdział „Naval Weaponry”, fragment o wyrzutniach torpedowych.
+
 **Znaczenie dla analizy Orła:**
 - To pokazuje, że koszt sprężonego powietrza i ograniczenie pęcherzy są odrębnymi, choć powiązanymi elementami systemu.
 - Historyczny aparat ŁS/ŁŚ w ORP „Orzeł” miał ten sam cel taktyczny — brak pęcherzy na powierzchni — ale dostępne źródła nie pokazują, czy używał zbiornika impulsowego, odzyskiwał powietrze do wnętrza okrętu, miał własną komorę tłumiącą, czy stosował inne rozwiązanie.
-- Nie przenosić do Orła wartości 220 l z Type VII C. Nie ma podstaw, by uznać, że polski aparat miał tę samą konstrukcję lub pojemność.
+- Nie przenosić do Orła wartości 220 l z Type VII C. Nie ma podstaw, by uznać, że polski aparat miał tę samą konstrukcję lub pojemność. Niemiecki opis odprowadzania powietrza do wnętrza kadłuba warto potraktować jako hipotezę do sprawdzenia w dokumentach francuskich/holenderskich, nie jako gotowy opis ŁS/ŁŚ.
 - Najbezpieczniejszy projekt przyszłej mechaniki rozdziela: stan gotowości wyrzutni, stan aparatu ŁS/ŁŚ (sprawny/uszkodzony), zasób powietrza (dopiero po potwierdzeniu) oraz widoczność śladu pęcherzy.
 - Jeżeli aparat jest sprawny, strzał z zanurzenia powinien pozostać dyskretny. Jeżeli jest uszkodzony lub nieprzygotowany, można rozważyć ślad pęcherzy i ryzyko wykrycia — po ustaleniu realnego sposobu awarii.
 
