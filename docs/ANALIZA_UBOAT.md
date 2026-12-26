@@ -430,22 +430,22 @@ To dobry wzorzec atomowego zatwierdzania zasobu: sama animacja transportu nie do
 **Decyzja architektoniczna:** nie przepisywać teraz crew_movement.py ani obsługi torped. Najpierw wydzielić model zadań i rezerwacji, a obecny przeładunek potraktować jako sprawdzony przypadek referencyjny. To ogranicza ryzyko regresji i tworzy wspólną podstawę dla kuchni, oficerów, działa i obsługi awarii.
 
 
-### 12.6 Podejrzenie zamiany położenia przedziałów akumulatorowych
+### 12.6 Możliwa niezgodność kolejności i brakujących przedziałów
 
-Zestawienie źródeł ujawnia możliwą niezgodność, którą trzeba sprawdzić przed migracją modelu uszkodzeń:
+Zestawienie źródeł wskazuje na możliwą niezgodność, ale nie jest to prosta zamiana dwóch etykiet:
 
 - publikacja Muzeum Historycznego w Lubinie podaje kolejność od dziobu: przedział torpedowy, przedni akumulatorowy (pomieszczenie bosmańskie), tylny akumulatorowy (pomieszczenie oficerskie), centrala, urządzenia pomocnicze, diesle, silniki elektryczne, rufowy torpedowy;
-- w interior_layout.py dodatnie współrzędne x są stroną dziobową: wyrzutnie dziobowe są przy x=13.10, rufowe przy x=-13.10;
-- damage_model.py lokuje petty_battery w zakresie x=-5.0…-1.5 (po rufowej stronie centrali), a officer_battery w zakresie x=4.0…8.5 (po dziobowej stronie centrali).
+- interior_layout.py jawnie opisuje osie jako „+X to dziób”; wyrzutnie dziobowe są przy x=13.10, rufowe przy x=-13.10;
+- obecny układ od rufy do dziobu to: silniki elektryczne, diesle, petty_battery, centrala, officer_battery, dziobowy przedział torpedowy;
+- w obecnym układzie nie ma osobnego przedziału urządzeń pomocniczych ani rufowego przedziału torpedowego;
+- officer_battery leży po dziobowej stronie centrali, co może odpowiadać historycznemu tylnemu przedziałowi akumulatorowemu oficerskiemu, ale między nim a dziobowym przedziałem torpedowym brakuje osobnego przedniego przedziału akumulatorowego bosmańskiego;
+- petty_battery leży między maszynownią diesli a centralą, czyli w miejscu, w którym historyczny wykaz wymienia przedział urządzeń pomocniczych.
 
+Możliwe wyjaśnienia: obecny model umieścił przedni przedział akumulatorowy w złym miejscu; nazwa petty_battery została przypisana do przestrzeni, która powinna być przedziałem urządzeń pomocniczych; albo uproszczony układ gry nie odwzorowuje dokładnie granic historycznych. Bez czytelnego planu nie da się rozstrzygnąć, które wyjaśnienie jest poprawne.
 
-**Doprecyzowanie po odczycie interior_layout.py:** to nie jest rozbieżność ograniczona do damage_model.py. Moduł wnętrza jawnie opisuje osie jako „+X to dziób” i deklaruje kolejność pomieszczeń od rufy: wyrzutnie rufowe/silniki elektryczne, diesle, przedział podoficerski, centrala, przedział oficerski, wyrzutnie dziobowe. W ROOMs przedział podoficerski zajmuje x=-5.0…-1.5, a oficerski x=4.0…8.5. Oznacza to, że historyczna kolejność akumulatorowego bosmańskiego i oficerskiego nie zgadza się z kolejnością zakodowaną w całym obecnym układzie wnętrza, nie tylko z etykietami modelu uszkodzeń. Wniosek pozostaje „podejrzeniem do potwierdzenia”, ale ryzyko dotyczy już rekonstrukcji wnętrza i wymaga sprawdzenia na planie technicznym przed zmianą geometrii.
-
-Jeżeli te zakresy mają odwzorowywać rzeczywiste położenie przedziałów, nazwy/położenia obu sekcji akumulatorowych są prawdopodobnie zamienione względem opisu historycznego. To nie jest jeszcze potwierdzona diagnoza: współrzędne damage_model.py mogą być uproszczonymi granicami modelu uszkodzeń, a nie pełnym rzutem wnętrza. Należy porównać je z interior_layout.py, planem w wysokiej rozdzielczości i testami przypisywania trafień.
-
-**Nie poprawiać tego przez proste zamienienie etykiet.** Przed zmianą trzeba ustalić, czy klucze petty_battery/officer_battery występują w zapisach kampanii, interfejsie lub innych modułach i czy ich znaczenie jest używane do obliczeń. Bezpieczna migracja może wymagać zachowania starych kluczy i przemapowania ich do nowych identyfikatorów, zamiast zmiany ich znaczenia w miejscu.
+**Nie zamieniać automatycznie petty_battery i officer_battery.** Przed przebudową należy odczytać z planu granice i funkcje przedziałów, a następnie ustalić mapowanie obecnych zapisów kampanii. Trzeba również rozstrzygnąć, jak dodać brakujący przedział urządzeń pomocniczych, rufowy przedział torpedowy i przedni akumulatorowy bez zmiany znaczenia starych kluczy.
 
 Źródła:
 - Muzeum Historyczne w Lubinie, *ORP „Orzeł” nie powrócił*, strony 10–11: https://www.bibliotekamiedziowa.pl/Content/7193/08_MH_2023_ORZEL_NIE_POWROCIL_1.pdf
-- interior_layout.py: stacje WYRZUTNIE DZIOBOWE (x=13.10) i WYRZUTNIE RUFOWE (x=-13.10).
+- interior_layout.py: opis osi +X jako dziobu oraz lista ROOMS i położenie wyrzutni.
 - damage_model.py: definicja COMPARTMENTS i przedziały współrzędnych sekcji.
