@@ -466,7 +466,7 @@ Możliwe wyjaśnienia: obecny model umieścił przedni przedział akumulatorowy 
 - interior_layout.py zawiera obiekt Solid("kuchnia", ...) w przestrzeni obecnie opisanej jako przedział podoficerski.
 - W STATIONS nie ma stanowiska kuchni, więc obecnie kuchnia nie jest interaktywnym stanowiskiem.
 - SAILOR_ROLES nie zawiera roli kucharza.
-- ship_inventory.py nie zawiera żywności/racji w DEFAULT_INVENTORY; brak też komendy przygotowania posiłku w ship_commands.py.
+- Żywność nie znajduje się w ship_inventory.py/DEFAULT_INVENTORY, ale istnieje już jako supplies["food"] w campaign_management.py: można ją kupować w porcie, jest limit 300 racji i automatyczne zużycie zależne od liczby załogi co godzinę symulacji. Brak natomiast komendy przygotowania posiłku i roli kucharza.
 - Załoga ma już parametry fatigue i morale, które można wykorzystać jako skutki posiłków bez dodawania nowego równoległego systemu potrzeb.
 
 **Wymagania dla przyszłej kuchni:**
@@ -547,3 +547,104 @@ Ten sam numer „Naszych Sygnałów” zawiera relację o wyjściu ORP „Orzeł
 2. Model balastu powinien rozróżniać co najmniej grupy dziobowe i rufowe; samo `ballast_level` nie wystarcza do odwzorowania korekty trymu.
 3. Nie wprowadzać do gry pojemności ani przepływów, których nie da się odczytać z wiarygodnego rysunku lub dokumentacji.
 4. Przed implementacją uzyskać skan o wysokiej rozdzielczości i zweryfikować numery/położenie zbiorników z Działem Historyczno-Naukowym Muzeum Marynarki Wojennej.
+
+### 12.10 Audyt paliwa, wody, żywności i zbiorników — korekta i nowe dane źródłowe
+
+Żywność już jest symulowana. Nie należy dodawać drugiego licznika racji ani dublować mechaniki głodu.
+
+**Stan obecnego kodu:**
+- game_core.py: paliwo, akumulatory, tlen i balast są pojedynczymi wartościami procentowymi (fuel_percent, battery_percent, oxygen_percent, ballast_level). Nie ma fizycznych zbiorników paliwa, wody słodkiej ani oddzielnych zbiorników balastowych/trymowych.
+- damage_model.py: woda zalewająca jest modelowana w sześciu sekcjach kadłuba. To model uszkodzeń, a nie zbiorniki balastowe okrętu.
+- campaign_management.py: supplies["food"] jest inicjalizowane na 75 racji; można kupować żywność po 10 racji, z limitem 300. Podczas rejsu licznik zużywa racje co godzinę symulacji, w ilości zależnej od liczby członków załogi; niedobór obniża morale.
+- ship_inventory.py: żywność nie należy do DEFAULT_INVENTORY; osobny licznik supplies["food"] jest jednak już faktycznym magazynem racji.
+- campaign_management.py: nie ma roli kucharza w SAILOR_ROLES; brak zadania przygotowania posiłku i interaktywnego stanowiska kuchni w submarine_interior.py.
+- game_core.py: zużycie paliwa zależy od pracy i obciążenia silników, ale jest to abstrakcyjny procent. Tankowanie w porcie przywraca 100%, bez objętości i podziału na zbiorniki.
+
+**Dane historyczne — wtórne opracowanie specyfikacji i kontraktu stoczniowego:**
+- Paliwo: siedem zbiorników miało mieścić 76,5 m³ oleju napędowego; dwa zbiorniki balastowe (nr II i III) mogły być używane jako rezerwowe zbiorniki paliwa. To samo omówienie odnotowuje rozbieżności: specyfikacja zawiera 67,5 m³ i 130,5 m³ dla dodatkowych zbiorników, a kontrakt ma potwierdzać 67,5 oraz 123,5 tony zapasu. Wartości i jednostki są niespójne — nie wybierać jednej liczby bez sprawdzenia skanów.
+- Woda słodka: omówienie planów stoczniowych podaje dwa zbiorniki wody pitnej o pojemności 3,7 m³ i 1,4 m³ oraz zbiornik wody użytkowej 4,6 m³.
+- Hydraulika: źródło opisuje hydrauliczne sterowanie klapami odwietrzników zbiorników balastowych i włazów, z możliwością ręcznej obsługi awaryjnej; pompy hydrauliczne miały wykorzystywać sprężone powietrze.
+- Dwa zbiorniki balastowe mogły być wykorzystywane jako rezerwowe zbiorniki paliwa. Ich funkcja zależała więc od konfiguracji.
+
+Źródło: Fundacja „Odnaleźć Orła”, sekcje „Autonomiczność”, „Głębokość zanurzenia” i „Uzbrojenie”, https://santiodnalezcorla.pl/specyfikacja-techniczna-i-uzbrojenie-orp-orzel/. Dane pozostają wtórnym omówieniem do czasu weryfikacji skanów dokumentów.
+
+**Wnioski projektowe:**
+1. Kuchnia ma korzystać z istniejącego supplies["food"]. Nie dodawać drugiego licznika racji ani nowego systemu głodu.
+2. Rozdzielić paliwo, wodę pitną, wodę użytkową, główny balast, trym, kompensację i zalanie awaryjne. Nie łączyć ich pod jednym ballast_level ani pod średnim zalaniem kadłuba.
+3. Zbiorniki powinny mieć ID, potwierdzoną pojemność, aktualną zawartość, rodzaj medium, położenie, zawory i stan uszkodzenia.
+4. Głębokość, trym dziobowy/rufowy i przechył to odrębne wyniki rozkładu masy i sterowania.
+5. Hydraulika i sterowanie awaryjne ręczne powinny być modelowane jako system sterowania mechanizmami.
+6. Nie wpisywać jeszcze pojemności do kodu. Najpierw pozyskać skan specyfikacji/kontraktu i czytelny plan zbiorników.
+
+**Korekta zakresu kuchni:** przyszłe zadanie powinno dodać rolę kucharza, stanowisko i procedurę przygotowania posiłku, ale korzystać z istniejącego zapasu supplies["food"] i istniejącego zegara oraz mechaniki niedoboru racji. Nie dublować automatycznego wydawania racji.
+
+**Doprecyzowanie kwerendy MMW:** oficjalna procedura wymaga kierowania próśb o kwerendę, kopie materiałów i konsultacje mailowo do kierownika Działu Historyczno-Naukowego. Formularz zgłoszenia archiwalnego wskazuje możliwość zaproponowania terminu kwerendy w siedzibie MMW w piątki, w godzinach 8:00–15:00. Oficjalny kontakt do kierownika działu: Wirginia Węglińska, 58 620 13 81, wew. 35. Źródła: https://muzeummw.pl/archiwum/ ; https://muzeummw.pl/kontakt/ ; https://muzeummw.pl/wp-content/themes/understrap-child/download/archiwum/Zgloszenie.pdf. Nie wysłano jeszcze zapytania.
+
+### 12.11 UBOAT — przełożenie konkretnych rozwiązań na ORP „Orzeł”
+
+Analiza oficjalnego archiwum dzienników deweloperskich PlayWay/Deep Water Studio, zwłaszcza aktualizacji z grudnia i września 2017 r., pozwala wskazać rozwiązania mechaniczne, a nie tylko wizualne. Źródło: https://playway.com/games-news/uboat-1783845973.
+
+| Rozwiązanie UBOAT | Stan/ograniczenie Orła | Wniosek dla Orła |
+|---|---|---|
+| Ręczny hydrofon z regulacją częstotliwości i dźwiękiem podwodnym | Istnieją podstawy nasłuchu pasywnego i aktywnego; historyczny typ urządzenia Orła pozostaje nieustalony. | Dodać ręczny obrót/namiary, sygnaturę i poziom pewności kontaktu oraz wpływ hałasu własnego. Nie dodawać strojenia częstotliwości bez źródeł. |
+| Animowane ładowanie i konserwacja torped | Ręczne przenoszenie torpedy przez marynarza jest już wdrożone w Z-12. | Zachować animację i przenieść ją pod wspólny system zadań Z-14 dopiero przez adapter i testy regresji. Rozszerzenie 12 rur pozostaje Z-17. |
+| Ręczne i automatyczne sterowanie sterami głębokości | Orzeł miał hydrauliczne sterowanie mechanizmami i możliwość obsługi awaryjnej. | Zbudować interaktywne koło/elementy sterowania oraz tryb automatyczny. Nie kopiować niemieckiego układu urządzeń. |
+| Wiele metod wykrywania i kontakty pośrednie | Kod ma obserwację, sonar pasywny/aktywny i łączność; dokładny model historycznego wyposażenia jest nieznany. | Rozwijać niepewność kontaktów: namiar, szacowany dystans/typ/rozmiar, jakość sygnału i aktualność meldunku. Nie wprowadzać radaru jako wyposażenia Orła w 1939 r. bez dowodu. |
+| Czynniki wpływające na hydrofon/sonar | Kod uwzględnia hałas własny, hałas kontaktu, umiejętności sonarzysty i czas ujawnienia po aktywnym impulsie. | Rozszerzać istniejący model, nie tworzyć drugiego. |
+| Izolowanie zalanych przedziałów | Obecny model ma sześć sekcji; historyczny Orzeł miał osiem przedziałów wodoszczelnych. | Najpierw migracja do historycznego układu 8 przedziałów, potem zamykanie grodzi i lokalne pompy. |
+| Skażenie po zalaniu akumulatorów | UBOAT modeluje chlor przy zalaniu baterii typu U-Boota; chemia i instalacja Orła wymagają potwierdzenia. | Nie kopiować mechaniki chloru bez źródeł o akumulatorach Orła. |
+| Magazyn z pojemnością, żywność, amunicja i części | Orzeł ma magazyn przedmiotów i oddzielny, działający licznik racji. | Docelowo wspólny limit masy/objętości i odzysk z wraków; zachować supplies["food"]. |
+| Manualne i automatyczne działa, różne typy amunicji | Działo pokładowe ma być obsługiwane przez fizyczne elementy w świecie gry. | Interakcje przez celownik, mechanizmy i przyciski na stanowisku; nie tworzyć abstrakcyjnego menu strzelania. |
+| Animacje życia załogi i obserwacji | Orzeł ma ruch marynarzy i interakcje, ale ogólny system zadań jest niepełny. | Najpierw spójny model zadań/rezerwacji, potem animacje odpoczynku, obserwacji i pracy. |
+| Żywy świat: statki, patrole, eskorta i reakcje | Orzeł ma światową symulację, ale zachowania jednostek są ograniczone. | Rozwijać reakcje w istniejącym world_simulation.py, nie tworzyć drugiej symulacji flot. |
+
+**Kolejność rekomendowana:** Z-14 (zadania i rezerwacje) → Z-17 (12 wyrzutni) → migracja 8 przedziałów → hydrofon → hydraulika i sterowanie → działa i dalsze animacje → logistyka. UBOAT jest grą o Type VII C; jego urządzenia, wnętrze, radary, uzbrojenie i procedury nie są automatycznie zgodne z Orłem. Wnioski dotyczą wzorców interakcji i jakości symulacji.
+
+### 12.12 Materiały muzealne o wnętrzu — co można, a czego nie można odtworzyć
+
+Publikacja Muzeum Historycznego w Lubinie „ORP Orzeł nie powrócił” zawiera fotografie i opis ekspozycji wnętrza. Autor wyraźnie opisuje ją jednak jako **wiernie odtworzone wnętrze przygotowane na potrzeby filmu**, a nie zachowany oryginalny środek okrętu. To dokumentacja scenografii i interpretacji historycznej, nie dowód na dokładny rozkład każdego urządzenia.
+
+- Wystawa prezentowała kolejno wnętrze dziobowego przedziału załogowego, przedział urządzeń pomocniczych z centralą oraz przedział silników wysokoprężnych połączony z rufowym torpedowym.
+- W opisie ekspozycji wymieniono kabiny oficerskie, kambuz (kuchnię okrętową), mesy i kabinę radiooperatora. Potwierdza to nazwy i funkcje, nie dokładne wymiary i położenie.
+- Publikacja pokazuje centralę jako stanowisko kierowania okrętem. Przesunięcie dźwigni lub obrót pokrętła wpływały na położenie okrętu, np. zejście głębiej przez zwiększenie ilości wody w zbiornikach balastowych.
+- Wystawa prezentowała grodzie wodoszczelne z lukami i włazami oraz system łączności między przedziałami.
+- Fotografie obejmują aranżację kabiny radiowo-nasłuchowej; to aranżacja ekspozycyjna, nie potwierdzone oryginalne stanowisko.
+
+Publikacja pokazuje też tabliczkę urządzenia łączności z nazwami punktów/stanowisk: centrala steru, sterownia, centrala bojowa, centrala kontroli, maszynownia, rufa, tylne kwatery, przednie kwatery, magazyn torped, dziób i kiosk (numeracja 1–12 pomija 8). To materiał do nazwania punktów łączności i nawigacji NPC, ale **nie jest to wykaz ośmiu przedziałów wodoszczelnych**.
+
+Źródło: Muzeum Historyczne w Lubinie, „ORP Orzeł nie powrócił”, strony 12–19 i 30–47: https://www.bibliotekamiedziowa.pl/Content/7193/08_MH_2023_ORZEL_NIE_POWROCIL_1.pdf. Podgląd stron w wysokiej rozdzielczości nie powiódł się w tej sesji.
+
+**Konsekwencje:** rozwijać funkcjonalne punkty centrali/sterowni, centrali bojowej, kabiny radiooperatora, kambuzu, mes, przedziałów torpedowych i maszynowni; dźwignie i pokrętła powinny być interaktywnymi elementami świata gry. Nie kopiować scenografii filmu 1:1 jako „oryginalnego wnętrza”.
+
+### 12.13 Audyt aktualnej interakcji 3D — różnica między modelem a rzeczywistą obsługą
+
+Przegląd main.py, submarine_interior.py, interior_layout.py, crew_movement.py i ship_commands.py pokazuje, że Orzeł ma podstawę do interakcji w świecie 3D, ale nie jest to jeszcze pełny system fizycznych manipulatorów.
+
+**Co już istnieje:**
+- Modele 3D stanowiska sterowego, telegrafu maszynowego, stołu nawigacyjnego, hydrofonów, pulpitu min, kolumny peryskopu, radiostacji, szafy broni i kuchni.
+- STATIONS zawiera punkty sterowania: stanowisko sterowe, peryskop, pulpit maszynowy, radiostację, wyrzutnie dziobowe/rufowe, miny, magazyn broni, stół nawigacyjny, hydrofony, sterowanie w kiosku, peryskop bojowy, włazy i działo pokładowe.
+- Gracz może dojść do stanowiska, spojrzeć na nie i użyć F; część paneli jest rzutowana na ekran na podstawie rzeczywistej kamery.
+- Sterowanie okrętem z centrali jest powiązane ze stanowiskiem helm_control: W/S reguluje napęd, A/D kurs. W kiosku istnieje osobny punkt sterowania.
+- Działo pokładowe ma model 3D, ruch lufy i odrzut; przeładowanie torpedy ma animację marynarza i torpedy.
+- Wnętrze pokazuje do ośmiu modeli marynarzy jednocześnie, z czterema fazami chodu.
+
+**Co nadal jest uproszczone:**
+- Kierowanie okrętem jest aktywowane przez stanowisko, ale komendy nadal pochodzą z klawiatury; model koła/telegrafu nie jest zestawem niezależnych, klikalnych manipulatorów z animowanym położeniem.
+- Kuchnia ma geometrię 3D, ale nie ma wpisu w STATIONS ani komendy gotowania.
+- Hydrofony mają model i punkt STATIONS, lecz brak pełnej ręcznej obsługi analogowej i procedury meldunku.
+- System załogi ma listę spacerujących postaci i pojedyncze pole torpedo_reload_task. Nie ma ogólnego rejestru zadań, kolejek, rezerwacji stanowisk, przerwań, wznowień ani priorytetów.
+
+**Wniosek:** nie przebudowywać od zera wnętrza ani interakcji. Rozszerzać istniejące STATIONS, projekcję paneli i ship_commands. Dla steru i telegrafu dodać niezależne interakcje z fizycznymi manipulatorami; klawiatura może pozostać alternatywą. Kuchnię dodać jako STATION i zadanie Z-14. Hydrofon rozbudować jako stanowisko z fizycznym kierunkiem nasłuchu i meldunkiem. Z-14 powinno zastępować wyspecjalizowane taski etapowo, zachowując testy regresji.
+
+### 12.14 Praktyka patrolowa Orła: trym, hydrofony i woda słodka
+
+„Nasze Sygnały” nr 162 zawierają przedruk raportu brytyjskiego zastępcy szefa wywiadu morskiego z 21 października 1939 r., sporządzonego po wizycie na ORP „Orzeł” i rozmowach z oficerami. To relacja współczesna wydarzeniom, ale część opisu opiera się na opowiadaniu załogi, a tekst ma późniejsze przypisy Jerzego Pertka. Nie jest to oryginalny dziennik okrętowy.
+
+1. **Korekta trymu w Tallinnie:** po wejściu na skałę załoga opróżniła przednie zbiorniki balastowe i napełniła wodą tylne, po czym cofając, zwolniła dziób. To praktyczny dowód niezależnej obsługi grup dziobowych i rufowych; brak danych o ilości wody i czasie operacji.
+2. **Przedmuchanie balastów:** podczas przejścia przez płytki rejon Falsterbo załoga przedmuchała pozostałe zbiorniki balastowe sprężonym powietrzem. To tryb awaryjny uzyskania dodatniej pływalności, nie zwykła regulacja głębokości.
+3. **Hydrofony i cisza:** załoga podejrzewała, że została wykryta przez hydrofony. Okręt położył się na dnie i przez około 20 godzin słyszał nad sobą ten sam szum śrub. To wspiera mechanikę niepewnego kontaktu akustycznego i rozpoznawania dźwięku śrub, ale nie potwierdza regulacji częstotliwości ani modelu hydrofonu.
+4. **Woda słodka i wyparownik:** pod koniec bałtyckiego patrolu odnotowano poważny brak wody słodkiej; załoga miała przez około tydzień nie mieć wody nawet do mycia i herbaty. Według raportu wyparownik działał tylko wtedy, gdy diesle pracowały z prędkością co najmniej 12 węzłów; załoga unikała takiej prędkości, aby oszczędzać paliwo. To sprzęga wodę, produkcję wody, pracę diesli i oszczędzanie paliwa.
+
+Źródło: „Nasze Sygnały”, nr 162 (maj–sierpień 1988), s. 2–7, przedruk raportu z 21.10.1939 r. i przypisy Jerzego Pertka: https://muzeummw.pl/wp-content/uploads/2022/11/NS-162-1988.5-8.pdf#page=12.
+
+**Kandydaty na przyszłe mechaniki (do zatwierdzenia):** niezależne napełnianie/opróżnianie grup dziobowych i rufowych; osobny przedmuch awaryjny sprężonym powietrzem; kontakt hydrofoniczny z niepewnym namiarami i możliwością ciszy/położenia się na dnie; zapas wody słodkiej i wyparownik z warunkami pracy powiązanymi z silnikami Diesla i paliwem; kuchnia korzystająca z istniejących racji i zapasu wody.
