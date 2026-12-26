@@ -344,9 +344,11 @@ class SubmarineSystemsTests(unittest.TestCase):
         self.assertAlmostEqual(self.data.compressed_air_percent, 98.0)
 
     def test_compressed_air_recharges_only_at_surface_in_port_with_engines(self):
-        self.data.current_port = "Gdynia"
         self.data.compressed_air_percent = 50.0
         set_engine_state(self.data, True)
+        advance_systems(self.data, 100.0)
+        self.assertEqual(self.data.compressed_air_percent, 50.0)
+        self.data.current_port = "Gdynia"
         advance_systems(self.data, 100.0)
         self.assertAlmostEqual(self.data.compressed_air_percent, 52.0)
         self.data.depth = 5.0
