@@ -245,7 +245,9 @@ _NAVIGABLE_CORRIDORS = (
         (54.3520, 18.6466),  # punkt portowy
     )),
     (0.65, (
-        (58.7000, -2.8000),  # zewnętrzny punkt podejścia od wschodu/południa
+        (58.7000, -1.8000),  # zewnętrzny punkt podejścia na południe od Orkadów
+        (58.7000, -2.3000),
+        (58.7000, -2.8000),
         (58.7500, -2.9500),
         (58.7800, -3.0300),
         (58.8200, -3.0600),  # środek wejścia do Hoxa Sound
@@ -462,7 +464,7 @@ def sea_route(start, goal, _use_port_gates=True):
     """
     scapa = PORTS.get("Scapa Flow")
     if _use_port_gates and scapa and distance_and_bearing(*goal, *scapa[:2])[0] <= 0.2:
-        gates = ((58.7000, -2.8000), (58.8200, -3.0600))
+        gates = ((58.7000, -1.8000), (58.8200, -3.0600))
         first_leg = sea_route(start, gates[0], False)
         second_leg = sea_route(gates[0], gates[1], False)
         third_leg = sea_route(gates[1], goal, False)
