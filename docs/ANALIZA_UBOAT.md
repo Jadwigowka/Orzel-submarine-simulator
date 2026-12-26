@@ -761,3 +761,26 @@ Wniosek do MMW powinien poprosić o:
 4. wskazanie, czy zachowała się korespondencja adm. Czernickiego z kmdr. Rymszewiczem dotycząca sprzętu podsłuchu i łączności podwodnej.
 
 Nie wysłano jeszcze zapytania. Nie zakładamy, że wszystkie wskazane dokumenty są dostępne ani że sygnatura 48 zawiera pełną specyfikację.
+
+### 12.20 Oryginalne mapy Mariana Mokrskiego — dostępna kopia cyfrowa w MMW
+
+Nowe źródło rozstrzyga, że nie trzeba czekać wyłącznie na dostęp do oryginału w Londynie:
+- „Nautologia” nr 159 (2022), s. 55, podaje, że oryginał mapy por. Mariana Mokrskiego znajduje się w Instytucie Polskim i Muzeum im. gen. Sikorskiego w Londynie, a Muzeum Marynarki Wojennej w Gdyni posiada **dokładną elektroniczną kopię tej mapy**.
+- Publikacja rozróżnia trzy opracowania Mokrskiego: Mapę nr 1 „Bałtyk i Cieśniny Duńskie”, mapę Sundu w większej skali oraz szkic przejścia przez Cieśniny Bałtyckie, który nie był naniesiony na siatkę kartograficzną.
+- Wystawowa reprodukcja mapy nr 1 w zbiorach PISM ma w tytule skalę 1:1 500 000 i dopisek, że głębokości podano w metrach i domysłach. Nie traktować głębokości na tej mapie jako dokładnej batymetrii.
+- Współczesna rekonstrukcja Janusza Adrianka z 2021 r. jest osobnym opracowaniem, a nie oryginałem Mokrskiego. Artykuł w „Nautologii” opisuje jego dwie ręcznie wykonane mapy Bałtyku i Sundu oraz metodę odtworzenia siatki. W części publikacji pojawia się skala 1:500 000 dla mapy rekonstrukcyjnej; nie należy jej mylić ze skalą oryginalnej Mapy nr 1.
+- Oficjalna strona PISM podaje, że czytelnia archiwum jest zamknięta od 15 listopada 2026 r. do 1 marca 2027 r. MMW z kopią cyfrową jest więc pierwszą drogą pozyskania materiału; PISM pozostaje alternatywą po otwarciu czytelni.
+
+**Wniosek do dalszej kwerendy MMW:** prosić nie tylko o ogólny plan okrętu, ale także o wysokorozdzielczą kopię elektroniczną wszystkich trzech opracowań Mokrskiego, ze szczególnym uwzględnieniem Mapy nr 1, mapy Sundu i szkicu przejścia Cieśnin Bałtyckich. Poprosić o informację, czy kopia może być wykorzystana jako materiał referencyjny do prywatnego projektu gry oraz jakie warunki obowiązują przy publikacji reprodukcji.
+
+**Zastosowanie w Orle:**
+1. Odtworzyć trasę Tallin–Rosyth na podstawie oryginalnych punktów, świateł, pław, opisów i szkicu Sundu.
+2. Użyć mapy jako źródła do ręcznej nawigacji i systemu pozycji szacowanej, a nie tylko jako dekoracyjnej tekstury.
+3. Porównać mapę Mokrskiego z rekonstrukcją Adrianka i współczesnymi mapami batymetrycznymi; oznaczyć miejsca, gdzie głębokości na oryginale były szacowane.
+4. Nie kopiować cyfrowej reprodukcji do gry bez sprawdzenia praw do wykorzystania. Na potrzeby gry można opracować własną mapę na podstawie zweryfikowanych danych i uzyskać zgodę na ewentualne użycie oryginalnego skanu.
+
+Źródła:
+- C. Dyrcz, „Współcześnie odtworzone mapy przejścia ORP „Orzeł” z Tallinna do Rosyth w pracy inżynierskiej”, „Nautologia” nr 159 (2022), s. 54–58: https://nautologia.pl/wp-content/uploads/2024/09/Nautologia_159_2022.pdf.
+- PISM, cyfrowa prezentacja zbiorów, strony 58–59: https://pism.org.uk/wp-content/uploads/2024/04/IPMS_EKSPONATY_SPREADS_LR.pdf.
+- PISM, informacja o zamknięciu czytelni: https://pism.org.uk/pl/.
+- AMW, artykuł o rekonstrukcji mapy Janusza Adrianka: https://old.amw.gdynia.pl/index.php/ar/o-nas/aktualnosci/item/3899-historyczna-mapa-wojennego-przejscia-orp-orzel-z-tallina-do-rosyth-wspolczesnie-odtworzona-w-pracy-inzynierskiej.
