@@ -1054,3 +1054,25 @@ Dziennik patrolu ORP „Orzeł” z września 1939 r. dokumentuje bezpośredni k
 5. Nie dodawać od razu astronomicznej nawigacji z UBOAT 2026.1. Dla Orła potwierdzony jest historyczny problem z wyłączonym żyrokompasem i określaniem pozycji sondowaniem; sekstant i procedury obserwacji gwiazd wymagają osobnego źródła.
 
 **Znaczenie dla rozgrywki:** wybór „cisza akustyczna” nie może być darmowym przełącznikiem. Gracz zyskuje mniejszą szansę wykrycia przez hydrofony, ale traci precyzję kursu i pozycji. Po długim cichym biegu musi odzyskać pozycję przez obserwację lub sondowanie. To bezpośrednio odtwarza opisany problem Orła z 2–4 września 1939 r.
+
+### 12.30 Fale i peryskop — skutki pogody potwierdzone w dzienniku patrolu
+
+Dziennik ORP „Orzeł” pokazuje, że stan morza wpływał na działania operacyjne, a nie tylko na widoczność:
+- **9 września 1939 r.**: przy próbie działania w rejonie Öland fala zmusiła załogę do wyboru: zmniejszyć prędkość albo zawrócić. Okręt zawrócił; zapis zaznacza, że zmniejszenie prędkości oznaczałoby przerwę w ładowaniu akumulatorów. To bezpośredni przykład sprzężenia falowania, prędkości nawodnej, ładowania i planowania patrolu.
+- **12 września 1939 r.**: zła pogoda uniemożliwiała zanurzenie peryskopowe. Okręt utrzymywał około 18 m głębokości, zamiast korzystać ze standardowej głębokości peryskopowej. W tym samym wpisie odnotowano świeżą pogodę między Ölandem a Gotlandem.
+Źródło: wyciąg z dziennika korespondencyjnego ORP „Orzeł”, archiwum PISM, MAR.A.V.9/5, strony 64–65: https://pism.org.uk/img/archiwum/dokumenty/MAR/MAR_A_R5_9/MAR_A_R5_09_05.pdf#page=73.
+
+**Stan kodu Orła:**
+- `world_simulation.py` ma mnożnik prędkości zależny od pogody, a `current_max_speed()` wykorzystuje go do ograniczenia maksymalnej prędkości. To już częściowo odwzorowuje wpływ pogody na prędkość.
+- Stan morza (`sea_state`) jest używany w shaderze oceanu 3D, ale nie wpływa bezpośrednio na decyzję o wynurzeniu, osiągnięcie głębokości peryskopowej, pracę działa na pokładzie ani możliwość ładowania akumulatorów.
+- Widzialność i głębokość peryskopowa są sprawdzane, ale nie ma osobnego ograniczenia wynikającego z wysokości fal i ruchu okrętu.
+- Ładowanie akumulatorów zależy od pracy diesli i stanu napędu; brak kosztu operacyjnego wynikającego z konieczności zmniejszenia prędkości lub zawrócenia z powodu fali.
+
+**Wniosek projektowy:**
+1. Oddzielić stan morza od widzialności i deszczu; wysoka fala nie musi oznaczać mgły, a dobra widzialność nie oznacza bezpiecznej pracy na pokładzie.
+2. Przy wysokiej fali ograniczać bezpieczne użycie peryskopu na małej głębokości, szczególnie gdy okręt kołysze się blisko powierzchni.
+3. Dodać wpływ falowania na celowanie i obsługę działa pokładowego, otwieranie włazów zewnętrznych oraz pracę załogi na pokładzie.
+4. Uwzględnić, że zmniejszenie prędkości nawodnej w celu przetrwania fali wydłuża ładowanie akumulatorów lub przerywa ładowanie, a zawrócenie może zmienić trasę i sektor patrolu.
+5. Nie dodawać losowych kar do wszystkich czynności. Każdy wpływ powinien zależeć od mierzalnego stanu morza, trybu okrętu i położenia urządzenia.
+
+**Wniosek ogólny:** model pogody powinien łączyć fale, prędkość, ładowanie, peryskop i operacje pokładowe. Historyczny dziennik dostarcza konkretnych przykładów, więc nie trzeba wymyślać tych zależności na podstawie samego UBOAT.
