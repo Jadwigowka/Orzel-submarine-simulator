@@ -677,7 +677,7 @@ Dodatkowy przegląd game_core.py i ship_commands.py wykazał, że obecne zanurza
 Raport z 21 października 1939 r. w „Naszych Sygnałach” opisuje również ograniczenia nawigacji ORP „Orzeł”:
 - W Tallinnie zabrano okrętowi wszystkie mapy morskie, ale pozostały Spis Latarń oraz niemieckie tablice nawigacyjne (Nautische Tafeln).
 - Oficerowie sporządzili własne mapy Bałtyku i Sundu na podstawie pozycji geograficznych świateł nawigacyjnych, znajomości geografii i dostępnych tablic.
-- Według raportu podczas długiego przejścia w zanurzeniu błąd zliczonej pozycji mógł osiągnąć 15 mil lub więcej, m.in. z powodu prądów i braku bieżących obserwacji.
+- Według raportu podczas długiego przejścia w zanurzeniu błąd zliczonej pozycji mógł osiągnąć 15 mil lub więcej, m.in. z powodu prądów i braku bieżących obserwacji. Tekst nie doprecyzowuje jednostki „mil”, więc nie należy automatycznie zapisywać tej wartości jako 15 Mm.
 - Załoga odbierała wiadomości radiowe po polsku. Jedna z nich powtarzała niemiecki fałszywy komunikat o zamordowaniu estońskich strażników; wiadomość wpłynęła na decyzję załogi o zmianie zamiaru.
 
 **Stan kodu:** advance_navigation() oblicza pozycję geograficzną bezpośrednio z kursu, prędkości i czasu, po czym zapisuje dokładne współrzędne. W tej funkcji nie ma dryfu prądów, błędu zliczenia ani rozdzielenia pozycji rzeczywistej od szacowanej. Mapa może więc pokazywać pozycję bardziej precyzyjną, niż pozwalałaby na to historyczna nawigacja podwodna.
