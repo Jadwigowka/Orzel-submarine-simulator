@@ -992,3 +992,32 @@ Zeeuws Archief w Middelburgu przechowuje rozległe archiwum Koninklijke Maatscha
 5. W zespole 7214 szukać korespondencji dotyczącej zmian projektowych, brakujących części i odbioru okrętu w 1938–1939 r.
 
 **Kontakt archiwum:** Zeeuws Archief, Hofplein 16, 4331 CK Middelburg, info@zeeuwsarchief.nl, tel. +31 118 678 800. Nie wysłano jeszcze zapytania.
+
+### 12.28 Pogoda i wykrywanie — UBOAT 2025–2026 kontra Orzeł
+
+Oficjalne aktualizacje UBOAT rozszerzyły pogodę z warstwy wizualnej do systemu operacyjnego:
+- UBOAT 2025.1 Patch 8 wprowadził ujemny wpływ złej pogody na hydrofony pasywne i sonary aktywne.
+- UBOAT 2025.1 Patch 11 dodał rozkazy stałe załogi: automatyczne uruchamianie sprężarek, zmianę oświetlenia zależnie od trybu/nocy oraz zamykanie włazu zewnętrznego w deszczu i przy wzburzonym morzu. Patch 12 poprawił symulację napływu wody przez właz w zależności od fal.
+- UBOAT 2026.1 dodał prognozy radiowe o stałych porach, odbierane i dekodowane przez radiotelegrafistę; prognoza pojawia się też na mapie. Mgła zależy od daty i regionu, widzialność ma więcej poziomów, a nie tylko „mgła/bez mgły”. Poprawiono fale, widoczność gwiazd i możliwość nawigacji astronomicznej oraz wprowadzono strefy czasowe.
+Źródła: oficjalne changelogi UBOAT 2025.1 Patch 8 i 11/12 oraz 2026.1: https://store.steampowered.com/news/posts/?appids=494840&enddate=1740425182&feed=steam_community_announcements ; https://store.steampowered.com/news/posts/?appgroupname=UBOAT&appids=494840&enddate=1776936029&feed=steam_community_announcements.
+
+**Stan pogody w Orle (main):**
+- `world_simulation.py` ma pięć stanów: clear, cloudy, rain, fog, storm. Każdy ma jedną stałą widzialność, mnożnik prędkości, poziom hałasu i stan morza.
+- Pogoda zmienia się losowo po 25–55 minutach czasu symulacji. Wagi zależą od godziny, ale nie od daty ani położenia geograficznego.
+- Widzialność zależy od stanu pogody i pory dnia; światło dzienne jest osobno wyliczane.
+- Mnożnik pogody wpływa na maksymalną prędkość. Hałas sztormu trafia do `world.noise_level`, przez co pośrednio skraca zasięg sonaru pasywnego.
+- Wykrywanie wzrokowe wykorzystuje `visibility_nm` oraz stan peryskopu.
+- Sonar aktywny wykrywa kontakt w stałym promieniu 18 Mm, gdy trwa impuls. W kodzie nie ma bezpośredniego mnożnika pogody/stan morza dla wykrywania aktywnego.
+- `sea_state` jest przekazywany do shadera oceanu 3D i zmienia wygląd fal; nie wpływa obecnie na fizykę ruchu okrętu, celowanie działa, stabilność peryskopu, zalewanie włazu ani chorobę morską załogi.
+- Nie ma prognoz radiowych, stopniowej widzialności, lokalnych stref klimatycznych ani nawigacji astronomicznej.
+
+**Ocena i propozycja dla Orła:**
+1. Zachować istniejące pięć klas jako bazę, ale przejść na ciągłe lub wielostopniowe wartości widzialności, wiatru, opadu i stanu morza; przejścia pogodowe powinny być stopniowe.
+2. Dodać sezonowość i położenie geograficzne do prawdopodobieństwa pogody. Nie kopiować arktycznych rozkładów mgły UBOAT do Bałtyku.
+3. Rozszerzyć wpływ sztormu na wykrywanie aktywne i pasywne, ale skalibrować go do istniejącego modelu hałasu Orła i nie dublować kar.
+4. Rozważyć wpływ fal na pracę na pokładzie, działo, właz zewnętrzny i obsługę peryskopu. Każdy efekt powinien być dodany tylko wtedy, gdy jest widoczny i testowalny w grze.
+5. Rozważyć prognozy radiowe jako meldunki z czasem nadania, okresem ważności, obszarem, źródłem i niepewnością. Historyczna możliwość odbioru prognoz meteorologicznych na Orle wymaga potwierdzenia przed dodaniem.
+6. Nawigację astronomiczną rozważyć dopiero po potwierdzeniu dostępności sekstantu i procedur nawigatora na ORP „Orzeł”. Potwierdzone już są mapy Mokrskiego, Spis Latarń i Nautische Tafeln.
+7. Nie kopiować niemieckiej strefy czasu z UBOAT. Dla kampanii 1939 należy najpierw ustalić, czy gra używa czasu okrętowego, lokalnego czy czasu dowództwa, a następnie spójnie oznaczać czas w dzienniku i radiogramach.
+
+**Wniosek:** Orzeł ma już sensowną podstawę pogodową: widzialność, ograniczenie prędkości, hałas sztormu i wizualne fale. Największe luki to brak pogody zależnej od daty/regionu, brak prognoz i brak wpływu stanu morza na operacje pokładowe oraz sonar aktywny. Nie należy przepisywać systemu od zera.
