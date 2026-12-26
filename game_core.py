@@ -420,6 +420,10 @@ def advance_systems(data: GameData, delta_time: float) -> None:
         depth_rate = 1.2
     step = delta_time * depth_rate
     data.depth = max(0.0, min(MAX_DEPTH_M, data.depth + max(-step, min(step, target_depth - data.depth))))
+    if data.depth <= 1.0 and data.ballast_emergency_blow:
+        data.ballast_emergency_blow = False
+        data.ballast_forward_target = data.ballast_forward
+        data.ballast_aft_target = data.ballast_aft
     if data.depth > SAFE_DEPTH_M:
         apply_damage(data, hull=(data.depth - SAFE_DEPTH_M) * 0.01 * delta_time)
         data.last_system_warning = "PRZEKROCZONO BEZPIECZNĄ GŁĘBOKOŚĆ"
