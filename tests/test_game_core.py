@@ -154,6 +154,16 @@ class NavigationTests(unittest.TestCase):
         self.assertFalse(fire_deck_gun(self.data))
         self.assertEqual(self.data.gun_ammo, 30)
 
+    def test_gun_fire_command_sets_a_real_time_muzzle_flash(self):
+        from ship_commands import execute
+        self.data.sonar_contacts = [{
+            "id": "M3", "kind": "MERCHANT", "detected": True, "sunk": False,
+            "x_nm": 0.5, "y_nm": 0.0, "hull_percent": 100.0, "speed": 0.0,
+        }]
+        self.data.selected_target_id = "M3"
+        self.assertTrue(execute(self.data, "gun_fire")[0])
+        self.assertAlmostEqual(self.data.gun_flash, 0.24)
+
     def setUp(self):
         self.data = GameData()
         self.data.set_boat("orzel")
