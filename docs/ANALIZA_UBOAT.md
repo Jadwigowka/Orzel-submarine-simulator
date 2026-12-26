@@ -761,3 +761,43 @@ Wniosek do MMW powinien poprosić o:
 4. wskazanie, czy zachowała się korespondencja adm. Czernickiego z kmdr. Rymszewiczem dotycząca sprzętu podsłuchu i łączności podwodnej.
 
 Nie wysłano jeszcze zapytania. Nie zakładamy, że wszystkie wskazane dokumenty są dostępne ani że sygnatura 48 zawiera pełną specyfikację.
+
+### 12.17 UBOAT: kolejka rozkazów, obsada stanowisk i kontrola uszkodzeń
+
+Przegląd oficjalnych dzienników deweloperskich UBOAT z 2021–2024 r. ujawnia kilka rozwiązań istotniejszych niż sama animacja marynarzy:
+
+**Rozwiązania potwierdzone w UBOAT:**
+- Marynarze reagują na przecieki i próbują je tymczasowo ograniczać, podczas gdy oficerowie zajmują się naprawą.
+- Załoga może ustawiać skrzynie, aby dosięgnąć trudno dostępnego miejsca naprawy.
+- Istnieje rozkaz awaryjnego zamknięcia wszystkich włazów.
+- Nad postacią wyświetla się ikona aktualnie wykonywanej czynności.
+- Zadanie rutynowego nasłuchu hydrofonowego ma widoczny pasek postępu przypisany do portretu radiotelegrafisty.
+- Przy rozkazie ładowania torpedy można rozdzielić samo ładowanie od wcześniejszej konserwacji torpedy.
+- System kolejkowania rozkazów musi uwzględniać odpoczynek oficera: po przebudzeniu oficer powinien wrócić do oczekującego rozkazu, a nie bezterminowo pozostać przy zadaniu rutynowym.
+- Zadania wymagające tej samej przestrzeni nie mogą wykonywać się równocześnie, np. ładowanie dwóch rur lub ładowanie i konserwacja torped w tym samym miejscu.
+
+Źródła: oficjalny dziennik B129 Dev Diary #4 z 21.03.2021 (przecieki, zamykanie włazów, ikony czynności, animacja i sprężone powietrze torped); oficjalny patch 2024.1 Patch 20 z 10.11.2024 (postęp nasłuchu, ładowanie/konserwacja torped, kolejka rozkazów); patch 2024.1 Patch 7 z 13.08.2024 (blokada równoczesnych zadań korzystających z tej samej przestrzeni): https://store.steampowered.com/news/posts/?appids=494840&enddate=1617541306&feed=steam_community_announcements ; https://store.steampowered.com/news/posts/?appids=494840&enddate=1731963465&feed=steam_community_announcements ; https://store.steampowered.com/news/posts/?appids=494840&enddate=1725532602&feed=steam_community_announcements.
+
+**Stan Orła po audycie kodu:**
+- `crew_movement.py` ma zwykły spacer marynarzy oraz dedykowany `torpedo_reload_task` z fazami: dojście do magazynu, pobranie torpedy, transport, umieszczenie.
+- `submarine_interior.py` może zarezerwować jednego marynarza na czas przeładunku. Jest to pojedyncze pole zadania, a nie wspólny scheduler.
+- `advance_crew_walkers` pomija zarezerwowanego marynarza, ale pozostali marynarze chodzą patrolowo po korytarzu. Nie ma globalnej kolejki zadań, rezerwacji przestrzeni/stanowisk, priorytetów, przerywania alarmem ani wznowienia po odpoczynku.
+- `damage_model.py` śledzi zalanie w sekcjach i przepływ wody, ale nie ma ogólnego przydzielania marynarzy do tymczasowego ograniczania przecieków, zamykania grodzi ani wspólnego systemu zadań pomp/napraw.
+- Stanowisko hydrofonu istnieje, lecz nie ma zadania wachty hydrofonowej z przypisanym marynarzem i postępem.
+- PR #20 (Z-40) proponuje dwa abstrakcyjne zbiorniki dziobowy/rufowy, uproszczony trym i awaryjny przedmuch. To ważny fundament, ale nie jest jeszcze modelem balastu w każdym historycznym przedziale; parametry PR są oznaczone jako abstrakcje gry.
+
+**Przełożenie na Orła — wykorzystać istniejące Issue #14 / Z-41, nie tworzyć kolejnego systemu:**
+1. Wspólny format zadania: ID, typ, cel, wymagane kwalifikacje, przypisany marynarz, stan, priorytet, postęp, zasoby i zajmowana przestrzeń.
+2. Stany: `pending → assigned → travelling → working → completed`; dodatkowo `paused`, `interrupted` i `failed`. Każde przejście ma warunki i bezpieczny punkt zapisu.
+3. Rezerwacje: jeden marynarz nie może mieć dwóch zadań; stanowisko i wąska przestrzeń robocza również mogą być zarezerwowane przez jedno zadanie. Zwalniać je po sukcesie, przerwaniu i błędzie.
+4. Priorytety alarmowe: awaria, pożar i zalanie mogą przerwać zadanie rutynowe; po alarmie wznowić je tylko, jeśli cel i warunki nadal istnieją.
+5. Widoczność: ikona czynności nad marynarzem, pasek postępu na stanowisku/portrecie, jawny komunikat o braku wolnego personelu lub zablokowanym dostępie.
+6. Pierwsze adaptery: przeładunek torped (bez zmiany jego obecnego przebiegu), wachty hydrofonowe, obsługa działa, zamykanie grodzi, ograniczanie przecieków, pompowanie i naprawy.
+7. Działo nadal ma być obsługiwane przez fizyczne elementy świata gry; system rozkazów przydziela obsadę i animuje czynności, nie zastępuje stanowiska osobnym menu.
+
+**Historyczne zastrzeżenia:**
+- Rozkaz zamknięcia wszystkich włazów i ustawianie skrzyń są wzorcami rozgrywki UBOAT; dla Orła trzeba odwzorować polskie rozmieszczenie włazów, grodzi i wyposażenia.
+- UBOAT zużywa sprężone powietrze przy wystrzale torped. Nie jest to samo w sobie dowodem na dokładną procedurę i zużycie powietrza w ORP „Orzeł”; pozostaje pytaniem do dokumentacji technicznej, nie gotowym parametrem.
+- Automatyczny cykl zanurzenia i wynurzenia na rutynowy nasłuch hydrofonowy nie powinien być kopiowany bez potwierdzenia historycznego i dopasowania do warunków Orła. Potwierdzona jest obsługa hydrofonów przez podsłuchowców, nie automatyczny program.
+
+**Wniosek:** najważniejszą luką Orła nie jest liczba animacji, lecz brak wspólnego systemu zadań. Issue #14 / Z-41 już opisuje właściwy zakres; nie dodawać osobnego równoległego frameworka. Z-15 powinno korzystać z tego samego schedulera do reakcji na awarie i zalania.
