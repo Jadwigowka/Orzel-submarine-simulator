@@ -1,4 +1,5 @@
-import math\nimport unittest
+import math
+import unittest
 
 from game_core import GameData
 from world_map import (PORTS, _cell, _clear_leg, advance_position, advance_rhumb_position, distance_and_bearing, is_sea,
