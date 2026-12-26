@@ -414,8 +414,11 @@ def advance_systems(data: GameData, delta_time: float) -> None:
     from ballast_model import advance_tanks, normalize_tanks, target_depth as calculate_target_depth
     normalize_tanks(data)
     campaign = getattr(data, "campaign_state", None)
-    maintenance = campaign.get("maintenance") if isinstance(campaign, dict) else None
-    if isinstance(maintenance, dict):
+    if isinstance(campaign, dict):
+        maintenance = campaign.setdefault("maintenance", {})
+        if not isinstance(maintenance, dict):
+            maintenance = {}
+            campaign["maintenance"] = maintenance
         maintenance.setdefault("Hydraulika", 100.0)
     else:
         maintenance = None
