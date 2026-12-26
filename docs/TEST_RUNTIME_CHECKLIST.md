@@ -41,6 +41,8 @@ W przedziale torpedowym sprawdź osobno wyrzutnie dziobowe i rufowe.
 Wykonuj po scaleniu PR #45.
 - [ ] Autopilot Gdynia–Gdańsk: tor ruchu nie może przecinać lądu.
 - [ ] Autopilot Gdynia–Scapa Flow: sprawdź podejście przez Hoxa Sound.
+- [ ] Autopilot Scapa Flow–Gdynia: sprawdź wyjście przez Hoxa Sound i powrót na Bałtyk.
+- [ ] Autopilot Gdańsk–Gdynia: sprawdź trasę powrotną bez przecięcia lądu.
 - [ ] Sprawdź trasy do Świnoujścia i Lizbony.
 - [ ] Przerwij autopilota ręcznie i ponownie przejmij sterowanie.
 - [ ] Sprawdź prawidłowy stan kampanii po dopłynięciu do portu.
