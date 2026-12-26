@@ -86,7 +86,35 @@ def _ballast_both_step(data, step):
 def _ballast_hold(data, _):
     data.ballast_forward_target = data.ballast_forward
     data.ballast_aft_target = data.ballast_aft
+    data.ballast_fast_dive = False
+    data.ballast_emergency_blow = False
     return True, "Napełnianie i opróżnianie zbiorników wstrzymane."
+
+
+def _ballast_quick_dive(data, _):
+    if data.depth > 1.0:
+        return False, "SZYBKIE ZANURZENIE MOŻNA ROZPOCZĄĆ NA POWIERZCHNI."
+    if data.ballast_forward >= 100.0 and data.ballast_aft >= 100.0:
+        return False, "ZBIORNIKI SĄ JUŻ CAŁKOWICIE NAPEŁNIONE."
+    data.ballast_forward_target = 100.0
+    data.ballast_aft_target = 100.0
+    data.ballast_emergency_blow = False
+    data.ballast_fast_dive = True
+    return True, "SZYBKIE ZANURZENIE — OTWARTO NASTAWY OBU ZBIORNIKÓW."
+
+
+def _ballast_emergency_blow(data, _):
+    if data.depth <= 1.0:
+        return False, "AWARYJNE PRZEDMUCHIWANIE WYMAGA ZANURZENIA."
+    if data.compressed_air_percent <= 0.0:
+        return False, "BRAK SPRĘŻONEGO POWIETRZA — PRZEDMUCH NIEMOŻLIWY."
+    if data.ballast_forward + data.ballast_aft <= 0.0:
+        return False, "ZBIORNIKI BALASTOWE SĄ JUŻ PUSTE."
+    data.ballast_forward_target = 0.0
+    data.ballast_aft_target = 0.0
+    data.ballast_fast_dive = False
+    data.ballast_emergency_blow = True
+    return True, "ALARM: AWARYJNE PRZEDMUCHIWANIE ZBIORNIKÓW!"
 
 
 def _sonar_toggle(data, _):
@@ -221,6 +249,8 @@ COMMANDS = {
     "ballast_aft_step": lambda data, step: _ballast_tank_step(data, "aft", step),
     "ballast_both_step": _ballast_both_step,
     "ballast_hold": _ballast_hold,
+    "ballast_quick_dive": _ballast_quick_dive,
+    "ballast_emergency_blow": _ballast_emergency_blow,
     "autopilot_toggle": _autopilot_toggle,
     "sonar_toggle": _sonar_toggle,
     "sonar_ping": _sonar_ping,
@@ -249,8 +279,8 @@ COMMANDS = {
 
 # Które stanowisko może wydać który rozkaz. Dowódca może wydać każdy.
 STATION_COMMANDS = {
-    "navigation": {"telegraph", "telegraph_step", "depth_step", "ballast_forward_step", "ballast_aft_step", "ballast_both_step", "autopilot_toggle", "reverse_toggle"},
-    "ballast": {"ballast_forward_step", "ballast_aft_step", "ballast_both_step", "ballast_hold"},
+    "navigation": {"telegraph", "telegraph_step", "depth_step", "ballast_forward_step", "ballast_aft_step", "ballast_both_step", "ballast_quick_dive", "ballast_emergency_blow", "autopilot_toggle", "reverse_toggle"},
+    "ballast": {"ballast_forward_step", "ballast_aft_step", "ballast_both_step", "ballast_hold", "ballast_quick_dive", "ballast_emergency_blow"},
     "engines": {"engine_toggle", "propulsion_toggle", "telegraph", "telegraph_step", "reverse_toggle"},
     "sonar": {"sonar_toggle", "sonar_ping", "target_next"},
     "torpedoes": {"tubes_arm", "tubes_flood_forward", "torpedo_reload_forward", "torpedo_fire_forward", "target_next"},
