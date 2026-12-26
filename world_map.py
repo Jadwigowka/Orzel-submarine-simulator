@@ -315,7 +315,7 @@ def _clear_leg(start, end):
     # Walidacja musi odtwarzać ten sam tor, a nie krótszą ortodromę.
     distance = rhumb_distance_nm(*start, *end)
     bearing = rhumb_bearing(*start, *end)
-    samples = max(1, math.ceil(distance / 0.1))
+    samples = max(1, math.ceil(distance / 0.05))
     for index in range(samples + 1):
         point = advance_rhumb_position(*start, bearing, distance * index / samples)
         if not is_sea(*point):
