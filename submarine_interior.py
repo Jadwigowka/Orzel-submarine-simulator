@@ -573,7 +573,7 @@ class SubmarineInteriorRenderer:
 
     def _clamp_pitch(self):
         # Przekrój dodaje 0.55 rad; suma musi zostać poniżej pionu (pi/2).
-        low, high = (-1.25, 1.25) if self.mode == "first" else (0.12, 0.95)
+        low, high = (-1.25, 1.25) if self.mode in ("first", "deck") else (0.12, 0.95)
         self.pitch = max(low, min(high, self.pitch))
 
     def _rotate_camera(self, dx, dy):
@@ -582,6 +582,10 @@ class SubmarineInteriorRenderer:
         if self.mode == "first":
             self.yaw = (self.yaw + dx * 0.004 + math.pi) % math.tau - math.pi
             self.pitch += dy * 0.004
+        elif self.mode == "deck":
+            # Na pokładzie odwrócone osie myszy odpowiadają sterowaniu kamery zewnętrznej.
+            self.yaw -= dx * 0.004
+            self.pitch -= dy * 0.004
         else:
             self.yaw -= dx * 0.006
             self.pitch += dy * 0.005
