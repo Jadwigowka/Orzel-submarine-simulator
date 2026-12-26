@@ -14,6 +14,7 @@ from game_core import (GameData, autopilot_goal, compass_degrees, current_max_sp
                        initialize_sonar_contacts, teleport_near_nearest_enemy)
 from ship_commands import execute
 from ship_inventory import (advance_personal_weapon, inventory_items, weapon_state)
+from damage_model import COMPARTMENTS, damage_summary
 from combat_ai import (log_combat_event, PORT_RADIUS_NM, advance_enemies, is_hunted,
                        mission_status, objective_text, port_distance)
 from historical_data import HISTORICAL_COMMANDERS, commander_matches_boat
@@ -2232,6 +2233,15 @@ class GameView(arcade.View):
         add(f"{self.max_speed * self.speed_level / 4:.1f} w.   KURS {compass_degrees(data.heading_degrees):03.0f}°   "
             f"{data.depth:.0f} m   KADŁUB {data.hull_integrity:.0f}%   ZALANIE {data.flooding_percent:.0f}%   "
             f"TLEN {data.oxygen_percent:.0f}%   CZAS x{self.time_scale}", 38, 662, muted, 11)
+        if interior.mode == "first":
+            x_position = interior.position[0]
+            current_section = next((item for item in COMPARTMENTS if item[2] <= x_position < item[3]),
+                                   COMPARTMENTS[-1])
+            section = next(item for item in damage_summary(data) if item["key"] == current_section[0])
+            draw_panel(674, 652, 590, 54)
+            add("USZKODZENIA PRZEDZIAŁU", 692, 682, gold, 10, bold=True)
+            add(f"{section['label']}  |  POSZYCIE {section['integrity']:.0f}%  |  WODA {section['flooding']:.0f}%",
+                692, 662, muted, 10)
         self._draw_alerts(590)
         station = interior.nearby_station() if interior.mode in ("first", "deck") else None
         if interior.active_station == "deck_gun":
