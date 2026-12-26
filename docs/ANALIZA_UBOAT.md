@@ -181,3 +181,69 @@ Nie wdrażać historycznie wątpliwych rozwiązań tylko dlatego, że występuj�
 - [ ] Zaktualizować plan rozwoju o zaakceptowane, konkretne zadania.
 
 **Wniosek końcowy:** największą wartością UBOAT dla Orła nie jest sama liczba funkcji ani wygląd niemieckiego okrętu. To połączenie załogi, stanowisk i systemów przetrwania w jeden spójny obieg rozgrywki. Orzeł ma już wiele podstaw; priorytetem jest połączenie ich w działające zadania załogi, lokalne zarządzanie zalaniem i wiarygodniejszą symulację, a nie równoczesne dodawanie wielu nowych ekranów.
+
+
+## 9. Weryfikacja historyczna ORP „Orzeł” (26.12.2026)
+
+Ta sekcja dotyczy ORP „Orzeł” zbudowanego w latach 1936–1938 i wprowadzonego do służby w 1939 r. Nie wolno mieszać go z okrętem ORP „Orzeł” projektu 877E/Kilo z 1986 r.
+
+### 9.1 Kadłub i przedziały
+
+Publikacja Muzeum Historycznego w Lubinie „ORP Orzeł nie powrócił” podaje, że okręt miał konstrukcję dwukadłubową: kadłub lekki otaczał kadłub ciśnieniowy. Kadłub ciśnieniowy był podzielony grodziami na **osiem przedziałów wodoszczelnych**:
+1. dziobowy torpedowy (jednocześnie załogowy),
+2. przedni akumulatorowy (pomieszczenie bosmańskie),
+3. tylny akumulatorowy (pomieszczenie oficerskie),
+4. centrala,
+5. urządzeń pomocniczych,
+6. silników wysokoprężnych,
+7. silników elektrycznych,
+8. rufowy torpedowy (jednocześnie załogowy).
+
+Źródło: Muzeum Historyczne w Lubinie, *ORP „Orzeł” nie powrócił*, rozdział „Budowa ORP Orzeł i ORP Sęp”, strony 10–11 publikacji: https://www.bibliotekamiedziowa.pl/Content/7193/08_MH_2023_ORZEL_NIE_POWROCIL_1.pdf
+
+**Konsekwencja dla kodu:** obecne sześć sekcji w `damage_model.py` jest uproszczeniem gry, a nie historycznym układem. Nie wolno bezpośrednio zmienić liczby sekcji na osiem w jednym kroku. Najpierw należy zaprojektować mapowanie obecnych zapisów kampanii na nowy układ, relacje sąsiedztwa, przepływ wody i lokalizację systemów. Potrzebne są testy migracji starych zapisów.
+
+### 9.2 Wyrzutnie torpedowe
+
+Ta sama publikacja muzealna opisuje:
+- 8 stałych wyrzutni wewnętrznych: 4 dziobowe i 4 rufowe;
+- 4 wyrzutnie zewnętrzne, obrotowe, pod pokładem lekkim, w parach przed i za kioskiem;
+- łącznie 20 torped: 12 w wyrzutniach i 8 zapasowych (po 4 w przedziałach torpedowych).
+
+Źródło: jak wyżej, strony 10–11 oraz tabela danych technicznych na stronach 20–21.
+
+**Konsekwencja dla kodu:** aktualne grupy „dziób/rufa” są użytecznym uproszczeniem, ale nie odzwierciedlają czterech wyrzutni zewnętrznych. To potencjalna przyszła rozbudowa, nie powód do naruszenia działającego systemu ręcznego ładowania, zalewania i uzbrajania. Osobny projekt musi uwzględnić obrotowe wyrzutnie zewnętrzne i historyczne rozmieszczenie, jeśli zostanie wybrany tryb wiernej rekonstrukcji.
+
+### 9.3 Balast, trym i pompowanie
+
+Źródła IPN i opracowania historyczne potwierdzają hydrauliczne sterowanie zaworami zbiorników balastowych, sterami zanurzenia i innymi powierzchniami kontrolnymi. Dziennik patrolu opublikowany w materiałach Muzeum Historycznego w Lubinie dokumentuje również praktyczne zachowania związane z trymem: podczas awarii przeciekającej dławnicy wału woda gromadziła się na rufie, a załoga przenosiła ją wiadrami na dziób, aby utrzymać trym. Jest to mocny dowód, że rozkład wody i działania załogi miały znaczenie operacyjne.
+
+Źródła:
+- IPN, „Ostatni patrol ORP Orzeł”: https://archiwum.ipn.gov.pl/pl/historia-z-ipn/157430,Piotr-Milczanowski-Ostatni-patrol-ORP-Orzel.html
+- Muzeum Historyczne w Lubinie, publikacja *ORP „Orzeł” nie powrócił*, dziennik patrolu, strony 66–67: https://www.bibliotekamiedziowa.pl/Content/7193/08_MH_2023_ORZEL_NIE_POWROCIL_1.pdf
+
+**Czego jeszcze nie ustalono:** dostępne źródła w tej iteracji nie dają kompletnego schematu liczby, objętości i położenia wszystkich zbiorników balastowych i trymowych ani ich procedur obsługi. Nie należy wymyślać takich parametrów ani przenosić ich z niemieckiego Type VII. Model trymu w grze powinien pozostać uproszczony i jawnie oznaczony jako projektowa symulacja, dopóki nie zdobędziemy planów stoczniowych lub dokumentacji technicznej.
+
+### 9.4 Hydroakustyka
+
+IPN potwierdza, że „Orzeł” był wyposażony w nowoczesną aparaturę hydroakustyczną, ale w tym źródle nie podaje jej producenta ani modelu. Starsza publikacja w „Naszych Sygnałach” wymienia przy danych okrętu „hydrolokator (typ ?)” — znak zapytania jest istotny: autor nie identyfikuje urządzenia.
+
+Źródła:
+- IPN: https://archiwum.ipn.gov.pl/pl/historia-z-ipn/157430,Piotr-Milczanowski-Ostatni-patrol-ORP-Orzel.html
+- „Nasze Sygnały”, nr 166, 1990, strona 36: https://muzeummw.pl/wp-content/uploads/2022/11/NS-166-1990.1-6.pdf
+
+**Wniosek:** można zachować w Orle funkcjonalny system nasłuchu i hydroakustyki, ale nie należy podpisywać go konkretną nazwą urządzenia ani odtwarzać jego panelu jako historycznie dokładnego, dopóki model nie zostanie potwierdzony dokumentacją. Manualny hydrofon może być mechaniczną interpretacją rozgrywki, lecz wymaga wyraźnego oznaczenia jako uproszczenie, nie fakt historyczny.
+
+### 9.5 Rozbieżności w źródłach
+
+- Głębokość: źródła podają 80 m jako bezpieczną/testowaną wartość i ok. 100 m jako osiąganą/praktyczną lub maksymalną. Nie należy traktować tych liczb jako identycznej kategorii pomiarowej.
+- Załoga: spotykane zestawienia różnią się liczbą członków załogi (60 lub 61) i podziałem na stopnie. W grze warto przyjąć jedną wartość dopiero po określeniu konkretnego okresu i źródła.
+- Wyrzutnie: niektóre krótkie zestawienia pokazują tylko cztery dziobowe i cztery rufowe, ale opracowanie muzealne opisuje dodatkowe cztery zewnętrzne wyrzutnie obrotowe. Dla pełnej konfiguracji należy korzystać z bardziej szczegółowego opisu.
+
+### 9.6 Zmiany priorytetów po weryfikacji
+
+1. **Nie zwiększać teraz liczby przedziałów w kodzie.** Najpierw zaprojektować migrację 6 → 8 i sprawdzić wpływ na kolizje, przejścia, systemy oraz stare zapisy.
+2. **Nie przebudowywać teraz systemu torped.** Obecny system pozostaje działający; przyszłe odwzorowanie czterech wyrzutni obrotowych wymaga osobnego zadania i testów.
+3. **Dodać do dokumentacji historyczne zachowanie trymu**, ale nie zgadywać rozkładu zbiorników. Najpierw pozyskać rysunek techniczny lub dokumentację stoczniową.
+4. **Nie przypisywać hydrofonowi niepotwierdzonego modelu.** W pierwszej kolejności poprawiać czytelność i logikę istniejącego stanowiska, bez fałszywych etykiet historycznych.
+
