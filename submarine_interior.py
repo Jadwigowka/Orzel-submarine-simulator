@@ -784,12 +784,12 @@ class SubmarineInteriorRenderer:
             sx, sz = dx / steps, dz / steps
             for _ in range(steps):
                 nx = max(-14.0, min(14.0, x + sx))
-                nz = max(-1.28, min(1.28, z + sz))
-                tower = -1.18 <= nx <= 1.48 and -0.88 <= nz <= 0.88
-                gun = 8.15 <= nx <= 9.35 and -0.62 <= nz <= 0.62
+                nz = max(-1.20, min(1.20, z + sz))
+                tower = -2.85 <= nx <= 3.50 and -0.70 <= nz <= 0.70
+                gun = 4.10 <= nx <= 4.95 and -0.42 <= nz <= 0.42
                 if not tower and not gun:
                     x, z = nx, nz
-                elif not (-1.18 <= nx <= 1.48 and -0.88 <= z <= 0.88) and not (8.15 <= nx <= 9.35 and -0.62 <= z <= 0.62):
+                elif not (-2.85 <= nx <= 3.50 and -0.70 <= z <= 0.70) and not (4.10 <= nx <= 4.95 and -0.42 <= z <= 0.42):
                     x = nx
                 elif not (-1.18 <= x <= 1.48 and -0.88 <= nz <= 0.88) and not (8.15 <= x <= 9.35 and -0.62 <= z <= 0.62):
                     z = nz
