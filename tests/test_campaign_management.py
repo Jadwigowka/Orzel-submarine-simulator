@@ -252,9 +252,13 @@ class CampaignManagementTests(unittest.TestCase):
         data = self.make_game()
         data.campaign_state["supplies"]["food"] = 23
         data.campaign_state["mission_id"] = "recon"
+        data.campaign_state["sea_seconds"] = 4567.0
+        data.campaign_state["patrol_start_sea_seconds"] = 1234.0
         restored = from_dict(to_dict(data))
         self.assertEqual(restored.campaign_state["supplies"]["food"], 23)
         self.assertEqual(restored.campaign_state["mission_id"], "recon")
+        self.assertEqual(restored.campaign_state["sea_seconds"], 4567.0)
+        self.assertEqual(restored.campaign_state["patrol_start_sea_seconds"], 1234.0)
 
 
 if __name__ == "__main__":
