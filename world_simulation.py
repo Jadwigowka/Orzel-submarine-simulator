@@ -269,7 +269,7 @@ def advance_world(data, delta_seconds):
     if world["air_alert"] > 0:
         world["air_alert"] = max(0.0, float(world["air_alert"]) - delta_seconds)
         if world["air_alert"] <= 0 and data.depth <= 2.0:
-            apply_damage(data, hull=8.0, flooding=5.0)
+            apply_damage(data, hull=8.0, flooding=5.0, compartment="control_room")
             data.combat_events.append({"kind": "AIR_ATTACK", "x_nm": data.position_x_nm, "y_nm": data.position_y_nm})
             log_event(data, "Atak lotniczy uszkodził okręt.", "USZKODZENIA")
             world["air_alert"] = 0.0
