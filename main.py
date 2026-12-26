@@ -2039,7 +2039,7 @@ class GameView(arcade.View):
         add(f"WYRZUTNIE: {data.interior_systems['torpedoes']}", 1256, 680, UI_COLORS["text"], 12, anchor_x="right", key="p-tubes")
         add(f"CEL: {data.selected_target_id or 'brak'}", 1256, 656, UI_COLORS["muted"], 12, anchor_x="right", key="p-target")
         for index, hint in enumerate(("Mysz — obrót", "Kółko — zoom", "LPM — dalmierz", "T — wybierz cel",
-                                      "U — uzbrój", "SPACJA — torpeda", "P / ESC — powrót")):
+                                      "U — uzbrój", "SPACJA — torpeda (bez celu: prosto)", "P / ESC — powrót")):
             add(hint, 24, 160 - index * 21, UI_COLORS["muted"], 11, key=("p-hint", index))
         self._draw_alerts(560)
         if self.notice_timer > 0:
@@ -2208,7 +2208,7 @@ class GameView(arcade.View):
             launcher_name = "RUFOWE" if aft else "DZIOBOWE"
             launcher_count = data.back_torpedo_launchers if aft else data.front_torpedo_launchers
             target = next((item for item in data.sonar_contacts if item["id"] == data.selected_target_id), None)
-            aim = "BRAK CELU — T WYBIERA WYKRYTY KONTAKT"
+            aim = "BRAK CELU — SPACJA ODPALA TORPEDĘ NA WPROST"
             if target:
                 aim = self._contact_line(target)
                 solution = intercept_solution(data, target)
@@ -2223,7 +2223,7 @@ class GameView(arcade.View):
                 aim,
                 f"ZASIĘG MAKS. {15:.0f} Mm   |   CEL: {data.selected_target_id or 'NIE WYBRANO'}   |   "
                 f"PRZEWIDYWANY CZAS BIEGU: {solution[1] / 60:.1f} min" if target and solution else
-                "Wybierz wykryty cel (T). U — uzbrój. Spacja — strzał z tego przedziału.",
+                "U — uzbrój. Spacja — strzał; bez wybranego celu torpeda leci prosto kursem wyrzutni.",
             )
         if station == "deck_gun":
             target = next((item for item in data.sonar_contacts if item.get("id") == data.selected_target_id), None)

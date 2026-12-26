@@ -43,6 +43,18 @@ class ShipCommandTests(unittest.TestCase):
         self.assertTrue(execute(self.data, "torpedo_fire")[0])
         self.assertEqual(self.data.torpedos_in_magazine, 19)
 
+    def test_forward_station_can_fire_without_selected_target(self):
+        self.data.selected_target_id = None
+        for contact in self.data.sonar_contacts:
+            contact["detected"] = False
+        execute(self.data, "tubes_arm")
+        success, message = execute(self.data, "torpedo_fire_forward")
+        self.assertTrue(success, message)
+        torpedo = self.data.active_torpedoes[-1]
+        self.assertEqual(torpedo["launcher"], "DZIÓB")
+        self.assertIsNone(torpedo["target_id"])
+        self.assertEqual(self.data.torpedos_in_magazine, 19)
+
     def test_aft_launcher_fires_only_into_rear_sector(self):
         target = self.data.sonar_contacts[0]
         target.update(x_nm=-3.0, y_nm=0.0, detected=True, confidence=100.0)

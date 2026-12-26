@@ -72,12 +72,13 @@ This is a gameplay prototype, not a historically calibrated acoustic propagation
 
 ## Torpedo attack prototype
 
-Detected sonar contacts can be selected and attacked:
+Detected sonar contacts can be selected and attacked, but a sonar lock is not required for every shot:
 
 - Press `T` to cycle through currently detected, unsunk contacts.
-- Press `Space` to launch a torpedo at the selected target.
-- The firing check uses target range, relative bearing and the selected boat's forward/rear launcher availability.
-- The torpedo gyro is set to the intercept point for the target's current course and speed. The torpedo then runs straight at 40 knots for up to 13.3 nm and does not home. A hit is registered within 0.06 nautical miles, so a target that changes course can be missed.
+- With a detected target selected, `Space` launches a torpedo using the intercept solution for that target.
+- With no valid target selected, `Space` launches a straight-running torpedo: from the forward station it follows the submarine's heading; from the aft station it follows the opposite course. The shot does not need sonar detection or a target lock.
+- The firing check uses the selected boat's forward/rear launcher availability. A boat without aft tubes cannot fire astern.
+- Torpedoes run straight at 40 knots for up to 13.3 nm and do not home. They can hit any vessel on their path, not only the selected contact. A target that changes course can be missed.
 - Ammunition is deducted at launch. Active torpedoes and the selected target are saved with the campaign.
 - The tactical map shows the selected target with a gold ring and torpedoes as yellow markers.
 

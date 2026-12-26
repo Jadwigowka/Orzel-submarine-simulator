@@ -7,7 +7,7 @@ stanowisko nie może robić czegoś innego niż skrót klawiszowy.
 from __future__ import annotations
 
 from campaign_management import field_repair, treat_crew
-from game_core import (GameData, fire_deck_gun, fire_torpedo, select_sonar_target, set_engine_state,
+from game_core import (GameData, fire_deck_gun, fire_torpedo, fire_torpedo_straight, select_sonar_target, set_engine_state,
                        set_propulsion_mode, set_sonar_mode, trigger_active_sonar)
 from mine_warfare import deploy_minefield
 from world_map import PORTS
@@ -91,7 +91,16 @@ def _tubes_arm(data, _):
 def _torpedo_fire(data, launcher=None):
     if data.interior_systems.get("torpedoes") != "UZBROJONE":
         return False, "WYRZUTNIE ZABEZPIECZONE — uzbrój je (U)."
-    fired = fire_torpedo(data, launcher_preference=launcher)
+    selected_contact = next(
+        (item for item in data.sonar_contacts
+         if item.get("id") == data.selected_target_id
+         and item.get("detected") and not item.get("sunk", False)),
+        None,
+    )
+    if selected_contact is None:
+        fired = fire_torpedo_straight(data, launcher_preference=launcher)
+    else:
+        fired = fire_torpedo(data, launcher_preference=launcher)
     if data.torpedos_in_magazine <= 0:
         data.interior_systems["torpedoes"] = "ZABEZPIECZONE"
     return fired, data.last_torpedo_message

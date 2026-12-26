@@ -363,6 +363,41 @@ class TorpedoCombatTests(unittest.TestCase):
         self.assertEqual(self.data.torpedos_in_magazine, before - 1)
         self.assertEqual(len(self.data.active_torpedoes), 1)
 
+    def test_free_fire_launches_forward_without_target_lock(self):
+        from game_core import fire_torpedo_straight
+        self.data.heading_degrees = 37.0
+        self.data.selected_target_id = None
+        before = self.data.torpedos_in_magazine
+        self.assertTrue(fire_torpedo_straight(self.data, "DZIÓB"))
+        torpedo = self.data.active_torpedoes[-1]
+        self.assertAlmostEqual(torpedo["course"], 37.0)
+        self.assertIsNone(torpedo["target_id"])
+        self.assertEqual(torpedo["guidance"], "STRAIGHT")
+        self.assertEqual(self.data.torpedos_in_magazine, before - 1)
+
+    def test_free_fire_from_aft_uses_opposite_course(self):
+        from game_core import fire_torpedo_straight
+        self.data.heading_degrees = 270.0
+        self.assertTrue(fire_torpedo_straight(self.data, "RUFA"))
+        self.assertEqual(self.data.active_torpedoes[-1]["launcher"], "RUFA")
+        self.assertAlmostEqual(self.data.active_torpedoes[-1]["course"], 90.0)
+
+    def test_free_fire_can_hit_contact_without_sonar_lock(self):
+        from game_core import fire_torpedo_straight
+        target = self.data.sonar_contacts[0]
+        target["detected"] = False
+        self.data.selected_target_id = None
+        self.assertTrue(fire_torpedo_straight(self.data, "DZIÓB"))
+        advance_torpedoes(self.data, 450)
+        self.assertTrue(target["sunk"])
+
+    def test_boat_without_aft_tubes_cannot_free_fire_astern(self):
+        from game_core import fire_torpedo_straight
+        self.data.set_boat("sokol")
+        before = self.data.torpedos_in_magazine
+        self.assertFalse(fire_torpedo_straight(self.data, "RUFA"))
+        self.assertEqual(self.data.torpedos_in_magazine, before)
+
     def test_torpedo_hits_stationary_target(self):
         select_sonar_target(self.data)
         self.assertTrue(fire_torpedo(self.data))

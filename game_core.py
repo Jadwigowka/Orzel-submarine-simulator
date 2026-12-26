@@ -621,6 +621,61 @@ def fire_torpedo(data: GameData, launcher_preference: str | None = None) -> bool
     return True
 
 
+
+def fire_torpedo_straight(data: GameData, launcher_preference: str | None = None) -> bool:
+    """Wystrzeliwuje torpedę bez blokady celu, po stałym kursie dziobu albo rufy."""
+    if data.torpedos_in_magazine <= 0:
+        data.last_torpedo_message = "BRAK TORPED W MAGAZYNIE"
+        return False
+    if len(data.active_torpedoes) >= MAX_ACTIVE_TORPEDOES:
+        data.last_torpedo_message = "ZBYT WIELE TORPED W BIEGU"
+        return False
+
+    maintenance = getattr(data, "campaign_state", {}).get("maintenance", {})
+    if float(maintenance.get("Wyrzutnie torped", 100)) < 10:
+        data.last_torpedo_message = "WYRZUTNIE USZKODZONE — WYMAGANA NAPRAWA"
+        return False
+
+    if launcher_preference == "RUFA":
+        if data.back_torpedo_launchers <= 0:
+            data.last_torpedo_message = "TEN OKRĘT NIE MA RUFOWYCH WYRZUTNI"
+            return False
+        launcher = "RUFA"
+        launch_course = float(data.heading_degrees) + 180.0
+    elif launcher_preference == "DZIÓB":
+        if data.front_torpedo_launchers <= 0:
+            data.last_torpedo_message = "TEN OKRĘT NIE MA DZIOBOWYCH WYRZUTNI"
+            return False
+        launcher = "DZIÓB"
+        launch_course = float(data.heading_degrees)
+    elif data.front_torpedo_launchers > 0:
+        launcher = "DZIÓB"
+        launch_course = float(data.heading_degrees)
+    elif data.back_torpedo_launchers > 0:
+        launcher = "RUFA"
+        launch_course = float(data.heading_degrees) + 180.0
+    else:
+        data.last_torpedo_message = "OKRĘT NIE MA DOSTĘPNYCH WYRZUTNI"
+        return False
+
+    launch_course %= 360.0
+    data.active_torpedoes.append({
+        "x_nm": data.position_x_nm,
+        "y_nm": data.position_y_nm,
+        "course": launch_course,
+        "target_id": None,
+        "speed": TORPEDO_SPEED_KNOTS,
+        "remaining_seconds": TORPEDO_RUN_SECONDS,
+        "launcher": launcher,
+        "guidance": "STRAIGHT",
+    })
+    data.torpedos_in_magazine -= 1
+    data.last_torpedo_message = (
+        f"TORPEDA ODPALONA NA WPROST Z WYRZUTNI {launcher} — KURS {launch_course:03.0f}°"
+    )
+    return True
+
+
 def sink_contact(data: GameData, contact: dict) -> None:
     """Wspólny skutek zatopienia torpedą, działem i miną: nagroda i utrata celu."""
     contact.update(hull_percent=0.0, sunk=True, speed=0.0, detected=False)
