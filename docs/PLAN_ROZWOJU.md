@@ -51,7 +51,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 **Audyt automatyczny wykonany 26.12.2026:**
 - [x] Potwierdzono, że `tests/test_interior_layout.py` obejmuje kolizje wyposażenia, przejścia w grodziach, drożność korytarza, dostępność stanowisk, kiosk, włazy oraz trasowanie po pokładzie.
 - [x] PR #45 — poprawa tras przybrzeżnych i wejść portowych: oba workflow CI zaliczone; 317 testów przeszło, 39 testów GUI pominięto z powodu braku DISPLAY. Trasy Gdynia–Gdańsk, Scapa Flow, Świnoujście i Lizbona przechodzą kontrolę lądu.
-- [ ] PR #33 — uruchomienie testów GUI przez Xvfb i Mesa: ponownie uruchomić pełny zestaw po scaleniu PR #45; nie oznaczać testów graficznych jako zaliczonych, dopóki workflow Xvfb nie przejdzie.
+- [ ] PR #51 — uruchomienie testów GUI przez Xvfb i Mesa: ponownie uruchomić pełny zestaw po scaleniu PR #45; nie oznaczać testów graficznych jako zaliczonych, dopóki workflow Xvfb nie przejdzie.
 
 **Nadal wymaga ręcznego sprawdzenia w uruchomionej grze:**
 - [ ] Ręcznie sprawdzić przechodzenie między przedziałami, kolizje i interakcje.
