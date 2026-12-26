@@ -304,6 +304,21 @@ class SubmarineSystemsTests(unittest.TestCase):
         advance_systems(self.data, 10)
         self.assertLess(self.data.depth, submerged_depth)
 
+    def test_trim_survives_system_tick_and_changes_end_depths(self):
+        self.data.ballast_forward = 20.0
+        self.data.ballast_aft = 70.0
+        self.data.depth = 30.0
+        expected_trim = self.data.trim_degrees
+        advance_systems(self.data, 1.0)
+        self.assertEqual(self.data.trim_degrees, expected_trim)
+        self.assertGreater(self.data.stern_depth_m, self.data.bow_depth_m)
+
+    def test_legacy_ballast_setter_levels_both_tanks(self):
+        self.data.ballast_level = 42.0
+        self.assertEqual(self.data.ballast_forward, 42.0)
+        self.assertEqual(self.data.ballast_aft, 42.0)
+        self.assertEqual(self.data.trim_degrees, 0.0)
+
     def test_invalid_system_time_is_rejected(self):
         with self.assertRaises(ValueError):
             advance_systems(self.data, -1)
