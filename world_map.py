@@ -499,7 +499,7 @@ def sea_route(start, goal):
     if not coarse_path:
         return None
     # Poszerzamy lokalny korytarz tylko wtedy, gdy drobna siatka nie znalazła przejścia.
-    for margin in (1, 2, 3):
+    for margin in (1, 2, 3, 4, 5):
         corridor = set()
         for row, column in coarse_path:
             for dr in range(-margin, margin + 1):
