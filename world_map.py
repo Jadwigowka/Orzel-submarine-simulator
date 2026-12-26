@@ -457,6 +457,7 @@ def _fine_sea_route(start, goal, padding=24):
     return route
 
 
+@lru_cache(maxsize=128)
 def sea_route(start, goal, _use_port_gates=True):
     """Punkty trasy omijającej ląd (bez startu, z celem); None, gdy drogi nie ma.
 
