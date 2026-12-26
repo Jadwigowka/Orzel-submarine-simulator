@@ -3,7 +3,7 @@ import unittest
 
 from game_core import GameData
 from world_map import (PORTS, _cell, _clear_leg, advance_position, advance_rhumb_position, distance_and_bearing, is_sea,
-                       port_position, sea_route, within_port_safe_zone)
+                       port_position, rhumb_bearing, rhumb_distance_nm, sea_route, within_port_safe_zone)
 
 
 class WorldMapTests(unittest.TestCase):
@@ -30,7 +30,6 @@ class WorldMapTests(unittest.TestCase):
             points = [start, *route]
             for segment_index, (first, second) in enumerate(zip(points, points[1:])):
                 self.assertTrue(_clear_leg(first, second), (destination, segment_index, first, second))
-                from world_map import rhumb_bearing, rhumb_distance_nm
                 distance = rhumb_distance_nm(*first, *second)
                 bearing = rhumb_bearing(*first, *second)
                 steps = max(1, math.ceil(distance / 0.05))
@@ -75,7 +74,6 @@ class WorldMapTests(unittest.TestCase):
         direct = advance_rhumb_position(*start, 90.0, 60.0)
         halfway = advance_rhumb_position(*start, 90.0, 30.0)
         stepped = advance_rhumb_position(*halfway, 90.0, 30.0)
-        from world_map import rhumb_bearing
         self.assertAlmostEqual(rhumb_bearing(*start, *direct), 90.0, places=7)
         self.assertAlmostEqual(stepped[0], direct[0], places=9)
         self.assertAlmostEqual(stepped[1], direct[1], places=9)
