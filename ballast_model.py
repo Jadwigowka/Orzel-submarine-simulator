@@ -96,8 +96,12 @@ def advance_tanks(data, delta_time: float) -> None:
         data.compressed_air_percent = _clamp(
             air - drained * AIR_PERCENT_PER_TANK_PERCENT
         )
-        if (data.ballast_forward <= 1e-9 and data.ballast_aft <= 1e-9
-                or data.compressed_air_percent <= 1e-9):
+        if data.ballast_forward <= 1e-9 and data.ballast_aft <= 1e-9:
+            data.ballast_emergency_blow = False
+        elif data.compressed_air_percent <= 1e-9:
+            # Bez powietrza nie wolno dalej opróżniać zbiorników w tle zwykłym tempem.
+            data.ballast_forward_target = data.ballast_forward
+            data.ballast_aft_target = data.ballast_aft
             data.ballast_emergency_blow = False
         return
 
