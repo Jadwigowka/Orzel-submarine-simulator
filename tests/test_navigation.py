@@ -2,7 +2,7 @@
 import unittest
 
 from game_core import GameData, autopilot_goal, initialize_sonar_contacts
-from world_map import (PORTS, distance_and_bearing, dock_at, ensure_world_position, inverse_mercator, is_sea,
+from world_map import (PORTS, _cell_point, _nearest_sea_cell, distance_and_bearing, dock_at, ensure_world_position, inverse_mercator, is_sea,
                        local_to_world, mercator, nearby_port, port_position, rhumb_bearing, sea_route, world_to_local)
 
 
@@ -24,7 +24,10 @@ class SeaRouteTests(unittest.TestCase):
     def test_every_port_is_at_sea_and_reachable_from_gdynia(self):
         for name, (latitude, longitude, _country) in PORTS.items():
             with self.subTest(port=name):
-                self.assertTrue(is_sea(latitude, longitude))
+                if not is_sea(latitude, longitude):
+                    nearest_cell = _nearest_sea_cell((latitude, longitude), limit=6)
+                    nearest_point = _cell_point(nearest_cell) if nearest_cell else None
+                    self.fail(f"{name}: point {(latitude, longitude)} is land; nearest water point={nearest_point}")
                 route = sea_route(port_position("Gdynia"), (latitude, longitude))
                 self.assertIsNotNone(route)
                 self.assertEqual(route[-1], (latitude, longitude))
