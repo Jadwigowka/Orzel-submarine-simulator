@@ -404,7 +404,16 @@ class SubmarineSystemsTests(unittest.TestCase):
         self.data.ballast_forward_target = 10.0
         advance_systems(self.data, 10.0)
         self.assertEqual(self.data.ballast_forward, 5.0)
-        self.assertLess(self.data.campaign_state["maintenance"]["Hydraulika"], 100.0)
+        self.assertAlmostEqual(self.data.campaign_state["maintenance"]["Hydraulika"], 99.9)
+
+    def test_hydraulic_wear_scales_with_both_tanks_actual_movement(self):
+        self.data.campaign_state = {"maintenance": {"Hydraulika": 100.0}}
+        self.data.ballast_forward_target = 10.0
+        self.data.ballast_aft_target = 10.0
+        advance_systems(self.data, 10.0)
+        self.assertEqual(self.data.ballast_forward, 5.0)
+        self.assertEqual(self.data.ballast_aft, 5.0)
+        self.assertAlmostEqual(self.data.campaign_state["maintenance"]["Hydraulika"], 99.8)
 
     def test_power_loss_halts_normal_ballast_while_emergency_blow_remains_available(self):
         self.data.campaign_state = {"maintenance": {"Hydraulika": 100.0}}
