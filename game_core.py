@@ -65,6 +65,8 @@ class GameData:
         self.world_waypoint_port: str | None = None
         self.gun_ammo = 30
         self.gun_cooldown = 0.0
+        self.gun_bearing_degrees = 0.0
+        self.gun_elevation_degrees = 15.0
         self.difficulty = "Normal"
         self.crew: dict = {}
         self.campaign_state: dict = {}
@@ -545,7 +547,7 @@ def intercept_solution(data: GameData, target: dict) -> tuple[float, float] | No
     return bearing, hours * 3600.0
 
 
-def fire_torpedo(data: GameData) -> bool:
+def fire_torpedo(data: GameData, launcher_preference: str | None = None) -> bool:
     """Wystrzeliwuje torpedę po sprawdzeniu wykrycia, zasięgu i sektorów wyrzutni."""
     target = next((item for item in data.sonar_contacts
                    if item.get("id") == data.selected_target_id
@@ -572,12 +574,22 @@ def fire_torpedo(data: GameData) -> bool:
         return False
     bearing = solution[0]
     relative = (bearing - data.heading_degrees + 180.0) % 360.0 - 180.0
-    if abs(relative) <= 70.0 and data.front_torpedo_launchers > 0:
+    if launcher_preference == "DZIÓB":
+        if data.front_torpedo_launchers <= 0 or abs(relative) > 70.0:
+            data.last_torpedo_message = "CEL POZA SEKTROREM WYRZUTNI DZIOBOWYCH"
+            return False
+        launcher = "DZIÓB"
+    elif launcher_preference == "RUFA":
+        if data.back_torpedo_launchers <= 0 or abs(relative) < 110.0:
+            data.last_torpedo_message = "CEL POZA SEKTROREM WYRZUTNI RUFOWYCH"
+            return False
+        launcher = "RUFA"
+    elif abs(relative) <= 70.0 and data.front_torpedo_launchers > 0:
         launcher = "DZIÓB"
     elif abs(relative) >= 110.0 and data.back_torpedo_launchers > 0:
         launcher = "RUFA"
     else:
-        data.last_torpedo_message = "CEL POZA SEKTOREM WYRZUTNI"
+        data.last_torpedo_message = "CEL POZA SEKTROREM WYRZUTNI"
         return False
     # Żyroskop ustawia kurs na punkt spotkania; zmiana kursu przez cel oznacza pudło.
     launch_course = bearing
@@ -693,6 +705,22 @@ def fire_deck_gun(data: GameData) -> bool:
     )
     if distance > 1.5:
         data.last_torpedo_message = f"CEL POZA ZASIĘGIEM DZIAŁA: {distance:.1f} Mm."
+        return False
+    target_bearing = math.degrees(math.atan2(
+        -(float(target["y_nm"]) - data.position_y_nm),
+        float(target["x_nm"]) - data.position_x_nm,
+    )) % 360.0
+    relative_bearing = (target_bearing - data.heading_degrees + 180.0) % 360.0 - 180.0
+    if abs(relative_bearing) > 160.0:
+        data.last_torpedo_message = "CEL POZA SEKTROREM OBROTU DZIAŁA."
+        return False
+    aim_error = (relative_bearing - float(data.gun_bearing_degrees) + 180.0) % 360.0 - 180.0
+    if abs(aim_error) > 8.0:
+        data.last_torpedo_message = f"NAPROWADŹ DZIAŁO: BŁĄD {aim_error:+.1f}°."
+        return False
+    max_range = 0.8 + 0.7 * max(0.0, min(45.0, float(data.gun_elevation_degrees))) / 45.0
+    if distance > max_range:
+        data.last_torpedo_message = f"CEL POZA ZASIĘGIEM PRZY TYM PODNIESIENIU LUFY: {distance:.1f} Mm."
         return False
     data.gun_ammo -= 1
     data.gun_cooldown = 8.0
