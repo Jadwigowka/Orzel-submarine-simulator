@@ -40,6 +40,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [PR #3 – audyt i stabilizacja](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/3)
 - [PR #4 – optymalizacja renderowania 3D](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/4)
 - [PR #5 – zalewanie wyrzutni i ręczne przeładowanie](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/5)
+- [PR #24 – czas patrolu i atomowe rozpoczęcie misji](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/24)
 
 ## Aktualny plan prac
 
@@ -78,13 +79,6 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [x] Potwierdzić konfigurację 8 wyrzutni wewnętrznych i 4 zewnętrznych obrotowych.
 - [x] Potwierdzić historyczną obsługę hydrofonów przez marynarzy-podsłuchowców.
 - [x] Znaleźć reprodukcję oryginalnego planu ogólnego „GENERAL ARRANGEMENT ORZEL-SEP Z25” w publikacji IPN.
-- [x] Audytować istniejącą procedurę przeładunku torped jako wzorzec przyszłego systemu zadań załogi i opisać kontrakt architektoniczny.
-- [x] Powiązać projekt systemu zadań z istniejącym Z-14 i potwierdzić, że Z-12 (ręczny przeładunek torped) pozostaje zakończony.
-- [x] Porównać konfigurację torped w kodzie z historycznymi 12 wyrzutniami/20 torpedami; ustalić brak czterech wyrzutni zewnętrznych i uzbrojenia per wyrzutnia.
-- [ ] Rozszerzyć istniejące Z-17 o 12 niezależnych wyrzutni (8 wewnętrznych + 4 zewnętrzne), 12 torped załadowanych i 8 zapasowych oraz migrację starych zapisów.
-- [ ] Zweryfikować mapowanie obecnego petty_battery na historyczny przedział pomocniczy lub przedni akumulatorowy oraz zaplanować brakujące przedziały pomocniczy, przedni akumulatorowy i rufowy torpedowy na podstawie czytelnego planu.
-- [x] Znaleźć dodatkową fotografię planu technicznego z zasobów prezentowanych przez Muzeum Marynarki Wojennej; odczytać ogólne etykiety zbiorników bez przypisywania im niezweryfikowanych pojemności.
-- [ ] Wysłać do Działu Historyczno-Naukowego MMW prośbę o skan planu w wysokiej rozdzielczości lub konsultację archiwalną.
 - [ ] Odczytać z planu w wysokiej rozdzielczości numery, położenie i przeznaczenie zbiorników.
 - [ ] Zweryfikować wtórne zestawienie pojemności balastów i zbiorników trymowych w dokumentacji pierwotnej.
 - [ ] Uzupełnić porównanie po analizie konkretnych materiałów z rozgrywki.
@@ -94,24 +88,34 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 **Aktualizacja historyczna (26.12.2026):** potwierdzono 8 przedziałów wodoszczelnych oraz konfigurację 8 wyrzutni wewnętrznych + 4 zewnętrznych obrotowych. Nie potwierdzono jeszcze pełnego schematu zbiorników balastowych/trymowych ani modelu hydrolokatora. Szczegóły i źródła w raporcie.
 
+**Uzupełnienie audytu kampanii, portów i GUI (26.12.2026):**
+- [x] Porównać strukturę misji, nagród, zaopatrzenia, napraw i raportów z aktualnym kodem.
+- [x] Wskazać brak nieliniowych rozkazów, reputacji dowódcy, badań i trwałych ulepszeń okrętu.
+- [x] Wskazać brak zróżnicowania usług zależnie od historycznej kontroli portu.
+- [x] Wskazać statyczne przyciski ekranu bazy bez animacji hover.
+- [Z-43 / Issue #17 — rozkazy, reputacja, badania i ulepszenia](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/17).
+- [Z-44 / Issue #19 — kontrola portów i dostępność usług](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/19).
+- [Z-45 / Issue #21 — historyczny model ośmiu przedziałów wodoszczelnych](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/21): migracja modelu sześciu sekcji wymaga osobnego projektu i testów starych zapisów.
+- [Issue #22 — atomowe przygotowanie patrolu](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/22): błąd inicjalizacji kontaktów nie może pozostawiać pobranego żołdu ani zmienionego morale.
+- [Issue #23 — czas patrolu liczony na morzu](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/23): czas oczekiwania w porcie nie może zaliczać wymaganego czasu patrolu.
+
 **Zasada:** UBOAT jest wzorcem funkcjonalnym i jakościowym. Nie kopiujemy jego kodu ani assetów. Zachowujemy Python + Arcade 3.3.3, działające mechaniki Orła i obecny priorytet stabilizacji; multiplayer pozostaje na końcu.
 
 ### 2. Wnętrze i interakcje
 - [ ] Poprawić jakość wizualną wnętrza bez zmiany działającego układu i sterowania.
+- [ ] Zaprojektować migrację modelu sześciu sekcji do historycznych ośmiu przedziałów wodoszczelnych — [Issue #21](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/21).
 - [ ] Ulepszyć modele, materiały, oświetlenie i czytelność stanowisk.
 - [ ] Dopracować kolizje wyposażenia oraz przejścia między przedziałami.
 - [ ] Dodać wyraźne, kontekstowe interakcje z urządzeniami.
 - [ ] Upewnić się, że kiosk jest pełnoprawnym stanowiskiem sterowania, a nie tylko miejscem do wejścia.
 - [ ] Dopracować animacje i obsługę drabinek, włazów oraz wyjścia na pokład.
-- [ ] Dodać śluzy w razie zalanie możliwość odciećia wody
-- [ ] Dodać pompy wody do wypompowywania i werntylatory
+- [ ] Dodać śluzy i możliwość odcinania zalanych przedziałów.
+- [ ] Dodać pompy wody do wypompowywania i wentylację.
 
 **Cel:** wnętrze ma być głównym, funkcjonalnym miejscem rozgrywki.
 
 ### 3. Załoga i obsługa urządzeń
 - [ ] Rozbudować ruch marynarzy po okręcie i omijanie przeszkód.
-- [ ] Dodać rolę kucharza, interaktywne stanowisko kuchni, racje żywnościowe w magazynie i zadanie przygotowania posiłku przez przydzielonego marynarza.
-- [ ] Rozwinąć obowiązki oficerów i przydzielanie im aktywnych zadań z wykorzystaniem istniejących ról, specjalizacji i umiejętności.
 - [x] Dodać fizyczną obsługę ręcznego przeładowania torped: przydzielony marynarz idzie do magazynu, podnosi torpedę i przenosi ją do wyrzutni; stan amunicji zmienia się dopiero po zakończeniu animacji.
 - [ ] Dodać przydzielanie marynarzy do obsługi działa pokładowego.
 - [ ] Marynarze powinni dojść do stanowiska działa, zająć pozycje i wykonywać czynności obsługowe.
@@ -131,10 +135,13 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 ### 5. Świat, kampania i zaopatrzenie
 - [ ] Dopracować ruch jednostek, konwoje, eskorty i patrole.
-- [ ] Rozbudować porty, bazy i interakcje dostępne po zacumowaniu.
+- [ ] Rozbudować porty, bazy i interakcje dostępne po zacumowaniu — uwzględnić kontrolę historyczną i dostęp do usług ([Issue #19](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/19)).
 - [ ] Dodać odzyskiwanie wyposażenia z wraków i przejętych statków: amunicji, części, paliwa i żywności.
 - [ ] Uwzględnić limity ładowności oraz ryzyko i czas postoju podczas operacji odzyskiwania.
 - [ ] Uporządkować zaopatrzenie, naprawy i uzupełnianie zapasów w portach.
+- [ ] Rozbudować rozkazy kampanii, reputację, rozwój okrętu i zadania oficerów ([Issue #17](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/17)).
+- [x] Zabezpieczyć rozpoczęcie patrolu jako operację atomową — [Issue #22](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/22), scalone w [PR #24](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/24).
+- [x] Liczyć czas patrolu wyłącznie podczas służby na morzu — [Issue #23](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/23), scalone w [PR #24](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/24).
 - [ ] Zweryfikować spójność czasu, pogody, widoczności i zapisu kampanii.
 
 **Cel:** świat kampanii reaguje na działania gracza, a wyprawy mają konsekwencje logistyczne.
@@ -144,6 +151,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [ ] Profilować renderowanie wnętrza — dotychczasowe cullingowe zmiany dotyczyły głównie sceny zewnętrznej.
 - [ ] Ograniczyć kosztowne operacje renderowania bez pogarszania widoczności i interakcji.
 - [ ] Dopracować efekty wody, mgły, deszczu, oświetlenia i uszkodzeń.
+- [ ] Dodać reakcje hover i animacje do przycisków bazy morskiej.
 - [ ] Sprawdzić stabilność i płynność na słabszym sprzęcie.
 - [ ] Dodać lub poprawić dźwięki urządzeń, alarmów, maszyn i załogi.
 
@@ -181,7 +189,8 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 4. Dopracowanie walki oraz alarmów lotniczych.
 5. Zaopatrzenie i odzyskiwanie zasobów z wraków.
 6. Pomiar wydajności i dalsza optymalizacja.
-7. Rozbudowa zawartości — niski priorytet, dopiero po ustabilizowaniu podstawowej rozgrywki.\n8. Multiplayer na samym końcu, po ustabilizowaniu trybu jednoosobowego.
+7. Rozbudowa zawartości — niski priorytet, dopiero po ustabilizowaniu podstawowej rozgrywki.
+8. Multiplayer na samym końcu, po ustabilizowaniu trybu jednoosobowego.
 
 ## Kryterium gotowości do wydania
 
