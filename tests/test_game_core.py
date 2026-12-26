@@ -347,6 +347,9 @@ class SubmarineSystemsTests(unittest.TestCase):
         self.data.campaign_state = {"maintenance": {"Hydraulika": 100.0}}
         apply_damage(self.data, hull=20.0, flooding=10.0, compartment="control_room")
         self.assertEqual(self.data.campaign_state["maintenance"]["Hydraulika"], 87.5)
+        self.data.campaign_state["maintenance"]["Hydraulika"] = 0.0
+        apply_damage(self.data, hull=1.0, compartment="control_room")
+        self.assertIn("AWARIA HYDRAULIKI", self.data.last_system_warning)
 
     def test_hydraulic_wears_during_normal_ballast_operation(self):
         self.data.campaign_state = {"maintenance": {"Hydraulika": 100.0}}
@@ -361,6 +364,7 @@ class SubmarineSystemsTests(unittest.TestCase):
         advance_systems(self.data, 1.0)
         self.assertEqual(self.data.ballast_forward, 0.0)
         self.assertEqual(self.data.ballast_forward_target, 0.0)
+        self.assertIn("AWARIA HYDRAULIKI", self.data.last_system_warning)
         self.data.depth = 100.0
         self.data.ballast_forward = 40.0
         self.data.ballast_aft = 40.0
