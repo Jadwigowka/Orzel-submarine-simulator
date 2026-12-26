@@ -267,7 +267,7 @@ def _cell_point(cell):
     latitude, longitude = _cell_center(cell)
     offsets = [(i + 0.5) / FINE - 0.5 for i in range(FINE)]
     options = [(a * a + b * b, latitude + a * SEA_GRID[2], longitude + b * SEA_GRID[3]) for a in offsets for b in offsets]
-    return next(((lat, lon) for _, lat, lon in sorted(options) if is_sea(lat, lon)), (latitude, longitude))
+    return next(((lat, lon) for _, lat, lon in sorted(options) if is_sea(lat, lon)), None)
 
 
 def _nearest_sea_cell(position, limit=6):
@@ -278,7 +278,10 @@ def _nearest_sea_cell(position, limit=6):
     for row in range(max(0, cell[0] - limit), min(SEA_GRID[4], cell[0] + limit + 1)):
         for column in range(max(0, cell[1] - limit), min(cols, cell[1] + limit + 1)):
             if cells[row * cols + column]:
-                distance = distance_and_bearing(*position, *_cell_center((row, column)))[0]
+                point = _cell_point((row, column))
+                if point is None:
+                    continue
+                distance = distance_and_bearing(*position, *point)[0]
                 if best is None or distance < best[0]:
                     best = distance, (row, column)
     return best[1] if best else None
@@ -326,9 +329,13 @@ def sea_route(start, goal):
             if cells[neighbour] == 1 and cells[node] == 1:
                 cost = costs[node] + step
             else:
-                # Między komórkami przybrzeżnymi może leżeć mierzeja: przejście przez nią to ostateczność.
-                blocked = not _clear_leg(_cell_point((row, column)), _cell_point((next_row, next_column)))
-                cost = costs[node] + step * 1.5 + (80.0 if blocked else 0.0)
+                # Komórki przybrzeżne wymagają kontroli odcinka w wysokiej rozdzielczości.
+                # Mierzeja jest lądem — nie może stać się skrótem nawet przy dużym koszcie.
+                current_point = _cell_point((row, column))
+                next_point = _cell_point((next_row, next_column))
+                if current_point is None or next_point is None or not _clear_leg(current_point, next_point):
+                    continue
+                cost = costs[node] + step * 1.5
             if cost < costs.get(neighbour, math.inf):
                 costs[neighbour] = cost
                 parents[neighbour] = node
