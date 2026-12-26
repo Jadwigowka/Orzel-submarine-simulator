@@ -50,7 +50,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 **Audyt automatyczny wykonany 26.12.2026:**
 - [x] Potwierdzono, że `tests/test_interior_layout.py` obejmuje kolizje wyposażenia, przejścia w grodziach, drożność korytarza, dostępność stanowisk, kiosk, włazy oraz trasowanie po pokładzie.
-- [x] Sprawdzono najnowsze CI na `main` (commit `02caaeab8247705fa9b145e7d01c8819c8e71337`): workflow `Python tests` i `Python checks` zakończyły się powodzeniem; przeszły testy jednostkowe i kompilacja źródeł.
+- [x] PR #51 — pełne testy GUI przez Xvfb/Mesa oraz poprawki nawigacji; scalony do `main` w commit `9dae820fd8d4a95d0b01840502f9c752ea0eaf71`. Workflow `Python tests` i `Python checks` zakończyły się powodzeniem. Ręczny test w zwykłym oknie gry nadal oczekuje.
 
 **Nadal wymaga ręcznego sprawdzenia w uruchomionej grze:**
 - [ ] Ręcznie sprawdzić przechodzenie między przedziałami, kolizje i interakcje.
