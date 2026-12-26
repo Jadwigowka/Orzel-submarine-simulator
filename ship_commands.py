@@ -11,6 +11,7 @@ from game_core import (GameData, fire_deck_gun, fire_torpedo, select_sonar_targe
                        set_propulsion_mode, set_sonar_mode, trigger_active_sonar)
 from mine_warfare import deploy_minefield
 from world_map import PORTS
+from ship_inventory import equip_vis, fire_vis, holster_weapon, reload_vis
 
 DEPTH_STEP_METERS = 1.0
 
@@ -167,6 +168,10 @@ COMMANDS = {
     "mine_lay": lambda data, _: deploy_minefield(data),
     "use_medkit": lambda data, _: treat_crew(data),
     "use_repair_kit": lambda data, _: field_repair(data),
+    "equip_vis": lambda data, _: equip_vis(data),
+    "holster_weapon": lambda data, _: holster_weapon(data),
+    "reload_vis": lambda data, _: reload_vis(data),
+    "fire_vis": lambda data, _: fire_vis(data),
 }
 
 # Które stanowisko może wydać który rozkaz. Dowódca może wydać każdy.
@@ -180,7 +185,7 @@ STATION_COMMANDS = {
     "periscope": {"periscope_toggle", "target_next", "torpedo_fire"},
     "radio": {"radio_toggle"},
     "mines": {"mine_lay"},
-    "weapons": {"use_medkit", "use_repair_kit"},
+    "weapons": {"use_medkit", "use_repair_kit", "equip_vis", "holster_weapon", "reload_vis", "fire_vis"},
 }
 
 
