@@ -68,6 +68,38 @@ class WorldMapTests(unittest.TestCase):
                             (origin, segment_index, first, second, latitude, longitude),
                         )
 
+    def test_gdynia_and_gdansk_routes_follow_both_port_channels(self):
+        expected = (
+            (54.5362, 18.5317),
+            (54.5342, 18.6640),
+            (54.4517, 18.6950),
+            (54.4083, 18.6667),
+            (54.3900, 18.6800),
+            (54.3700, 18.6700),
+        )
+        route = sea_route(port_position("Gdynia"), port_position("Gdańsk"))
+        self.assertIsNotNone(route)
+        indices = [route.index(point) for point in expected]
+        self.assertEqual(indices, sorted(indices))
+
+    def test_scapa_and_gdynia_routes_follow_both_port_channels(self):
+        scapa_departure = (
+            (58.8200, -3.0600),
+            (58.7800, -3.0300),
+            (58.7500, -2.9500),
+            (58.7000, -2.8000),
+            (58.7000, -2.3000),
+            (58.7000, -1.8000),
+        )
+        gdynia_arrival = (
+            (54.5342, 18.6640),
+            (54.5362, 18.5317),
+        )
+        route = sea_route(port_position("Scapa Flow"), port_position("Gdynia"))
+        self.assertIsNotNone(route)
+        indices = [route.index(point) for point in (*scapa_departure, *gdynia_arrival)]
+        self.assertEqual(indices, sorted(indices))
+
     def test_distance_between_gdynia_and_hel_is_short(self):
         distance, bearing = distance_and_bearing(*PORTS["Gdynia"][:2], *PORTS["Hel"][:2])
         self.assertLess(distance, 12)
