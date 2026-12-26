@@ -10,7 +10,7 @@ import zlib
 PORTS = {
     "Gdynia": (54.5189, 18.5305, "Polska"),
     "Hel": (54.6080, 18.8010, "Polska"),
-    "Gdańsk": (54.393333, 18.780000, "Wolne Miasto Gdańsk"),
+    "Gdańsk": (54.3520, 18.6466, "Wolne Miasto Gdańsk"),
     "Świnoujście": (53.9100, 14.2470, "Niemcy"),
     "Kiel": (54.3233, 10.1228, "Niemcy"),
     "Wilhelmshaven": (53.5323, 8.1069, "Niemcy"),
@@ -77,7 +77,7 @@ NAVAL_BASES = {
     "Flensburg": (54.7937, 9.4469, "Niemcy", "AXIS", "Port Kriegsmarine"),
     "Pillau": (54.6540, 19.9060, "Niemcy", "AXIS", "Baza na Bałtyku"),
     "Świnoujście": (53.9100, 14.2470, "Niemcy", "AXIS", "Port i baza na Bałtyku"),
-    "Gdańsk": (54.393333, 18.780000, "Wolne Miasto Gdańsk", "AXIS", "Port przejęty przez Niemcy"),
+    "Gdańsk": (54.3520, 18.6466, "Wolne Miasto Gdańsk", "AXIS", "Port przejęty przez Niemcy"),
     "Kristiansand": (58.1467, 7.9956, "Norwegia", "NEUTRAL", "Port strategiczny"),
 }
 
