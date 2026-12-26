@@ -58,8 +58,10 @@ The first resource-simulation layer is integrated into the mission loop. Ballast
 - Batteries are consumed by electric propulsion and whenever the boat moves submerged; surfaced diesel operation charges them slowly.
 - Oxygen decreases while submerged and recovers on the surface. At zero oxygen, crew morale begins to fall.
 - Hull integrity and flooding are tracked independently. Pumps slowly reduce flooding; flooding above 50% pulls the boat down. Below 100 m the hull takes damage.
-- `Q` lowers and `E` raises the shared ballast target. The bow and stern tanks fill or drain gradually; their average actual level controls depth, while their difference produces a simplified trim. The navigation compartment now has a clickable ballast station with separate bow/stern controls and live trim telemetry.
-- Fuel, battery, oxygen, hull integrity, flooding, morale, ballast setting and propulsion mode are saved with the campaign.
+- `Q` lowers and `E` raises the shared ballast target. The bow and stern tanks fill or drain gradually; their average actual level controls depth, while their difference produces a simplified trim. The navigation compartment has a clickable ballast station with separate bow/stern controls and live trim telemetry.
+- At the ballast station, `R` starts a faster dive from the surface, `B` starts an emergency compressed-air blow while submerged, and `H` stops the current operation. Emergency blowing drains both tanks quickly and consumes the compressed-air reserve; the reserve recharges slowly at a port with the engines running.
+- These rates and resource costs are gameplay abstractions, not verified historical specifications for ORP Orzeł.
+- Fuel, battery, oxygen, hull integrity, flooding, morale, ballast settings, compressed air and propulsion mode are saved with the campaign.
 - Press `V` to select diesel or electric propulsion. This is a prototype-level resource model, not yet a historically calibrated engine-room simulation.
 
 The mission HUD displays fuel, battery, oxygen, morale, hull condition, flooding and propulsion mode. Compartment-level leaks, repair teams and detailed ballast tanks remain future integration work.
