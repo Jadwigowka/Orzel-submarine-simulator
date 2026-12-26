@@ -474,10 +474,38 @@ def sea_route(start, goal, _use_port_gates=True):
     A* na siatce ok. 10 Mm, potem usunięcie punktów, które można minąć prosto.
     """
     if _use_port_gates:
+        # Punkty są zapisane od otwartego morza do wnętrza portu.
+        # Ta sama sekwencja jest odwracana przy wyjściu, aby nie ścinać kanałów.
         port_gates = {
-            "Scapa Flow": ((58.7000, -1.8000), (58.8200, -3.0600)),
-            "Świnoujście": ((53.931883, 14.282717),),
-            "Lizbona": ((38.661833, -9.310167),),
+            "Gdynia": (
+                (54.5342, 18.6640),
+                (54.5362, 18.5317),
+            ),
+            "Gdańsk": (
+                (54.4517, 18.6950),
+                (54.4083, 18.6667),
+                (54.3900, 18.6800),
+                (54.3700, 18.6700),
+            ),
+            "Scapa Flow": (
+                (58.7000, -1.8000),
+                (58.7000, -2.3000),
+                (58.7000, -2.8000),
+                (58.7500, -2.9500),
+                (58.7800, -3.0300),
+                (58.8200, -3.0600),
+                (58.8400, -3.0700),
+                (58.8700, -3.0600),
+            ),
+            "Świnoujście": (
+                (53.931883, 14.282717),
+                (53.9230, 14.2700),
+            ),
+            "Lizbona": (
+                (38.661833, -9.310167),
+                (38.6800, -9.2600),
+                (38.7000, -9.2000),
+            ),
         }
         for port_name, gates in port_gates.items():
             port = PORTS.get(port_name)
