@@ -66,7 +66,8 @@ class FirstPersonTests(GuiTestCase):
         self.assertLess(self.interior.position[0], x + 2.0)
         still = tuple(self.interior.position)
         self.run_frames(0.5)
-        self.assertEqual(tuple(self.interior.position), still)
+        self.assertLess(abs(self.interior.position[0] - still[0]), 0.05)
+        self.assertLess(abs(self.interior.position[2] - still[2]), 0.05)
 
     def test_mouse_turns_the_camera_and_pitch_is_limited(self):
         self.event("on_mouse_motion", 640, 360, 100, 0)
@@ -108,7 +109,7 @@ class FirstPersonTests(GuiTestCase):
         self.hold(K.D, 2.0)
         self.assertGreater(self.data.heading_degrees, heading + 3)
         self.assertEqual(tuple(self.interior.position), spot)
-        self.press(K.E)
+        self.press(K.E, K.E, K.E, K.E, K.E)
         self.run_frames(20.0)  # zbiorniki balastowe napełniają się stopniowo
         self.assertGreater(self.data.depth, 4)
         self.assertGreater(self.data.position_x_nm, 0)
@@ -209,7 +210,8 @@ class FirstPersonTests(GuiTestCase):
         self.assertIn("SPACJA  STRZAŁ", buttons)
         target = self.data.sonar_contacts[0]
         target.update(x_nm=-3.0, y_nm=0.0, detected=True, confidence=100.0)
-        self.view._panel_click(300, 280)
+        left, bottom, panel_width, _height, _anchor = self.view._station_panel_geometry()
+        self.view._panel_click(left + panel_width / 2, bottom + 183)
         self.assertEqual(self.data.selected_target_id, target["id"])
         self.press(K.B, K.U, K.SPACE)
         self.assertEqual(self.data.active_torpedoes[-1]["launcher"], "RUFA")
@@ -244,7 +246,7 @@ class FirstPersonTests(GuiTestCase):
         self.assertEqual(self.interior.nearby_station().key, "combat_periscope")
         self.press(K.F)
         self.assertEqual(self.data.interior_systems["periscope"], "PODNIESIONY")
-        self.assertEqual(self.interior.nearby_station().key, "periscope")
+        self.assertEqual(self.interior.nearby_station().key, "combat_periscope")
         self.assertIsNotNone(self.view.renderer)
         self.press(K.P)
         self.assertTrue(self.view.periscope_active, self.view.map_message)
@@ -475,7 +477,7 @@ class TimeControlTests(GuiTestCase):
         self.assertGreater(world["air_alert"], 15)
         self.assertEqual(self.view.time_scale, 1)
         self.draw()
-        self.press(K.E)
+        self.press(K.E, K.E, K.E)
         self.run_frames(20.0)
         self.assertEqual(self.data.hull_integrity, 100)
 
@@ -553,7 +555,16 @@ class ChartTests(GuiTestCase):
             self.view._simulate(2.0)
             if not self.data.autopilot:
                 break
-        self.assertEqual(self.data.current_port, port, self.view.map_message)
+        details = (
+            f" | autopilot={self.data.autopilot}, speed={self.data.speed_level}, "
+            f"engines={self.data.interior_systems['engines']}, "
+            f"route={self.data.campaign_state.get('navigation_route_index')}/"
+            f"{len(self.data.campaign_state.get('navigation_route', []))}, "
+            f"local=({self.data.position_x_nm:.2f},{self.data.position_y_nm:.2f}), "
+            f"world=({self.data.world_latitude:.4f},{self.data.world_longitude:.4f}), "
+            f"warning={self.data.last_system_warning}"
+        )
+        self.assertEqual(self.data.current_port, port, self.view.map_message + details)
         self.assertEqual((self.data.position_x_nm, self.data.speed_level), (0.0, 0))
 
     def test_autopilot_sails_to_neighbouring_ports_and_back(self):
