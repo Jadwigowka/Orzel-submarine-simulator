@@ -392,7 +392,7 @@ def _coarse_route_cells(start, goal):
                 cost = costs[node] + step
             else:
                 blocked = not _clear_leg(current_point, next_point)
-                cost = costs[node] + step * 1.5 + (80.0 if blocked else 0.0)
+                cost = costs[node] + step * 1.5 + (500.0 if blocked else 0.0)
             if cost < costs.get(neighbour, math.inf):
                 costs[neighbour] = cost
                 parents[neighbour] = node
