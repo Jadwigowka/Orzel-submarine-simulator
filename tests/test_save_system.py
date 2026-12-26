@@ -34,6 +34,8 @@ class SaveSystemTests(unittest.TestCase):
         data.ballast_aft = 40.0
         data.ballast_forward_target = 30.0
         data.ballast_aft_target = 45.0
+        data.ballast_fast_dive = True
+        data.compressed_air_percent = 63.5
         data.electric_motor = True
         initialize_sonar_contacts(data)
         data.sonar_mode = "PASSIVE"
@@ -73,6 +75,9 @@ class SaveSystemTests(unittest.TestCase):
         self.assertEqual(restored.ballast_aft, 40.0)
         self.assertEqual(restored.ballast_forward_target, 30.0)
         self.assertEqual(restored.ballast_aft_target, 45.0)
+        self.assertTrue(restored.ballast_fast_dive)
+        self.assertFalse(restored.ballast_emergency_blow)
+        self.assertEqual(restored.compressed_air_percent, 63.5)
         self.assertTrue(restored.electric_motor)
         self.assertEqual(restored.sonar_mode, "PASSIVE")
         self.assertEqual(len(restored.sonar_contacts), 4)
@@ -158,6 +163,33 @@ class SaveSystemTests(unittest.TestCase):
         payload["ballast_forward_target"] = -1
         with self.assertRaises(SaveError):
             from_dict(payload)
+
+    def test_rejects_invalid_ballast_operation_flags_and_air(self):
+        for field, value in (("ballast_fast_dive", "yes"),
+                             ("ballast_emergency_blow", 1),
+                             ("compressed_air_percent", 101),
+                             ("compressed_air_percent", float("nan"))):
+            with self.subTest(field=field, value=value):
+                payload = to_dict(self.make_game())
+                payload[field] = value
+                with self.assertRaises(SaveError):
+                    from_dict(payload)
+
+    def test_rejects_conflicting_ballast_modes(self):
+        payload = to_dict(self.make_game())
+        payload["ballast_fast_dive"] = True
+        payload["ballast_emergency_blow"] = True
+        with self.assertRaises(SaveError):
+            from_dict(payload)
+
+    def test_legacy_save_defaults_compressed_air_and_modes(self):
+        payload = to_dict(self.make_game())
+        for field in ("ballast_fast_dive", "ballast_emergency_blow", "compressed_air_percent"):
+            payload.pop(field)
+        restored = from_dict(payload)
+        self.assertFalse(restored.ballast_fast_dive)
+        self.assertFalse(restored.ballast_emergency_blow)
+        self.assertEqual(restored.compressed_air_percent, 100.0)
 
     def test_rejects_non_finite_ballast_tank(self):
         payload = to_dict(self.make_game())
