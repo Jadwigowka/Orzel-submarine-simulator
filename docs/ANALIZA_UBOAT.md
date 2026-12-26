@@ -520,3 +520,30 @@ Dodatkowy przegląd ShipSpec, torpedo_system.py, ship_commands.py i submarine_in
 Uwaga o aktualnym modelu: licznik zalanych wyrzutni ogranicza liczbę możliwych strzałów w danej grupie, ale nie wskazuje konkretnej rury. Globalny stan UZBROJONE nie rozróżnia indywidualnych wyrzutni. Przyszły model powinien zachować tę ochronę przed strzałem z suchej/pustej wyrzutni, a jednocześnie przejść na identyfikatory poszczególnych aparatów.
 
 To rozszerzenie należy do istniejącego **Z-17 — Czytelny stan magazynu, wyrzutni i procedur torpedowych**, a nie do ukończonego Z-12 (fizyczne przeładowywanie torped przez marynarzy). Z-12 pozostaje zakończone; obecna procedura manualnego przeładunku ma być zachowana jako baza.
+
+
+### 10.4 Reprodukcja planu generalnego w „Naszych Sygnałach” (1988)
+
+W numerze 162 czasopisma „Nasze Sygnały” (maj–sierpień 1988), udostępnionym cyfrowo przez Muzeum Marynarki Wojennej, znajduje się reprodukcja opisana jako **„PLAN GENERALNY ORŁA”**. Zawiera widok boczny i rzut z góry okrętu, z oznaczeniami pomieszczeń literami A–N i wyposażenia numerami 1–16.
+
+Źródło: „Nasze Sygnały”, nr 162, 1988, strona z planem generalnym (PDF, strona 12): https://muzeummw.pl/wp-content/uploads/2022/11/NS-162-1988.5-8.pdf#page=12
+
+Legenda rysunku pozwala potwierdzić rozróżnienie następujących elementów:
+- **8 — zbiorniki balastowe**;
+- **9 — drzwi wodoszczelne w grodziach**;
+- **10 — butle sprężonego powietrza**;
+- **11 — zbiorniki wyrównawcze**;
+- **12 — odwietrzniki balastów**;
+- **15 — dziobowe stery zanurzenia**.
+
+Legenda pomieszczeń wskazuje m.in. przedział silników elektrycznych, przedział silników Diesla, szyb wentylacyjny i działka przeciwlotnicze, centralę pomocniczą i główną, pomieszczenia oficerskie, pomieszczenia podoficerskie/załogi, dziobowy i rufowy przedział torpedowy oraz baterie akumulatorów.
+
+**Nie utożsamiać oznaczeń A–N z ośmioma przedziałami wodoszczelnymi.** Są to etykiety pomieszczeń/obszarów na rysunku; historyczny podział na osiem przedziałów wodoszczelnych jest osobną informacją z opracowania Muzeum Historycznego w Lubinie. Rysunek jest źródłem do lokalizacji urządzeń, ale dostępny tekst OCR nie pozwala bezpiecznie odczytać wszystkich szczegółów legendy, numerów zbiorników, pojemności ani przebiegu instalacji hydraulicznej.
+
+Ten sam numer „Naszych Sygnałów” zawiera relację o wyjściu ORP „Orzeł” z Tallinna: po wejściu na skałę załoga opróżniła przednie balasty i napełniła tylne, aby zwolnić dziób. Jest to bezpośredni przykład użycia różnych grup balastowych do korekty trymu. Nie podaje jednak pojemności zbiorników ani kompletnej procedury ich obsługi.
+
+**Konsekwencje dla implementacji:**
+1. Oddzielić przedziały wodoszczelne kadłuba od zbiorników balastowych i wyrównawczych.
+2. Model balastu powinien rozróżniać co najmniej grupy dziobowe i rufowe; samo `ballast_level` nie wystarcza do odwzorowania korekty trymu.
+3. Nie wprowadzać do gry pojemności ani przepływów, których nie da się odczytać z wiarygodnego rysunku lub dokumentacji.
+4. Przed implementacją uzyskać skan o wysokiej rozdzielczości i zweryfikować numery/położenie zbiorników z Działem Historyczno-Naukowym Muzeum Marynarki Wojennej.
