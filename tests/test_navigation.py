@@ -51,7 +51,9 @@ class SeaRouteTests(unittest.TestCase):
             (port_position("Gdynia"), (56.06, 12.64)),
             ((56.06, 12.64), (51.00, 1.50)),
             ((51.00, 1.50), (48.45, -5.30)),
-            ((48.45, -5.30), port_position("Lizbona")),
+            ((48.45, -5.30), (42.80, -9.60)),
+            ((42.80, -9.60), (38.60, -10.00)),
+            ((38.60, -10.00), port_position("Lizbona")),
         )
         for first, second in legs:
             with self.subTest(first=first, second=second):
@@ -63,7 +65,8 @@ class SeaRouteTests(unittest.TestCase):
         self.assertIsNotNone(route)
         points = [start, *route]
         sund, dover, ushant = (56.06, 12.64), (51.00, 1.50), (48.45, -5.30)
-        for gate in (sund, dover, ushant):
+        finisterre, lisbon_approach = (42.80, -9.60), (38.60, -10.00)
+        for gate in (sund, dover, ushant, finisterre, lisbon_approach):
             self.assertTrue(any(distance_and_bearing(*point, *gate)[0] < 2.0 for point in route))
         for first, second in zip(points, points[1:]):
             self.assertTrue(_clear_leg(first, second), (first, second))
@@ -82,7 +85,7 @@ class SeaRouteTests(unittest.TestCase):
     def test_known_land_and_sea(self):
         for point in ((52.2, 21.0), (51.5, -0.6), (48.8, 2.3), (54.70, 18.70)):
             self.assertFalse(is_sea(*point), point)
-        for point in ((55.5, 18.5), (57.0, 3.0), (45.0, -8.0), (54.52, 18.95), (51.0, 1.5), (48.45, -5.30)):
+        for point in ((55.5, 18.5), (57.0, 3.0), (45.0, -8.0), (54.52, 18.95), (51.0, 1.5), (48.45, -5.30), (42.80, -9.60), (38.60, -10.00)):
             self.assertTrue(is_sea(*point), point)
 
     def test_rhumb_bearing_is_compass(self):
