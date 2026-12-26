@@ -2791,6 +2791,7 @@ class GameView(arcade.View):
             "F — interakcja; O — automatyczne dojście do włazu lub stanowiska",
             "Prawy przycisk — lista stanowisk; kliknięcie prowadzi do wybranego",
             "Przy pulpicie: klawisze lub przyciski na ekranie; F / ESC — odejście",
+            "Pulpit balastowy: W/S — dziób, D/A — rufa, E/Q — oba zbiorniki",
             "Peryskop: F — podnieś, P — okular (do 12 m zanurzenia)",
             "TAB — ekwipunek: 1 apteczka; 2 naprawa; 3 dobywa VIS; 4 przeładuj",
             "Pokład: LPM/SPACE — VIS; R — przeładuj; F — obsługa włazu i stanowisk",
