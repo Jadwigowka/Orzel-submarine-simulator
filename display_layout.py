@@ -1,7 +1,8 @@
 """Logical 16:9 canvas for the 1920x1080 game window.
 
 All existing UI coordinates remain in the original 1280x720 design space.
-The camera scales that design space to the largest centred 16:9 viewport.
+The camera and UI render surfaces scale that design space to a centred 16:9
+viewport, including pointer hit-testing and Arcade GUI widgets.
 """
 from __future__ import annotations
 
@@ -26,11 +27,50 @@ def viewport_for_size(width: int, height: int) -> tuple[int, int, int, int]:
     return left, bottom, viewport_width, viewport_height
 
 
+def _display_scale(window) -> float:
+    return viewport_for_size(*window.get_size())[2] / LOGICAL_WIDTH
+
+
 def _configure_camera(camera, window) -> None:
-    viewport = LBWH(*viewport_for_size(*window.get_size()))
-    camera.viewport = viewport
+    camera.viewport = LBWH(*viewport_for_size(*window.get_size()))
     camera.projection = LBWH(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT)
     camera.position = (LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2)
+
+
+class ScaledUIManager(arcade.gui.UIManager):
+    """UIManager whose widgets are laid out in 1280x720 logical coordinates."""
+
+    def __init__(self, window=None):
+        super().__init__(window=window)
+        self._fit_display()
+
+    def _get_surface(self, layer: int):
+        if layer not in self._surfaces:
+            surface = arcade.gui.Surface(
+                size=(LOGICAL_WIDTH, LOGICAL_HEIGHT),
+                pixel_ratio=_display_scale(self.window) * self.window.get_pixel_ratio(),
+            )
+            surface._pixelated = self._pixelated
+            self._surfaces[layer] = surface
+        return self._surfaces[layer]
+
+    def _fit_display(self) -> None:
+        _configure_camera(self.camera, self.window)
+        ratio = _display_scale(self.window) * self.window.get_pixel_ratio()
+        for surface in self._surfaces.values():
+            surface.resize(size=(LOGICAL_WIDTH, LOGICAL_HEIGHT), pixel_ratio=ratio)
+
+    def on_resize(self, width, height):
+        super().on_resize(width, height)
+        self._fit_display()
+
+
+def configure_ui_manager(manager) -> None:
+    """Refresh the scaled UI camera and render surfaces for the current window."""
+    if isinstance(manager, ScaledUIManager):
+        manager._fit_display()
+    else:
+        _configure_camera(manager.camera, manager.window)
 
 
 def logical_camera(window):
@@ -52,11 +92,6 @@ def logical_camera(window):
 def use_logical_canvas(window) -> None:
     """Activate the logical canvas before drawing 2D game graphics."""
     logical_camera(window).use()
-
-
-def configure_ui_manager(manager) -> None:
-    """Scale Arcade UIManager widgets and their pointer hit-testing together."""
-    _configure_camera(manager.camera, manager.window)
 
 
 def logical_point(window, x: float, y: float) -> tuple[float, float]:
