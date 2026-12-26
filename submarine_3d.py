@@ -448,7 +448,7 @@ class Submarine3DRenderer:
                         ax, az = self.to_scene(plane.get("x_nm", 0.0), plane.get("y_nm", 0.0))
                         altitude = max(3.0, min(18.0, float(plane.get("altitude", 8.0))))
                         course = -math.radians(float(plane.get("course", 0.0)))
-                        self._model("AIRCRAFT", ax, altitude, az, course, size=(0.72, 0.72, 0.72))
+                        self._model("AIRCRAFT", ax, altitude, az, course, size=(0.96, 0.92, 0.96))
                 for torpedo in torpedoes:
                     tx, tz = self.to_scene(torpedo["x_nm"], torpedo["y_nm"])
                     self._model("torpedo", tx, 0.0, tz, -math.radians(torpedo["course"]))
