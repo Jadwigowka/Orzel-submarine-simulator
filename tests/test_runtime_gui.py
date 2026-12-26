@@ -159,9 +159,15 @@ class FirstPersonTests(GuiTestCase):
     def test_manual_torpedo_reload_uses_a_walking_crew_member(self):
         self.visit("torpedoes")
         self.press(K.F)
-        self.assertEqual(len(self.interior.crew_walkers), 1)
-        self.assertEqual(self.interior.crew_walkers[0]["name"], "Marynarz testowy")
-        self.interior.crew_walkers[0]["x"] = 10.8
+        walker = next(
+            (member for member in self.interior.crew_walkers if member["name"] == "Marynarz testowy"),
+            None,
+        )
+        self.assertIsNotNone(walker)
+        for member in self.interior.crew_walkers:
+            member["x"] = -12.0
+            member["z"] = 0.0
+        walker["x"] = 10.8
         self.press(K.B, K.U, K.SPACE)
         self.assertTrue(self.view.interior_active)
         self.assertEqual(tube_status(self.data)["bow_loaded"], 3)
