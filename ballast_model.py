@@ -21,6 +21,14 @@ def _clamp(value: float, low: float = TANK_MIN, high: float = TANK_MAX) -> float
     return max(low, min(high, number))
 
 
+def reset_tanks(data) -> None:
+    """Ustawia oba zbiorniki jako puste; używane przy rozpoczęciu nowego patrolu."""
+    data.ballast_forward = 0.0
+    data.ballast_aft = 0.0
+    data.ballast_forward_target = 0.0
+    data.ballast_aft_target = 0.0
+
+
 def normalize_tanks(data) -> None:
     for attribute in (
         "ballast_forward", "ballast_aft",
