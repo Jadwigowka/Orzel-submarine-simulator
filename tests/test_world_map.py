@@ -76,6 +76,15 @@ class WorldMapTests(unittest.TestCase):
                 self.assertIn(name, PORTS)
                 self.assertEqual(NAVAL_BASES[name][3], "AXIS")
 
+    def test_gdynia_control_changes_on_14_september_1939(self):
+        from world_map import naval_bases_for_date
+
+        before_occupation = naval_bases_for_date("1939-09-13")
+        occupation_day = naval_bases_for_date("1939-09-14")
+
+        self.assertEqual(before_occupation["Gdynia"][3], "ALLIED")
+        self.assertEqual(occupation_day["Gdynia"][3], "AXIS")
+
     def test_campaign_map_changes_control_by_month(self):
         from world_map import naval_bases_for_date
         september_1939 = naval_bases_for_date("1939-09-01")
