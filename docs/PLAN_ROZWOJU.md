@@ -94,11 +94,13 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [x] Wskazać statyczne przyciski ekranu bazy bez animacji hover.
 - [Z-43 / Issue #17 — rozkazy, reputacja, badania i ulepszenia](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/17).
 - [Z-44 / Issue #19 — kontrola portów i dostępność usług](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/19).
+- [Z-45 / Issue #21 — historyczny model ośmiu przedziałów wodoszczelnych](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/21): migracja modelu sześciu sekcji wymaga osobnego projektu i testów starych zapisów.
 
 **Zasada:** UBOAT jest wzorcem funkcjonalnym i jakościowym. Nie kopiujemy jego kodu ani assetów. Zachowujemy Python + Arcade 3.3.3, działające mechaniki Orła i obecny priorytet stabilizacji; multiplayer pozostaje na końcu.
 
 ### 2. Wnętrze i interakcje
 - [ ] Poprawić jakość wizualną wnętrza bez zmiany działającego układu i sterowania.
+- [ ] Zaprojektować migrację modelu sześciu sekcji do historycznych ośmiu przedziałów wodoszczelnych — [Issue #21](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/21).
 - [ ] Ulepszyć modele, materiały, oświetlenie i czytelność stanowisk.
 - [ ] Dopracować kolizje wyposażenia oraz przejścia między przedziałami.
 - [ ] Dodać wyraźne, kontekstowe interakcje z urządzeniami.
