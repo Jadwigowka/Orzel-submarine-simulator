@@ -103,7 +103,8 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [x] Zapisywać oba poziomy i migrować stare zapisy z pojedynczym `ballast_level`.
 - [x] Dodać niezależne rozkazy zmiany poziomu obu zbiorników oraz testy regresji.
 - [x] Dodać czasowe napełnianie i opróżnianie; rzeczywisty poziom podąża za nastawą z ograniczoną szybkością i bez przekraczania celu.
-- [ ] Rozdzielić zwykłe opróżnianie, szybkie zanurzanie i awaryjne przedmuchanie, po uzgodnieniu modelu technicznego.
+- [x] Rozdzielić zwykłe balastowanie, szybkie zanurzanie i awaryjne przedmuchiwanie na osobne tryby i komendy.
+- [x] Dodać zasób sprężonego powietrza zużywany podczas awaryjnego przedmuchu oraz jego uzupełnianie w porcie przy pracujących silnikach.
 - [x] Dodać interaktywne stanowisko balastowe z klikanymi przyciskami, nastawami dziobu/rufy oraz podglądem aktualnego i docelowego trymu.
 - [ ] Powiązać sterowanie z zasilaniem, hydrauliką, uszkodzeniami i przydziałem załogi.
 - [ ] Zweryfikować historyczne rozmieszczenie i pojemności zbiorników; do tego czasu parametry modelu pozostają jawną abstrakcją gry.
