@@ -514,14 +514,16 @@ class SubmarineInteriorRenderer:
             ensure_inventory(game_data)
         self.crew_walkers = []
         self.torpedo_reload_task = None
+        campaign_state = getattr(game_data, "campaign_state", {}) if game_data is not None else {}
+        if not isinstance(campaign_state, dict):
+            campaign_state = {}
         crew_by_id = {
             crew_id: member for crew_id, member in getattr(game_data, "crew", {}).items()
             if isinstance(member, dict)
         } if game_data is not None else {}
         self.crew_scheduler = CrewTaskScheduler(
             crew=crew_by_id,
-            tasks=getattr(game_data, "campaign_state", {}).get("crew_tasks", {}).get("tasks", ())
-            if game_data is not None else (),
+            tasks=campaign_state.get("crew_tasks", {}).get("tasks", ()),
         )
         self.crew_walker_by_id = {}
         for index, (crew_id, member) in enumerate(list(crew_by_id.items())[:8]):
@@ -661,13 +663,19 @@ class SubmarineInteriorRenderer:
                 self.crew_scheduler.cancel(scheduled["task_id"])
                 continue
             walker = self.crew_walkers[walker_index]
+            phase = metadata.get("phase", "to_storage")
+            if phase in ("pickup", "carry"):
+                walker["x"] = float(metadata.get("storage_x", 10.8))
+            elif phase == "insert":
+                walker["x"] = float(metadata.get("tube_x", 13.1))
+            walker["carrying_torpedo"] = phase in ("carry", "insert")
             self.torpedo_reload_task = {
                 "side": metadata.get("side", "bow"),
                 "walker_index": walker_index,
                 "name": walker["name"],
                 "storage_x": float(metadata.get("storage_x", 10.8)),
                 "tube_x": float(metadata.get("tube_x", 13.1)),
-                "phase": metadata.get("phase", "to_storage"),
+                "phase": phase,
                 "timer": float(metadata.get("timer", 0.0)),
                 "speed": float(metadata.get("speed", 1.35)),
                 "scheduler_task_id": scheduled["task_id"],
