@@ -7,6 +7,7 @@ from typing import Final
 from game_core import GameData, apply_damage
 from world_simulation import log_event
 from world_map import course_clear_of_land
+from damage_model import compartment_for_contact
 
 PORT_RADIUS_NM: Final = 0.5
 PORT_SAFE_ZONE_NM: Final = 1.5
@@ -66,7 +67,8 @@ def _attack(data: GameData, contact: dict, distance: float) -> None:
         message = "BOMBY GŁĘBINOWE"
     else:
         return
-    apply_damage(data, hull=hull * factor, flooding=hull * factor * 0.6)
+    apply_damage(data, hull=hull * factor, flooding=hull * factor * 0.6,
+                 compartment=compartment_for_contact(data, contact))
     data.last_system_warning = f"{message} — {contact['id']}"
     data.combat_events.append({"kind": kind, "x_nm": data.position_x_nm, "y_nm": data.position_y_nm})
 
