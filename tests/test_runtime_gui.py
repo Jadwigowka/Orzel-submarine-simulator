@@ -84,7 +84,7 @@ class FirstPersonTests(GuiTestCase):
         self.assertEqual(len(rooms), 6)
 
     def test_every_station_is_reachable_on_foot(self):
-        for key in ("torpedoes", "torpedoes_aft", "engines", "radio", "weapons", "sonar", "mines", "chart", "periscope", "navigation"):
+        for key in ("torpedoes", "torpedoes_aft", "engines", "radio", "weapons", "sonar", "mines", "chart", "periscope", "navigation", "ballast"):
             with self.subTest(station=key):
                 self.visit(key)
 
@@ -127,6 +127,14 @@ class FirstPersonTests(GuiTestCase):
         self.assertEqual(self.data.heading_degrees, turned)
         self.event("on_mouse_press", *buttons[K.F], 1, 0)
         self.assertIsNone(self.interior.active_station)
+
+    def test_ballast_station_controls_bow_and_stern_targets(self):
+        self.visit("ballast")
+        self.press(K.F, K.W, K.D, K.E)
+        self.assertEqual(self.data.ballast_forward_target, 4.0)
+        self.assertEqual(self.data.ballast_aft_target, 4.0)
+        self.draw()
+        self.assertEqual(self.interior.active_station, "ballast")
 
     def test_sonar_and_torpedo_stations_control_the_real_systems(self):
         self.interior.place_at("sonar")
