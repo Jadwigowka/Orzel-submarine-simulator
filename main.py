@@ -1565,7 +1565,7 @@ class GameView(arcade.View):
             for index in range(max(1, count)):
                 x = cx - (min(4, count) - 1) * 10 + index * 20
                 color = (115, 225, 145, 255) if armed else (205, 165, 105, 255)
-                arcade.draw_rounded_rectangle_filled(x, cy, 11, 48, color, 3)
+                draw_rounded_box(x - 5.5, cy - 24, 11, 48, color, 3)
                 arcade.draw_line(x, cy + 10, x, cy + 17, (245, 238, 210, 220), 1)
             arcade.draw_text("UZBROJONE" if armed else "ZABEZPIECZONE",
                              cx, cy - radius - 15, bright if armed else muted, 9, anchor_x="center")
