@@ -401,7 +401,31 @@ def advance_systems(data: GameData, delta_time: float) -> None:
     advance_compartment_flooding(data, delta_time, pump_rate if data.flooding_percent > 0 else 0.0)
     from ballast_model import advance_tanks, normalize_tanks, target_depth as calculate_target_depth
     normalize_tanks(data)
+    campaign = getattr(data, "campaign_state", None)
+    maintenance = campaign.get("maintenance") if isinstance(campaign, dict) else None
+    if isinstance(maintenance, dict):
+        maintenance.setdefault("Hydraulika", 100.0)
+    else:
+        maintenance = None
+    try:
+        hydraulic_integrity = float(maintenance.get("Hydraulika", 100.0)) if maintenance else 100.0
+    except (TypeError, ValueError):
+        hydraulic_integrity = 0.0
+    if hydraulic_integrity <= 0.0 and not data.ballast_emergency_blow:
+        data.ballast_forward_target = data.ballast_forward
+        data.ballast_aft_target = data.ballast_aft
+        data.ballast_fast_dive = False
+    before_ballast = (data.ballast_forward, data.ballast_aft)
+    emergency_blow_active = data.ballast_emergency_blow
     advance_tanks(data, delta_time)
+    ballast_changed = (
+        abs(data.ballast_forward - before_ballast[0]) > 1e-9
+        or abs(data.ballast_aft - before_ballast[1]) > 1e-9
+    )
+    if ballast_changed and not emergency_blow_active and maintenance is not None:
+        maintenance["Hydraulika"] = max(
+            0.0, hydraulic_integrity - delta_time * 0.00001
+        )
     if (not submerged and data.current_port and engines_running
             and not data.ballast_fast_dive and not data.ballast_emergency_blow):
         data.compressed_air_percent = _clamp_percent(
