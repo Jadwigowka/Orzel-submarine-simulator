@@ -180,7 +180,10 @@ class Submarine3DRenderer:
         self.models = {
             name: self._geometry(data, "3f 3f 3f", ["in_position", "in_color", "in_normal"])
             for name, data in (
-                ("boat", ship_models.submarine(boat_type)), ("AIRCRAFT", ship_models.aircraft()),
+                ("boat", ship_models.submarine(boat_type)),
+                ("deck_gun", ship_models.deck_gun()),
+                ("deck_gun_flash", ship_models.deck_gun_flash()),
+                ("AIRCRAFT", ship_models.aircraft()),
                 ("MERCHANT", ship_models.merchant()),
                 ("ESCORT", ship_models.escort()), ("torpedo", ship_models.torpedo()),
                 ("wake", ship_models.wake()), ("buoy", ship_models.buoy()),
@@ -282,7 +285,8 @@ class Submarine3DRenderer:
 
     def draw(self, depth_m=0.0, position=(0.0, 0.0), heading=0.0, contacts=(), torpedoes=(), moving=True,
              aircraft=(), periscope=False, periscope_yaw=0.0, periscope_pitch=0.0, periscope_fov=18.0,
-             weather="clear", daylight=1.0, visibility_nm=18.0, sea_state=1, deck_camera=None):
+             weather="clear", daylight=1.0, visibility_nm=18.0, sea_state=1, deck_camera=None,
+             gun_bearing_degrees=0.0, gun_elevation_degrees=15.0, gun_flash=0.0):
         """position w Mm na mapie, heading w stopniach świata mapy."""
         x, z = self.to_scene(*position)
         angle = -math.radians(heading)
@@ -388,6 +392,29 @@ class Submarine3DRenderer:
                 if not periscope:
                     bob = math.sin(self.time * 0.8) * 0.02 if depth_m <= 1 else 0.0
                     self._model("boat", x, boat_y + bob, z, angle, math.sin(self.time * 0.6) * 0.006)
+                    # Działo jest osobnym modelem: jego obrót i elewacja odpowiadają
+                    # rzeczywistemu stanowi mechanizmu, również z kamery pokładowej.
+                    boat_scale = ship_models.BOAT_LENGTH_M.get(
+                        str(getattr(self, "boat_type", "Orzeł")), 84.0
+                    ) / 84.0
+                    local_gun_x = 1.35 * boat_scale
+                    gun_x = x + local_gun_x * math.cos(angle)
+                    gun_z = z - local_gun_x * math.sin(angle)
+                    gun_y = boat_y + 0.30 * boat_scale + bob
+                    gun_heading = angle - math.radians(float(gun_bearing_degrees))
+                    gun_pitch = math.radians(max(0.0, min(45.0, float(gun_elevation_degrees))))
+                    gun_size = (boat_scale, boat_scale, boat_scale)
+                    self._model("deck_gun", gun_x, gun_y, gun_z, gun_heading, gun_pitch,
+                                size=gun_size)
+                    flash = max(0.0, min(0.24, float(gun_flash)))
+                    if flash > 0.01:
+                        intensity = min(1.0, flash / 0.18)
+                        flash_scale = boat_scale * (0.50 + 0.65 * intensity)
+                        self._model(
+                            "deck_gun_flash", gun_x, gun_y, gun_z, gun_heading, gun_pitch,
+                            size=(flash_scale, flash_scale, flash_scale),
+                            tint=(1.0, 0.72 + 0.24 * intensity, 0.42 + 0.38 * intensity, 1.0),
+                        )
                 self._draw_buoys(x, z)
                 # Woda jest półprzezroczysta, więc rysujemy ją po obiektach stałych.
                 self.sea.render(self.sea_program)
