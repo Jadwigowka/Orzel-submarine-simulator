@@ -398,8 +398,12 @@ class PeriscopeRuntimeTests(GuiTestCase):
     def test_periscope_screen_buttons_arm_and_fire_torpedo(self):
         self.data.depth = 8.0
         self.data.ballast_level = 4.0
-        self.press(K.F, K.P)
-        self.assertTrue(self.view.periscope_active)
+        self.press(K.F)
+        self.assertEqual(self.data.interior_systems["periscope"], "PODNIESIONY")
+        self.assertEqual(self.interior.nearby_station().key, "periscope")
+        self.assertIsNotNone(self.view.renderer)
+        self.press(K.P)
+        self.assertTrue(self.view.periscope_active, self.view.map_message)
         self.assertTrue(self.view.mouse_captured)
 
         self.event("on_mouse_press", 640, 360, self.main.arcade.MOUSE_BUTTON_RIGHT, 0)
@@ -454,6 +458,9 @@ class TimeControlTests(GuiTestCase):
 
     def test_air_alert_restores_normal_time_and_can_be_evaded(self):
         self.data.position_x_nm = 9.0
+        self.data.world_latitude += 0.2
+        self.data.world_longitude += 0.2  # poza strefą ochronną portu
+        self.data.campaign_state.setdefault("calendar", {})["elapsed_seconds"] = 12 * 3600
         self.data.sonar_contacts.clear()
         self.run_frames(0.1)
         world = self.data.campaign_state["world"]
@@ -543,7 +550,7 @@ class ChartTests(GuiTestCase):
         self.assertTrue(self.data.autopilot, self.view.map_message)
         self.view.speed_level = 4
         for _ in range(int(hours * 3600 / 2)):
-            self.view._navigate(2.0)
+            self.view._simulate(2.0)
             if not self.data.autopilot:
                 break
         self.assertEqual(self.data.current_port, port, self.view.map_message)
