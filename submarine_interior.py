@@ -15,6 +15,7 @@ import ship_commands
 from ship_models import Mesh
 from crew_movement import advance_crew_walkers
 from ship_inventory import ensure_inventory
+from damage_model import COMPARTMENTS, ensure_damage_state
 
 
 VERTEX_SHADER = """#version 330
@@ -213,7 +214,7 @@ def _hull(v, mesh, cutaway):
         _box(v, x, floor, -half, x + 0.05, ceiling, half, (0.36, 0.39, 0.37))
 
 
-def _build_interior(cutaway=False, front_launchers=4, back_launchers=0):
+def _build_interior(cutaway=False, front_launchers=4, back_launchers=0, damage_state=None):
     v = []
     mesh = Mesh()
     floor, ceiling = layout.FLOOR_Y, layout.CEILING_Y
@@ -356,6 +357,24 @@ def _build_interior(cutaway=False, front_launchers=4, back_launchers=0):
         _box(v, 0.03, y1 - 0.12, -0.10, 0.37, y1 - 0.02, 0.10, (1.45, 1.35, 1.10))
         _gauge(mesh, 1.30, y0 + 1.6, z0 + 0.01)
     v.extend(mesh.data)
+    if damage_state:
+        for key, label, x0, x1 in COMPARTMENTS:
+            section = damage_state.get(key, {})
+            water = max(0.0, min(1.0, float(section.get("flooding", 0.0)) / 100.0))
+            integrity = max(0.0, min(100.0, float(section.get("integrity", 100.0))))
+            if water > 0.01:
+                water_height = 0.02 + water * 0.92
+                _box(v, x0 + 0.12, floor + 0.015, -1.68,
+                     x1 - 0.12, floor + water_height, 1.68,
+                     (0.035, 0.15 + water * 0.05, 0.21 + water * 0.04))
+            if integrity < 70.0:
+                x = (x0 + x1) / 2.0
+                crack_y = floor + 0.90
+                for index in range(3):
+                    offset = (index - 1) * 0.18
+                    _box(v, x + offset - 0.07, crack_y - 0.12, 1.68,
+                         x + offset + 0.07, crack_y + 0.12, 1.72,
+                         (0.16, 0.055, 0.045))
     return v
 
 
@@ -510,15 +529,27 @@ class SubmarineInteriorRenderer:
         )
 
     def _scene(self):
-        """Scena powstaje przy pierwszym użyciu danego trybu kamery."""
-        if self.mode not in self.geometries:
+        """Scena jest odświeżana również wtedy, gdy zmieni się stan zalania."""
+        if self.mode == "deck":
+            cache_key = ("deck",)
+            damage_state = None
+        else:
+            damage_state = ensure_damage_state(self.game_data) if self.game_data is not None else None
+            signature = tuple(
+                (key, round(float(damage_state[key]["integrity"])),
+                 round(float(damage_state[key]["flooding"])))
+                for key, _label, _x0, _x1 in COMPARTMENTS
+            ) if damage_state else ()
+            cache_key = (self.mode, signature)
+        if cache_key not in self.geometries:
             vertices = (_build_deck() if self.mode == "deck" else _build_interior(
                 cutaway=self.mode == "cutaway",
                 front_launchers=getattr(self.game_data, "front_torpedo_launchers", 4) or 0,
                 back_launchers=getattr(self.game_data, "back_torpedo_launchers", 0) or 0,
+                damage_state=damage_state,
             ))
-            self.geometries[self.mode] = self._geometry(vertices)
-        return self.geometries[self.mode]
+            self.geometries[cache_key] = self._geometry(vertices)
+        return self.geometries[cache_key]
 
     @staticmethod
     def _crew_model(facing=1, gait=0):
