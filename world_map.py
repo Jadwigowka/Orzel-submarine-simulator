@@ -250,11 +250,11 @@ def _clear_leg(start, end):
     return True
 
 
-# Wąskie przejścia, których nie oddaje dobrze siatka makro.
-# Sund pod Helsingørem i Cieśnina Dover są jawnie dodanymi bramami wodnymi.
+# Wąskie przejścia i podejścia przybrzeżne, których nie oddaje dobrze siatka makro.
 _STRAITS = {
-    _cell(56.06, 12.64): (56.06, 12.64),
-    _cell(51.00, 1.50): (51.00, 1.50),
+    _cell(56.06, 12.64): (56.06, 12.64),   # Sund
+    _cell(51.00, 1.50): (51.00, 1.50),     # Cieśnina Dover
+    _cell(48.45, -5.30): (48.45, -5.30),   # zachodnie podejście do Bretanii (Ushant)
 }
 
 
@@ -515,12 +515,17 @@ def sea_route(start, goal):
     """Trasa morska z użyciem jawnych bram wąskich cieśnin, jeśli leżą na drodze."""
     sund = (56.06, 12.64)
     dover = (51.00, 1.50)
+    ushant = (48.45, -5.30)
     gates = []
     if start[1] > 8.0 and goal[1] < 0.0:
         gates.append(sund)
         if goal[0] < 52.0:
             gates.append(dover)
+        if goal[0] < 50.0 and goal[1] < -5.0:
+            gates.append(ushant)
     elif goal[1] > 8.0 and start[1] < 0.0:
+        if start[0] < 50.0 and start[1] < -5.0:
+            gates.append(ushant)
         if start[0] < 52.0:
             gates.append(dover)
         gates.append(sund)
