@@ -30,7 +30,7 @@ class WorldMapTests(unittest.TestCase):
             for segment_index, (first, second) in enumerate(zip(points, points[1:])):
                 self.assertTrue(_clear_leg(first, second), (destination, segment_index, first, second))
                 distance, _bearing = distance_and_bearing(*first, *second)
-                from world_map import rhumb_bearing
+                from world_map import rhumb_bearing, rhumb_distance_nm
                 bearing = rhumb_bearing(*first, *second)
                 steps = max(1, math.ceil(distance / 0.05))
                 for step in range(1, steps + 1):
