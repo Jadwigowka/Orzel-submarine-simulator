@@ -1256,8 +1256,10 @@ class GameView(arcade.View):
             self._enter_periscope()
         elif symbol == arcade.key.O:
             interior.go_to("deck_hatch" if interior.mode == "deck" else "hatch")
-        elif symbol == arcade.key.K:
-            self._enter_tower()
+        elif symbol == arcade.key.K and interior.mode == "deck":
+            interior._say("Wejście do kiosku: podejdź do okrągłego włazu (O), otwórz go klawiszem F i zejdź po drabince.", 4.0)
+        elif symbol == arcade.key.K and interior.level == 0:
+            interior._say("Kiosk jest nad centralą. Podejdź do drabinki i naciśnij F, aby wejść.", 4.0)
         elif symbol == arcade.key.SPACE and interior.mode == "deck" and weapon_state(self.data).get("weapon"):
             self._command("fire_vis")
         elif symbol == arcade.key.R:
