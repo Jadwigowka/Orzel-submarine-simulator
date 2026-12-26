@@ -161,7 +161,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [ ] Profilować renderowanie wnętrza — dotychczasowe cullingowe zmiany dotyczyły głównie sceny zewnętrznej.
 - [ ] Ograniczyć kosztowne operacje renderowania bez pogarszania widoczności i interakcji.
 - [ ] Dopracować efekty wody, mgły, deszczu, oświetlenia i uszkodzeń.
-- [ ] Dodać reakcje hover i animacje do przycisków bazy morskiej.
+- [x] Dodać reakcje hover i animacje do przycisków bazy morskiej — [PR #29](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/29) scalony; testy CI przeszły.
 - [ ] Sprawdzić stabilność i płynność na słabszym sprzęcie.
 - [ ] Dodać lub poprawić dźwięki urządzeń, alarmów, maszyn i załogi.
 
