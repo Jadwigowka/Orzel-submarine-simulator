@@ -33,7 +33,8 @@ class SeaRouteTests(unittest.TestCase):
         start, goal = port_position("Gdynia"), port_position("Scapa Flow")
         points = [start, *sea_route(start, goal)]
         length = sum(distance_and_bearing(*a, *b)[0] for a, b in zip(points, points[1:]))
-        self.assertLess(on_land_nm(start, goal), 3)
+        self.assertLess(on_land_nm(start, goal), 1)
+        self.assertTrue(all(is_sea(*point) for point in sea_route(start, goal)))
         self.assertGreater(length, 780)
         self.assertLess(length, 880)
 
