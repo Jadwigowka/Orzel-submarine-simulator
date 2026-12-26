@@ -784,3 +784,139 @@ Nowe źródło rozstrzyga, że nie trzeba czekać wyłącznie na dostęp do oryg
 - PISM, cyfrowa prezentacja zbiorów, strony 58–59: https://pism.org.uk/wp-content/uploads/2024/04/IPMS_EKSPONATY_SPREADS_LR.pdf.
 - PISM, informacja o zamknięciu czytelni: https://pism.org.uk/pl/.
 - AMW, artykuł o rekonstrukcji mapy Janusza Adrianka: https://old.amw.gdynia.pl/index.php/ar/o-nas/aktualnosci/item/3899-historyczna-mapa-wojennego-przejscia-orp-orzel-z-tallina-do-rosyth-wspolczesnie-odtworzona-w-pracy-inzynierskiej.
+### 12.21 UBOAT: kolejka rozkazów, obsada stanowisk i kontrola uszkodzeń
+
+Przegląd oficjalnych dzienników deweloperskich UBOAT z 2021–2024 r. ujawnia kilka rozwiązań istotniejszych niż sama animacja marynarzy:
+
+**Rozwiązania potwierdzone w UBOAT:**
+- Marynarze reagują na przecieki i próbują je tymczasowo ograniczać, podczas gdy oficerowie zajmują się naprawą.
+- Załoga może ustawiać skrzynie, aby dosięgnąć trudno dostępnego miejsca naprawy.
+- Istnieje rozkaz awaryjnego zamknięcia wszystkich włazów.
+- Nad postacią wyświetla się ikona aktualnie wykonywanej czynności.
+- Zadanie rutynowego nasłuchu hydrofonowego ma widoczny pasek postępu przypisany do portretu radiotelegrafisty.
+- Przy rozkazie ładowania torpedy można rozdzielić samo ładowanie od wcześniejszej konserwacji torpedy.
+- System kolejkowania rozkazów musi uwzględniać odpoczynek oficera: po przebudzeniu oficer powinien wrócić do oczekującego rozkazu, a nie bezterminowo pozostać przy zadaniu rutynowym.
+- Zadania wymagające tej samej przestrzeni nie mogą wykonywać się równocześnie, np. ładowanie dwóch rur lub ładowanie i konserwacja torped w tym samym miejscu.
+
+Źródła: oficjalny dziennik B129 Dev Diary #4 z 21.03.2021 (przecieki, zamykanie włazów, ikony czynności, animacja i sprężone powietrze torped); oficjalny patch 2024.1 Patch 20 z 10.11.2024 (postęp nasłuchu, ładowanie/konserwacja torped, kolejka rozkazów); patch 2024.1 Patch 7 z 13.08.2024 (blokada równoczesnych zadań korzystających z tej samej przestrzeni): https://store.steampowered.com/news/posts/?appids=494840&enddate=1617541306&feed=steam_community_announcements ; https://store.steampowered.com/news/posts/?appids=494840&enddate=1731963465&feed=steam_community_announcements ; https://store.steampowered.com/news/posts/?appids=494840&enddate=1725532602&feed=steam_community_announcements.
+
+**Stan Orła po audycie kodu:**
+- `crew_movement.py` ma zwykły spacer marynarzy oraz dedykowany `torpedo_reload_task` z fazami: dojście do magazynu, pobranie torpedy, transport, umieszczenie.
+- `submarine_interior.py` może zarezerwować jednego marynarza na czas przeładunku. Jest to pojedyncze pole zadania, a nie wspólny scheduler.
+- `advance_crew_walkers` pomija zarezerwowanego marynarza, ale pozostali marynarze chodzą patrolowo po korytarzu. Nie ma globalnej kolejki zadań, rezerwacji przestrzeni/stanowisk, priorytetów, przerywania alarmem ani wznowienia po odpoczynku.
+- `damage_model.py` śledzi zalanie w sekcjach i przepływ wody, ale nie ma ogólnego przydzielania marynarzy do tymczasowego ograniczania przecieków, zamykania grodzi ani wspólnego systemu zadań pomp/napraw.
+- Stanowisko hydrofonu istnieje, lecz nie ma zadania wachty hydrofonowej z przypisanym marynarzem i postępem.
+- PR #40 (Z-40, Issue #13) jest aktualnym, otwartym szkicem implementacji dwóch abstrakcyjnych zbiorników dziobowego/rufowego, uproszczonego trymu i awaryjnego przedmuchu. Nie jest jeszcze częścią `main`; jego autorzy oznaczają szybkości, koszt powietrza i zużycie hydrauliki jako parametry balansu, nie dane historyczne. PR #20 został zamknięty bez scalania i zastąpiony PR #40. Dwa zbiorniki są fundamentem sterowania, nie pełnym modelem wszystkich historycznych zbiorników Orła.
+
+**Przełożenie na Orła — wykorzystać istniejące Issue #14 / Z-41, nie tworzyć kolejnego systemu:**
+1. Wspólny format zadania: ID, typ, cel, wymagane kwalifikacje, przypisany marynarz, stan, priorytet, postęp, zasoby i zajmowana przestrzeń.
+2. Stany: `pending → assigned → travelling → working → completed`; dodatkowo `paused`, `interrupted` i `failed`. Każde przejście ma warunki i bezpieczny punkt zapisu.
+3. Rezerwacje: jeden marynarz nie może mieć dwóch zadań; stanowisko i wąska przestrzeń robocza również mogą być zarezerwowane przez jedno zadanie. Zwalniać je po sukcesie, przerwaniu i błędzie.
+4. Priorytety alarmowe: awaria, pożar i zalanie mogą przerwać zadanie rutynowe; po alarmie wznowić je tylko, jeśli cel i warunki nadal istnieją.
+5. Widoczność: ikona czynności nad marynarzem, pasek postępu na stanowisku/portrecie, jawny komunikat o braku wolnego personelu lub zablokowanym dostępie.
+6. Pierwsze adaptery: przeładunek torped (bez zmiany jego obecnego przebiegu), wachty hydrofonowe, obsługa działa, zamykanie grodzi, ograniczanie przecieków, pompowanie i naprawy.
+7. Działo nadal ma być obsługiwane przez fizyczne elementy świata gry; system rozkazów przydziela obsadę i animuje czynności, nie zastępuje stanowiska osobnym menu.
+
+**Historyczne zastrzeżenia:**
+- Rozkaz zamknięcia wszystkich włazów i ustawianie skrzyń są wzorcami rozgrywki UBOAT; dla Orła trzeba odwzorować polskie rozmieszczenie włazów, grodzi i wyposażenia.
+- UBOAT zużywa sprężone powietrze przy wystrzale torped. Dla historycznego ORP „Orzeł” źródła wtórne wskazują jednak aparat strzału dyskretnego ŁS, którego zadaniem było niedopuszczenie do powstania pęcherzy zdradzających pozycję. Nie przenosić do Orła liczbowego kosztu, pojemności ani sposobu sterowania sprężonym powietrzem z UBOAT; najpierw ustalić konstrukcję i działanie aparatu ŁS/ŁŚ. Nie zakładać też, że aparat działał bez udziału sprężonego powietrza — źródła potwierdzają efekt, nie szczegóły mechanizmu.
+- Automatyczny cykl zanurzenia i wynurzenia na rutynowy nasłuch hydrofonowy nie powinien być kopiowany bez potwierdzenia historycznego i dopasowania do warunków Orła. Potwierdzona jest obsługa hydrofonów przez podsłuchowców, nie automatyczny program.
+
+**Wniosek:** najważniejszą luką Orła nie jest liczba animacji, lecz brak wspólnego systemu zadań. Issue #14 / Z-41 już opisuje właściwy zakres; nie dodawać osobnego równoległego frameworka. Z-15 powinno korzystać z tego samego schedulera do reakcji na awarie i zalania.
+
+### 12.22 UBOAT 2025.1: uszkodzenia statków i zachowanie po trafieniu
+
+Aktualizacja UBOAT 2025.1 (20.01.2025) rozszerzyła symulację uszkodzeń statków nawodnych. Oficjalny changelog wymienia osobne obszary: maszynownie, magazyny amunicji, kotłownie, ładownie, pasy pancerne i ochronę przeciwtorpedową. Dodał też rzeczywiste przedziały kadłuba do danych statków, różną jakość wykonania jednostek, aktywną kontrolę uszkodzeń przez załogi NPC (łatanie mniejszych przestrzelin i pompowanie), stany grodzi i zależne od alarmu/damage control zamykanie ich. Przebicie grodzi przez ciśnienie ma być słyszalne przez hydrofon. Changelog zaznacza też, że w aktualizacji poprawiano balans i skuteczność tych mechanik.
+
+Źródło: oficjalny changelog UBOAT 2025.1, 20.01.2025: https://store.steampowered.com/news/posts/?appids=494840&enddate=1737739186&feed=steam_community_announcements.
+
+**Stan Orła po audycie kodu:**
+- Kontakty statków w `game_core.py` mają głównie pozycję, kurs, prędkość, typ, wykrycie, pewność i pojedyncze `hull_percent`/ `sunk`.
+- Trafienie torpedą w `advance_torpedoes()` natychmiast wywołuje `sink_contact()`: statek jest zatapiany bez modelowania miejsca trafienia, zalewania lub postępującej utraty pływalności.
+- Trafienie z działa w `fire_deck_gun()` odejmuje stałe 30 punktów procentowych kadłuba. Brak stref trafienia, pożarów, maszynowni, magazynów amunicji i napraw NPC.
+- `damage_model.py` dotyczy uszkodzeń własnego okrętu podwodnego, nie statków będących celami. Jego sześć sekcji nie jest modelem przedziałów przeciwnika.
+- `combat_ai.py` nakłada na Orła uproszczone uszkodzenia od ostrzału i bomb głębinowych, przypisując je do sekcji własnego kadłuba. Nie symuluje załóg wrogich statków usuwających szkody.
+
+**Proponowany etapowy model celów nawodnych:**
+1. Wspólny stan uszkodzeń per jednostka: przedziały/sekcje, integralność, zalanie, pożar, stan napędu i sterowania; typy jednostek mogą mieć różną szczegółowość.
+2. Trafienie ma pozycję i typ obrażeń. Torpeda nie zatapia automatycznie każdego celu; powoduje uszkodzenia i zalanie, a zatonięcie wynika z utraty pływalności/stabilności albo krytycznego zdarzenia.
+3. Działo zadaje mniejsze, lokalne uszkodzenia. Dopiero trafienie w odpowiedni obszar może unieruchomić napęd, wywołać pożar lub uszkodzić magazyn.
+4. Grodzie i pompy powinny spowalniać zatapianie, a stan alarmu określać gotowość załogi do reakcji. Na początek wystarczy uproszczony model kilku klas statków.
+5. Utrata napędu, sterowania lub łączności wpływa na zachowanie kontaktu w świecie: prędkość, kurs, możliwość alarmowania eskorty i ucieczki.
+6. Zapis zdarzeń musi rozróżniać: trafienie, uszkodzenie krytyczne, pożar, utratę napędu, opuszczenie statku i zatonięcie.
+
+**Priorytet i ograniczenia:**
+- To osobny etap po stabilizacji nawigacji, balastu i Z-41; nie łączyć go z migracją własnych ośmiu przedziałów Orła.
+- Nie kopiować bezpośrednio typów przedziałów Type VII C. Dla statków handlowych i eskort należy tworzyć modele zależne od klasy i tylko w zakresie potrzebnym rozgrywce.
+- Nie należy implementować wszystkich typów ładunków i pancerza naraz. Pierwszy testowalny etap to lokalne uszkodzenia, zalanie, utrata napędu i stopniowe tonięcie.
+
+### 12.23 Historyczny aparat strzału dyskretnego ŁS — ważna różnica względem UBOAT
+
+W opracowaniach wtórnych dotyczących typu „Orzeł” pojawia się **aparat strzału dyskretnego**. Opracowanie Andrzeja Makowskiego podaje nazwę ŁS i stwierdza, że wszystkie polskie okręty podwodne miały urządzenie umożliwiające strzelanie z zanurzenia bez tworzenia pęcherzy powietrznych zdradzających pozycję. Opracowanie ORP „Orzeł” podaje wariant zapisu ŁŚ i twierdzi, że aparat znajdował się przy każdej z 12 wyrzutni. To mocna podstawa, by uznać samą funkcję za historyczną, ale nie opisuje jeszcze konstrukcji. W źródłach wtórnych występuje rozbieżna pisownia **ŁS / ŁŚ**; do czasu odnalezienia dokumentacji technicznej zachowujemy oba warianty zamiast arbitralnie wybierać jeden.
+
+Źródła:
+- Fundacja „Odnaleźć Orła”, „Specyfikacja techniczna i uzbrojenie ORP Orzeł” — omawia zachowaną specyfikację i kontrakt oraz wymienia aparat strzału dyskretnego: https://santiodnalezcorla.pl/specyfikacja-techniczna-i-uzbrojenie-orp-orzel/.
+- Andrzej Makowski, „Dywizjon okrętów podwodnych Polskiej Marynarki Wojennej w kampanii wrześniowej. Ocena operacyjno-taktycznego użycia”, opracowanie naukowe w repozytorium UAM: https://repozytorium.amu.edu.pl/server/api/core/bitstreams/4526ab35-bf18-491e-81e0-73b67fd36285/content.
+
+
+**Dodatkowa uwaga źródłowa:** artykuł o typie „Orzeł” odsyła w sprawie aparatu do A. Makowskiego, s. 65–67. Makowski w przypisie 42 podaje jako podstawy W. Benedyczaka, „Morska broń minowa Polskiej Marynarki Wojennej w 1939 roku”, oraz A. Komorowskiego, „Broń torpedowa” (1995), s. 32–33. To wskazuje konkretne publikacje do dalszego sprawdzenia. Osobne opracowanie o typie „Wilk” podaje dostarczenie urządzeń ŁS z Francji w listopadzie 1938 r.; nie przenosić tej daty automatycznie na ORP „Orzeł”, którego wyposażenie i harmonogram odbioru były inne.
+
+**Ograniczenia źródeł:** dostępne tu opisy potwierdzają istnienie i funkcję aparatu, ale nie opisują dostatecznie jego budowy, przebiegu cyklu, bilansu powietrza ani sposobu odzyskiwania pęcherzy. Nie należy dopowiadać, że działał identycznie jak urządzenie z UBOAT ani jak współczesny ORP „Orzeł”. Artykuł prasowy opisujący procedurę strzału na współczesnym ORP „Orzeł” dotyczy jednostki typu Kilo, a nie okrętu z 1939 r.; nie jest źródłem do rekonstrukcji historycznego mechanizmu.
+
+**Stan kodu Orła:**
+- `fire_torpedo()` i `fire_torpedo_straight()` tworzą torpedę i zmniejszają zapas amunicji.
+- Nie ma kosztu sprężonego powietrza, śladu pęcherzy ani stanu aparatu ŁS.
+- Nie ma więc jeszcze modelu historycznej dyskrecji strzału, ale też nie ma uzasadnienia, by zastępować go ogólnym zużyciem powietrza z UBOAT.
+
+**Wniosek projektowy:**
+1. W interfejsie wyrzutni uwzględnić przygotowanie aparatu ŁS jako osobny stan/procedurę, jeśli potwierdzi to dokumentacja.
+2. Modelować efekt taktyczny: standardowy strzał z zanurzenia nie powinien automatycznie zdradzać pozycji przez pęcherze, jeżeli aparat jest sprawny i użyty.
+3. Uszkodzenie aparatu powinno być osobnym skutkiem trafienia lub awarii dopiero po ustaleniu jego konstrukcji i lokalizacji.
+4. Nie ustalać jeszcze zużycia sprężonego powietrza, pojemności zbiorników ani czasu cyklu.
+5. Zapytać MMW o opis aparatu ŁS, jego schemat, producenta i powiązanie z torpedowymi wyrzutniami typu „Orzeł”.
+
+To istotna różnica historyczna: UBOAT może być wzorcem tego, jak zasób wpływa na procedurę strzału, ale w Orle trzeba odwzorować polski aparat dyskretnego strzału, a nie kopiować koszt zasobu z Type VII C.
+
+### 12.24 Przegląd aktualnego szkicu Z-40 — co rzeczywiście daje model dwóch zbiorników
+
+Przejrzałem aktualny kod PR #40 / Issue #13, a nie tylko jego opis. To ważne, ponieważ PR #20 został zamknięty bez scalania, a PR #40 jest jego następcą.
+
+**Co implementuje szkic PR #40:**
+- `ballast_model.py` utrzymuje dwa wirtualne zbiorniki: dziobowy i rufowy, osobne nastawy, stopniowe napełnianie/opróżnianie, szybkie zanurzenie i awaryjny przedmuch.
+- Średnia poziomów zbiorników daje docelową głębokość: 1 punkt procentowy odpowiada 2 m. Różnica poziomów daje umowny kąt trymu ograniczony do ±8°.
+- `end_depths()` wylicza głębokość dziobu i rufy do prezentacji. Nie jest to jeszcze model hydrodynamiczny.
+- `advance_systems()` używa stałych szybkości głębokości: 1,2 m/s normalnie, 2,4 m/s przy szybkim zanurzeniu i 3,0 m/s podczas awaryjnego przedmuchu.
+- W zwykłym balastowaniu uczestniczą stan hydrauliki i dostępność zasilania; przedmuch awaryjny działa bez hydrauliki i zasilania elektrycznego.
+- Zapas sprężonego powietrza jest uzupełniany w porcie przy pracujących silnikach. Koszty i szybkości są parametrami balansu.
+
+**Czego PR #40 jeszcze nie modeluje:**
+- Nie ma pojemności w m³, masy wody, wyporu ani rzeczywistej geometrii zbiorników.
+- Dwa zbiorniki nie odwzorowują wszystkich historycznych zbiorników głównych, wyrównawczych, trymowych i kompensacyjnych.
+- Nie ma kąta i pracy dziobowych/rufowych sterów zanurzenia ani zależności ich skuteczności od prędkości.
+- Głębokość zmienia się według stałej szybkości, niezależnie od prędkości okrętu.
+- Nie ma przechyłu poprzecznego, niezależnego balastu lewej/prawej burty ani awarii/rozszczelnienia konkretnego zbiornika.
+- Trym jest uproszczonym wynikiem różnicy procentów, nie obliczeniem środka ciężkości i wyporu.
+
+**Status walidacji:** PR #40 ma zielone workflowy dla swojego aktualnego HEAD i testy modelu/migracji, ale pozostaje szkicem. Nie wykonano ręcznego testu pełnej gry. Gałąź wymaga aktualizacji względem nowszego `main` przed scaleniem; nie traktować jej kodu jako już wdrożonego.
+
+**Ocena:** to sensowny etap pośredni — lepszy od jednego `ballast_level`, bo wprowadza niezależny trym dziobowy/rufowy i awaryjny przedmuch. Nie należy jednak nazywać go pełną symulacją balastu ORP „Orzeł” ani uznawać za zakończenie Z-40. Kolejny etap wymaga sterów zanurzenia zależnych od prędkości i osobnego, historycznie zweryfikowanego schematu zbiorników. Nie blokować przy tym stabilizacji podstawowego modelu.
+
+### 12.25 UBOAT: zbiornik impulsowy i tłumik pęcherzy — dwa osobne elementy procedury
+
+Dokumentacja techniczna Type VII C dostępna w U-Boat Archive opisuje wyrzutnię torpedową zasilaną sprężonym powietrzem:
+- torpedę wypycha impuls z powietrznego zbiornika impulsowego;
+- podana w instrukcji pojemność zbiornika impulsowego wynosi 220 litrów;
+- wyrzutnia ma osobny tłumik/suppressor, którego zadaniem jest zapobieganie powstawaniu pęcherzy zdradzających pozycję okrętu.
+
+Źródło: U-Boat Type VIIC, *Ship Information*, s. 49, rozdział Armament, instrukcja techniczna: https://uboatarchive.net/Manual/Manual.htm. Dodatkowo oficjalny B129 Dev Diary #4 UBOAT potwierdza, że w grze odpalenie torpedy zużywa zapas sprężonego powietrza: https://store.steampowered.com/news/posts/?appids=494840&enddate=1623183279&feed=steam_community_announcements.
+
+Uzupełniająco, Jak P. Mallmann Showell w *German Navy Handbook 1939–1945* opisuje niemieckie rozwiązanie, w którym powietrze użyte do wyrzucenia torpedy jest odprowadzane do wnętrza okrętu, aby nie wypływało na powierzchnię w postaci pęcherzy; autor zaznacza, że zwiększa to ciśnienie wewnątrz U-Boota. To możliwa analogia techniczna do idei aparatu ŁS/ŁŚ, ale nie dowód, że polski aparat działał identycznie. Źródło: https://www.academia.edu/25008130/German_Navy_Handbook, rozdział „Naval Weaponry”, fragment o wyrzutniach torpedowych.
+
+**Znaczenie dla analizy Orła:**
+- To pokazuje, że koszt sprężonego powietrza i ograniczenie pęcherzy są odrębnymi, choć powiązanymi elementami systemu.
+- Historyczny aparat ŁS/ŁŚ w ORP „Orzeł” miał ten sam cel taktyczny — brak pęcherzy na powierzchni — ale dostępne źródła nie pokazują, czy używał zbiornika impulsowego, odzyskiwał powietrze do wnętrza okrętu, miał własną komorę tłumiącą, czy stosował inne rozwiązanie.
+- Nie przenosić do Orła wartości 220 l z Type VII C. Nie ma podstaw, by uznać, że polski aparat miał tę samą konstrukcję lub pojemność. Niemiecki opis odprowadzania powietrza do wnętrza kadłuba warto potraktować jako hipotezę do sprawdzenia w dokumentach francuskich/holenderskich, nie jako gotowy opis ŁS/ŁŚ.
+- Najbezpieczniejszy projekt przyszłej mechaniki rozdziela: stan gotowości wyrzutni, stan aparatu ŁS/ŁŚ (sprawny/uszkodzony), zasób powietrza (dopiero po potwierdzeniu) oraz widoczność śladu pęcherzy.
+- Jeżeli aparat jest sprawny, strzał z zanurzenia powinien pozostać dyskretny. Jeżeli jest uszkodzony lub nieprzygotowany, można rozważyć ślad pęcherzy i ryzyko wykrycia — po ustaleniu realnego sposobu awarii.
+
+To ważna korekta wobec uproszczonego wniosku: nie chodzi o to, że Orzeł na pewno nie zużywał powietrza. Chodzi o to, że jego aparat dyskretnego strzału musi być rozpoznany jako osobny historyczny system, a nie zastąpiony niemieckim modelem Type VII C.

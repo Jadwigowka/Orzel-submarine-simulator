@@ -84,6 +84,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [x] Powiązać projekt systemu zadań z istniejącym Z-14 i potwierdzić, że Z-12 (ręczny przeładunek torped) pozostaje zakończony.
 - [x] Porównać konfigurację torped w kodzie z historycznymi 12 wyrzutniami/20 torpedami; ustalić brak czterech wyrzutni zewnętrznych i uzbrojenia per wyrzutnia.
 - [ ] Rozszerzyć istniejące Z-17 o 12 niezależnych wyrzutni (8 wewnętrznych + 4 zewnętrzne), 12 torped załadowanych i 8 zapasowych oraz migrację starych zapisów.
+- [ ] Zweryfikować konstrukcję i procedurę aparatu strzału dyskretnego ŁS/ŁŚ (pisownia rozbieżna): czy używał zbiornika impulsowego, odprowadzał powietrze do wnętrza, czy miał osobny tłumik pęcherzy; nie kopiować mechanizmu ani zużycia powietrza z UBOAT bez potwierdzenia.
 - [ ] Zweryfikować mapowanie obecnego petty_battery na historyczny przedział pomocniczy lub przedni akumulatorowy oraz zaplanować brakujące przedziały pomocniczy, przedni akumulatorowy i rufowy torpedowy na podstawie czytelnego planu.
 - [x] Znaleźć dodatkową fotografię planu technicznego z zasobów prezentowanych przez Muzeum Marynarki Wojennej; odczytać ogólne etykiety zbiorników bez przypisywania im niezweryfikowanych pojemności.
 - [ ] Wysłać do Działu Historyczno-Naukowego MMW prośbę o wysokorozdzielczą kopię oryginalnego planu generalnego oraz trzech opracowań nawigacyjnych Mariana Mokrskiego (Mapa nr 1, mapa Sundu i szkic Cieśnin Bałtyckich); ustalić warunki wykorzystania reprodukcji.
@@ -132,6 +133,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [ ] Dodać przydzielanie marynarzy do obsługi działa pokładowego.
 - [ ] Marynarze powinni dojść do stanowiska działa, zająć pozycje i wykonywać czynności obsługowe.
 - [ ] Dopracować przydziały stanowisk, rozkazy i współpracę załogi podczas alarmów.
+- [ ] Zrealizować wspólny scheduler zadań z rezerwacją marynarzy i przestrzeni, kolejką priorytetów, przerwaniem alarmem i bezpiecznym wznowieniem — [Issue #14 / Z-41](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/14).
 - [ ] Rozbudować reakcje załogi na awarie, pożary i zalania.
 
 **Cel:** załoga wykonuje widoczne czynności, a jej obecność ma znaczenie dla działania okrętu.
@@ -142,6 +144,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [ ] Dopracować wykrywanie, identyfikację kontaktów i prezentację informacji taktycznych.
 - [ ] Zweryfikować zachowanie alarmów lotniczych i ataków samolotów w różnych lokalizacjach, także w Scapa Flow.
 - [ ] Poprawić spójność uszkodzeń statków i okrętu oraz raportowanie wyników starcia.
+- [ ] Rozważyć etapowy model uszkodzeń statków nawodnych: lokalne trafienia, przedziały, zalanie, utrata napędu, pożary i aktywna kontrola uszkodzeń przez załogi NPC; najpierw uproszczone klasy jednostek.
 
 **Cel:** kompletny i czytelny cykl wykrycia, przygotowania ataku, walki i oceny skutków.
 
