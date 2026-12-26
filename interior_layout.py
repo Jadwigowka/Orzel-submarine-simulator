@@ -128,7 +128,7 @@ STATIONS = (
     Station("DRABINKA DO CENTRALI", -0.40, 0.85, "ladder_down", (-0.40, 0.30), 1),
     Station("STEROWANIE W KIOSKU", 1.15, -0.35, "tower_helm", (0.55, -0.35), 1),
     Station("PERYSKOP BOJOWY", 1.40, 0.72, "combat_periscope", (0.65, 0.65), 1),
-    Station("WŁAZ WYJŚCIOWY", 0.60, -0.62, "hatch", (0.60, -0.10), 1),
+    Station("WŁAZ WYJŚCIOWY", 0.60, -0.62, "hatch", (0.50, -0.10), 1),
     Station("WŁAZ DO OKRĘTU", 0.60, -1.38, "deck_hatch", (0.60, -1.20), 2),
     Station("DZIAŁO POKŁADOWE", 8.70, 0.0, "deck_gun", (8.05, -0.92), 2),
 )
@@ -246,7 +246,18 @@ def room_name(x, level=0):
 
 
 def station_in_reach(x, z, yaw, level=0):
-    """Stanowisko, na które patrzy gracz, albo stojące tuż obok niego."""
+    """Stanowisko, na które patrzy gracz, albo stojące tuż obok niego.
+
+    Po dojściu do wybranego stanowiska pierwszeństwo ma jego punkt stania.
+    Dzięki temu dwa blisko umieszczone urządzenia nie przejmują sobie F.
+    """
+    reached = [
+        (math.hypot(station.stand[0] - x, station.stand[1] - z), station)
+        for station in STATIONS if station.level == level
+    ]
+    reached = [item for item in reached if item[0] <= 0.12]
+    if reached:
+        return min(reached, key=lambda item: item[0])[1]
     best = None
     for station in STATIONS:
         if station.level != level:
