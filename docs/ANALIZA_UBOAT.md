@@ -682,6 +682,8 @@ Raport z 21 października 1939 r. w „Naszych Sygnałach” opisuje również o
 
 **Stan kodu:** advance_navigation() oblicza pozycję geograficzną bezpośrednio z kursu, prędkości i czasu, po czym zapisuje dokładne współrzędne. W tej funkcji nie ma dryfu prądów, błędu zliczenia ani rozdzielenia pozycji rzeczywistej od szacowanej. Mapa może więc pokazywać pozycję bardziej precyzyjną, niż pozwalałaby na to historyczna nawigacja podwodna.
 
+**Stan meldunków radiowych:** world_simulation.advance_radio() już generuje przybliżone meldunki o niektórych niewykrytych statkach handlowych co 20 minut, pod warunkiem włączonej i sprawnej radiostacji oraz anteny na powierzchni. Pozycja meldunku ma losowy błąd do około 0,7 Mm i jest zapisywana jako x/y/minuta/tekst. Brakuje jednak nadawcy, źródła, wiarygodności, terminu ważności i historii potwierdzeń/sprostowań. To znaczy, że nie trzeba pisać systemu meldunków od zera; należy rozszerzyć istniejący mechanizm o metadane i aktualność informacji.
+
 **Wniosek projektowy (opcjonalny tryb realizmu):**
 1. Rozdzielić rzeczywistą pozycję świata od pozycji szacowanej przez załogę.
 2. W zanurzeniu zwiększać niepewność pozycji w czasie, zależnie od czasu bez obserwacji, prądów i błędu kursu/prędkości.
