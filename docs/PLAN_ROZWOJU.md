@@ -151,7 +151,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 ### 5. Świat, kampania i zaopatrzenie
 - [ ] Dopracować ruch jednostek, konwoje, eskorty i patrole.
 - [ ] Rozważyć opcjonalny model nawigacji z pozycją szacowaną, dryfem prądów i narastającą niepewnością podczas długiego zanurzenia; aktualizować pozycję na podstawie obserwacji, sondowań i wiarygodnych meldunków radiowych.
-- [ ] Rozbudować pogodę o sezonowość i region, stopniową widzialność, prognozy radiowe z czasem/ważnością/niepewnością oraz wpływ stanu morza na wykrywanie i operacje pokładowe — po weryfikacji historycznej prognoz na Orle.
+- [ ] Rozbudować pogodę o sezonowość i region, stopniową widzialność, prognozy radiowe z czasem/ważnością/niepewnością oraz wpływ stanu morza na wykrywanie i operacje pokładowe — na podstawie potwierdzonej polskiej służby radiowej z 1932 r.; zweryfikować dostępność prognoz dla okrętu wojennego w 1939 r.
 - [ ] Rozbudować porty, bazy i interakcje dostępne po zacumowaniu — uwzględnić kontrolę historyczną i dostęp do usług ([Issue #19](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/19)).
 - [ ] Dodać odzyskiwanie wyposażenia z wraków i przejętych statków: amunicji, części, paliwa i żywności.
 - [ ] Uwzględnić limity ładowności oraz ryzyko i czas postoju podczas operacji odzyskiwania.
