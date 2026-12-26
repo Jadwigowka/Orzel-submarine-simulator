@@ -2125,7 +2125,7 @@ class GameView(arcade.View):
             left, bottom, panel_width, panel_height, anchor = self._station_panel_geometry()
             right, top = left + panel_width, bottom + panel_height
             # Łącznik prowadzi wzrok z urządzenia do jego aktywnego pulpitu.
-            anchor_edge_x = right if anchor[0] < left else left
+            anchor_edge_x = left if anchor[0] < left else right
             anchor_edge_y = max(bottom + 18, min(top - 18, anchor[1]))
             arcade.draw_line(anchor[0], anchor[1], anchor_edge_x, anchor_edge_y,
                              (90, 195, 190, 185), 2)
@@ -2276,7 +2276,7 @@ class GameView(arcade.View):
         add, text, muted, gold = self.overlay.add, UI_COLORS["text"], UI_COLORS["muted"], (255, 220, 145, 255)
         left, bottom, panel_width, panel_height, anchor = self._inventory_geometry()
         right, top = left + panel_width, bottom + panel_height
-        edge_x = right if anchor[0] < left else left
+        edge_x = left if anchor[0] < left else right
         edge_y = max(bottom + 18, min(top - 18, anchor[1]))
         arcade.draw_line(anchor[0], anchor[1], edge_x, edge_y, (90, 195, 190, 185), 2)
         arcade.draw_circle_outline(anchor[0], anchor[1], 9 + math.sin(self.scene_time * 4.0) * 2,
