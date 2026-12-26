@@ -299,9 +299,13 @@ class SubmarineSystemsTests(unittest.TestCase):
         self.data.ballast_level = 50
         advance_systems(self.data, 10)
         self.assertGreater(self.data.depth, 0)
+        self.assertEqual(self.data.ballast_forward, 5.0)
+        self.assertEqual(self.data.ballast_aft, 5.0)
         submerged_depth = self.data.depth
         self.data.ballast_level = 0
         advance_systems(self.data, 10)
+        self.assertEqual(self.data.ballast_forward, 0.0)
+        self.assertEqual(self.data.ballast_aft, 0.0)
         self.assertLess(self.data.depth, submerged_depth)
 
     def test_trim_survives_system_tick_and_changes_end_depths(self):
