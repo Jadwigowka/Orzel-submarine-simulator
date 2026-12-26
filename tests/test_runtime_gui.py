@@ -164,6 +164,7 @@ class FirstPersonTests(GuiTestCase):
             "direction": 1, "speed": 0.42, "walk_phase": 0.0,
         }]
         self.press(K.B, K.U, K.SPACE)
+        self.assertTrue(self.view.interior_active)
         self.assertEqual(tube_status(self.data)["bow_loaded"], 3)
         self.press(K.R)
         self.assertIsNotNone(self.interior.torpedo_reload_task)
