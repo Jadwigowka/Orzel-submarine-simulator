@@ -108,6 +108,8 @@ class BallastModelTests(unittest.TestCase):
         self.assertEqual(self.data.ballast_aft, 48.0)
         self.assertEqual(self.data.compressed_air_percent, 0.0)
         self.assertFalse(self.data.ballast_emergency_blow)
+        self.assertEqual(self.data.ballast_forward_target, self.data.ballast_forward)
+        self.assertEqual(self.data.ballast_aft_target, self.data.ballast_aft)
 
     def test_target_trim_is_separate_from_actual_trim(self):
         self.data.ballast_forward_target = 80.0
