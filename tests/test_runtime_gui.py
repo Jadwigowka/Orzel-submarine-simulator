@@ -109,7 +109,7 @@ class FirstPersonTests(GuiTestCase):
         self.assertGreater(self.data.heading_degrees, heading + 3)
         self.assertEqual(tuple(self.interior.position), spot)
         self.press(K.E)
-        self.run_frames(6.0)
+        self.run_frames(20.0)  # zbiorniki balastowe napełniają się stopniowo
         self.assertGreater(self.data.depth, 4)
         self.assertGreater(self.data.position_x_nm, 0)
         self.press(K.F)
@@ -142,6 +142,7 @@ class FirstPersonTests(GuiTestCase):
         self.press(K.T, K.F)
         self.draw()
         self.interior.place_at("torpedoes")
+        self.data.selected_target_id = None  # ten test sprawdza tor strzału na wprost, nie obliczanie TDC
         self.press(K.F, K.SPACE)
         self.assertEqual(self.data.active_torpedoes, [])
         self.press(K.B, K.U, K.SPACE)
@@ -205,12 +206,12 @@ class FirstPersonTests(GuiTestCase):
         self.press(K.F)
         self.assertEqual(self.interior.active_station, "torpedoes_aft")
         buttons = {label: symbol for symbol, label, *_ in self.view._panel_buttons()}
-        self.assertIn("SPACJA  RUFOWA", buttons)
+        self.assertIn("SPACJA  STRZAŁ", buttons)
         target = self.data.sonar_contacts[0]
         target.update(x_nm=-3.0, y_nm=0.0, detected=True, confidence=100.0)
         self.view._panel_click(300, 280)
         self.assertEqual(self.data.selected_target_id, target["id"])
-        self.press(K.U, K.SPACE)
+        self.press(K.B, K.U, K.SPACE)
         self.assertEqual(self.data.active_torpedoes[-1]["launcher"], "RUFA")
         self.draw()
 
@@ -241,8 +242,12 @@ class FirstPersonTests(GuiTestCase):
         self.interior.go_to("combat_periscope")
         self.run_frames(8.0)
         self.assertEqual(self.interior.nearby_station().key, "combat_periscope")
-        self.press(K.F, K.P)
-        self.assertTrue(self.view.periscope_active)
+        self.press(K.F)
+        self.assertEqual(self.data.interior_systems["periscope"], "PODNIESIONY")
+        self.assertEqual(self.interior.nearby_station().key, "periscope")
+        self.assertIsNotNone(self.view.renderer)
+        self.press(K.P)
+        self.assertTrue(self.view.periscope_active, self.view.map_message)
         self.draw()
 
     def test_entering_from_deck_places_the_player_inside_the_kiosk_without_teleport(self):
@@ -252,6 +257,7 @@ class FirstPersonTests(GuiTestCase):
         self.data.depth = 0.0
         self.assertEqual(self.interior.nearby_station().key, "deck_hatch")
         self.press(K.F)
+        self.run_frames(0.7)  # właz najpierw się otwiera; dopiero potem rozpoczyna się zejście
         self.assertIsNotNone(self.interior.ladder_transition)
         self.run_frames(2.6)
         self.assertEqual(self.interior.mode, "first")
@@ -269,7 +275,7 @@ class FirstPersonTests(GuiTestCase):
         self.assertGreater(weapon_state(self.data)["shot_flash"], 0.0)
 
     def test_deck_vis_can_be_equipped_and_fired(self):
-        self.press(K.TAB, K.KEY_3, K.TAB)
+        self.press(K.TAB, K._3, K.TAB)
         self.assertEqual(weapon_state(self.data)["weapon"], "VIS wz. 35")
         self.interior.mode = "deck"
         self.interior.level = 2
@@ -366,8 +372,12 @@ class PeriscopeRuntimeTests(GuiTestCase):
         target.update(x_nm=10.0, y_nm=-1.5, speed=0.0)
         self.press(K.P)
         self.assertFalse(self.view.periscope_active)
-        self.press(K.F, K.P)
-        self.assertTrue(self.view.periscope_active)
+        self.press(K.F)
+        self.assertEqual(self.data.interior_systems["periscope"], "PODNIESIONY")
+        self.assertEqual(self.interior.nearby_station().key, "periscope")
+        self.assertIsNotNone(self.view.renderer)
+        self.press(K.P)
+        self.assertTrue(self.view.periscope_active, self.view.map_message)
         self.draw()
         x, _y = self.view.renderer.project(target["x_nm"], target["y_nm"], 1.0)
         self.assertAlmostEqual(x, 640, delta=2)
