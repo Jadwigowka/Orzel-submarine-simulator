@@ -2298,6 +2298,7 @@ class GameView(arcade.View):
                 f"TRYM {data.trim_degrees:+.1f}° / CEL {data.target_trim_degrees:+.1f}°   |   "
                 f"GŁĘBOKOŚĆ DZIOBU/RUFY {data.bow_depth_m:.1f}/{data.stern_depth_m:.1f} m",
                 f"POWIETRZE SPRĘŻONE {data.compressed_air_percent:.1f}%   |   "
+                f"HYDRAULIKA {data.campaign_state.get('maintenance', {}).get('Hydraulika', 100.0):.0f}%   |   "
                 f"TRYB: {'PRZEDMUCH AWARYJNY' if data.ballast_emergency_blow else 'SZYBKIE ZANURZENIE' if data.ballast_fast_dive else 'NORMALNY'}",
             )
         if station == "engines":
