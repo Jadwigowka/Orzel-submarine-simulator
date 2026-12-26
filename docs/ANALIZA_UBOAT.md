@@ -927,3 +927,38 @@ Uzupełniająco, Jak P. Mallmann Showell w *German Navy Handbook 1939–1945* op
 W zapytaniu do MMW warto więc pytać konkretnie o francuski aparat ŁS/ŁŚ: czy był pochłaniaczem pęcherzy, czy odprowadzał powietrze do wnętrza, czy miał własną komorę/butlę i jak był połączony z wyrzutnią. Nie zakładać, że mechanizm z *Espadona* lub współczesnego Kilo jest identyczny.
 
 To ważna korekta wobec uproszczonego wniosku: nie chodzi o to, że Orzeł na pewno nie zużywał powietrza. Chodzi o to, że jego aparat dyskretnego strzału musi być rozpoznany jako osobny historyczny system, a nie zastąpiony niemieckim modelem Type VII C.
+
+### 12.26 Archiwalne materiały nawigacyjne i plan roboczy ORP „Orzeł” — dostęp do źródeł
+
+Udało się ustalić dokładniejszy stan zachowanych materiałów, co zmienia plan dalszej kwerendy:
+
+**Mapy nawigacyjne Mariana Mokrskiego:**
+- Mapę nr 1 „Bałtyk i Cieśniny Duńskie” wykonano w skali 1:500 000.
+- Mokrski przygotował ponadto mapę Sundu w większej podziałce oraz szkic przejścia Cieśnin Bałtyckich/Kattegatu, który nie był naniesiony na siatkę kartograficzną.
+- Oryginał Mapy nr 1 znajduje się w Instytucie Polskim i Muzeum im. gen. Sikorskiego w Londynie. Muzeum Marynarki Wojennej w Gdyni posiada jej dokładną kopię elektroniczną.
+- Raport Czesława Dyrcza w „Nautologii” nr 159 (2022), s. 54–58, publikuje reprodukcję Mapy nr 1 oraz szkicu Sundu i opisuje metodę odtworzenia. Potwierdza też, że Mokrski używał Spisu Latarń i tablic nawigacyjnych, a jego trzy nakresy należy rozróżniać.
+- Praca inżynierska Janusza Adrianka odtwarza mapę Bałtyku i mapę Sundu współczesnymi danymi. Jest użyteczna do analizy metody i trasy, ale nie jest oryginalnym źródłem z 1939 r.; zawiera więcej świateł i inne dane hydrograficzne.
+
+Źródła:
+- Czesław Dyrcz, „Współcześnie odtworzone mapy przejścia ORP „Orzeł” z Tallinna do Rosyth w pracy inżynierskiej”, *Nautologia* 2022, nr 159, s. 54–58: https://nautologia.pl/wp-content/uploads/2024/09/Nautologia_159_2022.pdf#page=55.
+- Akademia Marynarki Wojennej / Czesław Dyrcz, omówienie pracy Janusza Adrianka: https://old.amw.gdynia.pl/index.php/ar/o-nas/aktualnosci/item/3899-historyczna-mapa-wojennego-przejscia-orp-orzel-z-tallina-do-rosyth-wspolczesnie-odtworzona-w-pracy-inzynierskiej.
+- MMW posiadające kopię Mapy nr 1: potwierdzenie w *Nautologii* 2022, s. 55.
+
+**Plan techniczny w Muzeum Marynarki Wojennej:**
+- MMW posiada fizyczny plan techniczny ORP „Orzeł” o wymiarach 188 × 68 cm.
+- Plan trafił do muzeum w 2011 r. z zakupu od prywatnego kolekcjonera. Według wypowiedzi muzealnika Lecha Trawickiego wykonano go w Holandii po zbudowaniu okrętu, pod koniec lat 30.; mógł służyć inżynierowi mechanikowi jako dokumentacja robocza.
+- Na planie znajdują się odręczne notatki i szkice. To potencjalnie cenniejszy dokument eksploatacyjny niż sam ogólny projekt konstrukcyjny, ale wymaga odczytu i rozpoznania zmian naniesionych podczas budowy/eksploatacji.
+- Nie należy utożsamiać go automatycznie z reprodukcją „GENERAL ARRANGEMENT ORZEL-SEP Z25” z broszury IPN. To dwa odrębne tropy dokumentacyjne.
+
+Źródła:
+- Polska Zbrojna, „ORP „Orzeł” w detalach”, 19.11.2016: https://www.polska-zbrojna.pl/home/articleshow/21096.
+- Miasto Gdynia, „Plan „Orła” powrócił do Muzeum Marynarki Wojennej”: https://www.gdynia.pl/mieszkaniec/co-nowego%2C2774/plan-8222-orla-8221-powrocil-do-muzeum-marynarki-wojennej%2C459272.
+
+**Konsekwencje dla projektu:**
+1. W pierwszej kolejności poprosić MMW o reprodukcję elektroniczną Mapy nr 1, ponieważ muzeum potwierdza jej posiadanie. Nie ma potrzeby zaczynać od kwerendy w Londynie.
+2. Poprosić o dostęp do mapy Sundu i szkicu Kattegatu oraz ustalić, czy znajdują się w MMW, czy tylko w innych zbiorach.
+3. Umówić odczyt/uzyskanie reprodukcji planu roboczego 188 × 68 cm, zwłaszcza legendy, odręcznych notatek, zbiorników, zaworów i urządzeń torpedowych.
+4. Zachować rozróżnienie: mapa oryginalna 1939, późniejsza rekonstrukcja Adrianka i współczesna mapa strategiczna gry.
+5. Docelowo historyczna mapa może być osobnym przedmiotem w kabinie nawigacyjnej. Jej szczegółowość i dostępne informacje powinny zależeć od tego, jakie mapy i pomoce nawigacyjne załoga faktycznie posiada.
+
+**Uwaga:** nie pobrano jeszcze pliku elektronicznej kopii Mapy nr 1 ani planu 188 × 68 cm. Potwierdzono ich istnienie i miejsce przechowywania; uzyskanie reprodukcji wymaga kontaktu z MMW i uzgodnienia warunków.
