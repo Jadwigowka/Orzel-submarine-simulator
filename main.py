@@ -2111,6 +2111,7 @@ class GameView(arcade.View):
                     "yaw": interior.yaw,
                     "pitch": interior.pitch,
                     "running": interior.is_running,
+                    "gun_recoil": self.data.gun_flash,
                 })
             else:
                 self.interior_renderer.draw()
