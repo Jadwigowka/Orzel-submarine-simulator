@@ -466,7 +466,7 @@ Możliwe wyjaśnienia: obecny model umieścił przedni przedział akumulatorowy 
 - interior_layout.py zawiera obiekt Solid("kuchnia", ...) w przestrzeni obecnie opisanej jako przedział podoficerski.
 - W STATIONS nie ma stanowiska kuchni, więc obecnie kuchnia nie jest interaktywnym stanowiskiem.
 - SAILOR_ROLES nie zawiera roli kucharza.
-- ship_inventory.py nie zawiera żywności/racji w DEFAULT_INVENTORY; brak też komendy przygotowania posiłku w ship_commands.py.
+- Żywność nie znajduje się w ship_inventory.py/DEFAULT_INVENTORY, ale istnieje już jako supplies["food"] w campaign_management.py: można ją kupować w porcie, jest limit 300 racji i automatyczne zużycie zależne od liczby załogi co godzinę symulacji. Brak natomiast komendy przygotowania posiłku i roli kucharza.
 - Załoga ma już parametry fatigue i morale, które można wykorzystać jako skutki posiłków bez dodawania nowego równoległego systemu potrzeb.
 
 **Wymagania dla przyszłej kuchni:**
@@ -520,3 +520,35 @@ Dodatkowy przegląd ShipSpec, torpedo_system.py, ship_commands.py i submarine_in
 Uwaga o aktualnym modelu: licznik zalanych wyrzutni ogranicza liczbę możliwych strzałów w danej grupie, ale nie wskazuje konkretnej rury. Globalny stan UZBROJONE nie rozróżnia indywidualnych wyrzutni. Przyszły model powinien zachować tę ochronę przed strzałem z suchej/pustej wyrzutni, a jednocześnie przejść na identyfikatory poszczególnych aparatów.
 
 To rozszerzenie należy do istniejącego **Z-17 — Czytelny stan magazynu, wyrzutni i procedur torpedowych**, a nie do ukończonego Z-12 (fizyczne przeładowywanie torped przez marynarzy). Z-12 pozostaje zakończone; obecna procedura manualnego przeładunku ma być zachowana jako baza.
+
+
+### 12.10 Audyt paliwa, wody, żywności i zbiorników — korekta i nowe dane źródłowe
+
+Ten audyt koryguje wcześniejsze uproszczenie dotyczące kuchni: **żywność już jest symulowana**. Nie należy dodawać drugiego licznika racji ani dublować mechaniki głodu.
+
+**Stan obecnego kodu:**
+- `game_core.py`: paliwo, akumulatory, tlen i balast są pojedynczymi wartościami procentowymi (`fuel_percent`, `battery_percent`, `oxygen_percent`, `ballast_level`). Nie ma fizycznych zbiorników paliwa, wody słodkiej ani oddzielnych zbiorników balastowych/trymowych.
+- `damage_model.py`: woda zalewająca jest modelowana w sześciu sekcjach kadłuba. To model uszkodzeń, a nie zbiorniki balastowe okrętu.
+- `campaign_management.py`: `supplies["food"]` jest inicjalizowane na 75 racji; można kupować żywność po 10 racji, z limitem 300. Podczas rejsu licznik zużywa racje co godzinę symulacji, w ilości zależnej od liczby członków załogi; niedobór obniża morale.
+- `ship_inventory.py`: żywność nie należy do `DEFAULT_INVENTORY`; osobny licznik `supplies["food"]` jest jednak już faktycznym magazynem racji. Pozostałe przedmioty mają magazyn `ship_inventory`.
+- `campaign_management.py`: nie ma roli kucharza w `SAILOR_ROLES`; brak zadania przygotowania posiłku i interaktywnego stanowiska kuchni w `submarine_interior.py`.
+- `game_core.py`: zużycie paliwa zależy od pracy i obciążenia silników, ale jest to abstrakcyjny procent. Tankowanie w porcie przywraca 100%, bez objętości i podziału na zbiorniki.
+
+**Nowe dane historyczne — źródło wtórne oparte na specyfikacji i kontrakcie stoczniowym:**
+Fundacja „Odnaleźć Orła” przytacza dane z dokumentów konstrukcyjnych:
+- Paliwo: siedem zbiorników miało mieścić 76,5 m³ oleju napędowego; dwa zbiorniki balastowe (nr II i III) mogły być używane jako rezerwowe zbiorniki paliwa. W tym samym omówieniu odnotowano rozbieżności: specyfikacja zawiera 67,5 m³ i 130,5 m³ dla dodatkowych zbiorników, a kontrakt ma potwierdzać 67,5 oraz 123,5 tony zapasu. To wewnętrznie niejednorodne wartości i jednostki — nie wybierać jednej liczby bez sprawdzenia skanów specyfikacji i kontraktu.
+- Woda słodka: omówienie planów stoczniowych podaje dwa zbiorniki wody pitnej o pojemności 3,7 m³ i 1,4 m³ oraz zbiornik wody użytkowej 4,6 m³. Autor zaznacza, że zapas okazał się niewystarczający podczas przeprawy z Tallina do Wielkiej Brytanii.
+- Hydraulika: źródło opisuje hydrauliczne sterowanie klapami odwietrzników zbiorników balastowych i włazów, z możliwością ręcznej obsługi awaryjnej; pompy hydrauliczne miały wykorzystywać sprężone powietrze.
+- Była przewidziana możliwość wykorzystania dwóch zbiorników balastowych jako rezerwowych zbiorników paliwa. Oznacza to, że zbiornik ma funkcję zależną od konfiguracji, a nie zawsze jeden stały rodzaj medium.
+
+Źródło: Fundacja „Odnaleźć Orła”, sekcje „Autonomiczność”, „Głębokość zanurzenia” i „Uzbrojenie”, https://santiodnalezcorla.pl/specyfikacja-techniczna-i-uzbrojenie-orp-orzel/ (dostęp 26.12.2026). Źródło przytacza specyfikację i kontrakt, ale powyższe wartości należy nadal traktować jako wtórne omówienie do czasu weryfikacji skanów dokumentów.
+
+**Wnioski projektowe dla Orła:**
+1. Kuchnia ma korzystać z istniejącego `supplies["food"]`. Nie dodawać drugiego licznika racji ani nowego systemu głodu. Zadanie kucharza może wpływać na morale, jakość posiłku lub regenerację, ale podstawowe zużycie racji już działa.
+2. Przed wprowadzeniem fizycznych zbiorników należy rozdzielić w modelu zasoby: paliwo, wodę pitną, wodę użytkową, główny balast, trym, kompensację i zalanie awaryjne. Nie łączyć ich pod jednym `ballast_level` ani pod średnim zalaniem kadłuba.
+3. Zbiorniki powinny mieć ID, pojemność (jeśli potwierdzona), aktualną zawartość, rodzaj medium, położenie wzdłużne/poprzeczne, zawory i stan uszkodzenia. Zbiornik rezerwowy musi umożliwiać zmianę funkcji tylko wtedy, gdy jest to historycznie uzasadnione.
+4. Głębokość, trym dziobowy/rufowy i przechył to odrębne wyniki rozkładu masy i sterowania; nie zastępować ich jednym procentem balastu.
+5. Hydraulika i sterowanie awaryjne ręczne powinny być modelowane jako system sterowania mechanizmami, nie jako dodatkowe zbiorniki.
+6. Nie wpisywać jeszcze pojemności do kodu. Najpierw pozyskać skan specyfikacji/kontraktu i czytelny plan zbiorników; odnotować sprzeczności jednostek i wartości.
+
+**Korekta zakresu kuchni:** przyszłe zadanie powinno dodać rolę kucharza, stanowisko i procedurę przygotowania posiłku, ale korzystać z istniejącego zapasu `supplies["food"]` oraz istniejącego zegara i mechaniki niedoboru racji. Zadanie nie powinno dublować automatycznego wydawania racji.
