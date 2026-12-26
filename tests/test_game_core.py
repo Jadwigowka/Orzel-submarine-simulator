@@ -142,7 +142,10 @@ class NavigationTests(unittest.TestCase):
         self.data.autopilot = True
 
         # Pierwsze dziewięć próbek jest wodą, dziesiąta trafia na ląd.
-        with patch("game_core.is_sea", side_effect=[True] * 9 + [False]) as sea_check:
+        with (
+            patch("game_core.current_max_speed", return_value=0.5),
+            patch("game_core.is_sea", side_effect=[True] * 9 + [False]) as sea_check,
+        ):
             advance_navigation(self.data, 3600, throttle_input=1)
 
         self.assertEqual(sea_check.call_count, 10)
