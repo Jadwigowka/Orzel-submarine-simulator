@@ -438,6 +438,9 @@ Zestawienie źródeł ujawnia możliwą niezgodność, którą trzeba sprawdzić
 - w interior_layout.py dodatnie współrzędne x są stroną dziobową: wyrzutnie dziobowe są przy x=13.10, rufowe przy x=-13.10;
 - damage_model.py lokuje petty_battery w zakresie x=-5.0…-1.5 (po rufowej stronie centrali), a officer_battery w zakresie x=4.0…8.5 (po dziobowej stronie centrali).
 
+
+**Doprecyzowanie po odczycie interior_layout.py:** to nie jest rozbieżność ograniczona do damage_model.py. Moduł wnętrza jawnie opisuje osie jako „+X to dziób” i deklaruje kolejność pomieszczeń od rufy: wyrzutnie rufowe/silniki elektryczne, diesle, przedział podoficerski, centrala, przedział oficerski, wyrzutnie dziobowe. W ROOMs przedział podoficerski zajmuje x=-5.0…-1.5, a oficerski x=4.0…8.5. Oznacza to, że historyczna kolejność akumulatorowego bosmańskiego i oficerskiego nie zgadza się z kolejnością zakodowaną w całym obecnym układzie wnętrza, nie tylko z etykietami modelu uszkodzeń. Wniosek pozostaje „podejrzeniem do potwierdzenia”, ale ryzyko dotyczy już rekonstrukcji wnętrza i wymaga sprawdzenia na planie technicznym przed zmianą geometrii.
+
 Jeżeli te zakresy mają odwzorowywać rzeczywiste położenie przedziałów, nazwy/położenia obu sekcji akumulatorowych są prawdopodobnie zamienione względem opisu historycznego. To nie jest jeszcze potwierdzona diagnoza: współrzędne damage_model.py mogą być uproszczonymi granicami modelu uszkodzeń, a nie pełnym rzutem wnętrza. Należy porównać je z interior_layout.py, planem w wysokiej rozdzielczości i testami przypisywania trafień.
 
 **Nie poprawiać tego przez proste zamienienie etykiet.** Przed zmianą trzeba ustalić, czy klucze petty_battery/officer_battery występują w zapisach kampanii, interfejsie lub innych modułach i czy ich znaczenie jest używane do obliczeń. Bezpieczna migracja może wymagać zachowania starych kluczy i przemapowania ich do nowych identyfikatorów, zamiast zmiany ich znaczenia w miejscu.
