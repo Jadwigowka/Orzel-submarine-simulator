@@ -67,6 +67,12 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 **Poradnik:** [KOOPERACJA_AI.md](KOOPERACJA_AI.md).
 ### 2. Wnętrze i interakcje
+
+**AKTUALNIE W TOKU: Z-04 — poprawa jakości wizualnej wnętrza w kierunku UBOAT.**
+- Właściciel: AI-3 (wnętrze 3D, GUI i interakcje).
+- Zakres: modele i materiały wnętrza, oświetlenie, czytelność stanowisk; bez naruszania działającego układu, kolizji i sterowania.
+- Status: rozpoczęto analizę aktualnego renderera i układu wnętrza; zadanie pozostaje otwarte do czasu implementacji, testów i scalenia.
+- Inspiracja: UBOAT — interakcje przy fizycznych urządzeniach, czytelne przyrządy i interfejsy przypisane do stanowisk; bez kopiowania cudzych assetów ani kodu.
 - [ ] Poprawić jakość wizualną wnętrza bez zmiany działającego układu i sterowania.
 - [ ] Ulepszyć modele, materiały, oświetlenie i czytelność stanowisk.
 - [ ] Dopracować kolizje wyposażenia oraz przejścia między przedziałami.
