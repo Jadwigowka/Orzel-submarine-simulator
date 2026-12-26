@@ -51,7 +51,10 @@ class PumpSchedulerRegressionTests(unittest.TestCase):
     def test_unqualified_crew_receives_no_bonus_but_legacy_pump_rate_remains(self):
         sailor = {"id": "sailor-1", "name": "Marynarz", "role": "Marynarz"}
         data = self.make_data({"sailor-1": sailor})
-        before = ensure_damage_state(data)
+        before = {
+            key: ensure_damage_state(data)[key]["flooding"]
+            for key in COMPARTMENT_KEYS
+        }
 
         advance_systems(data, 1.0)
 
@@ -62,7 +65,7 @@ class PumpSchedulerRegressionTests(unittest.TestCase):
         after = ensure_damage_state(data)
         for key in COMPARTMENT_KEYS:
             with self.subTest(compartment=key):
-                self.assertAlmostEqual(before[key]["flooding"] - after[key]["flooding"], 0.05)
+                self.assertAlmostEqual(before[key] - after[key]["flooding"], 0.05)
 
     def test_existing_scheduler_reservation_prevents_double_assignment(self):
         data = self.make_data({"mechanic-1": self.mechanic()})
