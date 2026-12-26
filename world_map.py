@@ -238,20 +238,21 @@ def is_sea(latitude, longitude):
 
 @lru_cache(maxsize=65536)
 def _clear_leg(start, end):
-    """Czy odcinek (na mapie Merkatora) biegnie w całości przez morze."""
+    """Czy odcinek (na mapie Merkatora) biegnie w całości przez morze.
+
+    Sprawdzamy każdy punkt próbkowania także w komórkach oznaczonych jako otwarte
+    morze. Gruba klasyfikacja komórki nie może ukryć wąskiego cypla lub mierzei,
+    na które później wpłynąłby autopilot.
+    """
     (x1, y1), (x2, y2) = mercator(*start), mercator(*end)
-    cells, cols = _sea(), SEA_GRID[5]
     samples = max(2, int(max(abs(start[0] - end[0]) / SEA_GRID[2], abs(start[1] - end[1]) / SEA_GRID[3]) * FINE * 2))
-    index = 0
-    while index <= samples:
-        point = inverse_mercator(x1 + (x2 - x1) * index / samples, y1 + (y2 - y1) * index / samples)
-        cell = _cell(*point)
-        if cell is not None and cells[cell[0] * cols + cell[1]] != 1:
-            if not is_sea(*point):
-                return False
-            index += 1
-        else:
-            index += FINE // 2  # otwarte morze: wystarczy rzadsze próbkowanie
+    for index in range(samples + 1):
+        point = inverse_mercator(
+            x1 + (x2 - x1) * index / samples,
+            y1 + (y2 - y1) * index / samples,
+        )
+        if not is_sea(*point):
+            return False
     return True
 
 
