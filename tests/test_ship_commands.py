@@ -135,6 +135,14 @@ class ShipCommandTests(unittest.TestCase):
         self.assertEqual(self.data.ballast_forward_target, 22.0)
         self.assertEqual(self.data.ballast_aft_target, 7.0)
 
+    def test_ballast_hydraulics_need_battery_or_surface_diesel_power(self):
+        self.data.battery_percent = 0.0
+        self.assertFalse(execute(self.data, "ballast_forward_step", 2)[0])
+        self.data.interior_systems["engines"] = "PRACUJĄ"
+        self.assertTrue(execute(self.data, "ballast_forward_step", 2)[0])
+        self.data.depth = 20.0
+        self.assertFalse(execute(self.data, "ballast_aft_step", 2)[0])
+
     def test_hydraulic_failure_blocks_normal_controls_but_not_emergency_blow(self):
         self.data.campaign_state["maintenance"]["Hydraulika"] = 0.0
         self.assertFalse(execute(self.data, "ballast_forward_step", 2)[0])
