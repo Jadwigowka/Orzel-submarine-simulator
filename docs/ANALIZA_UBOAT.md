@@ -762,7 +762,7 @@ Wniosek do MMW powinien poprosić o:
 
 Nie wysłano jeszcze zapytania. Nie zakładamy, że wszystkie wskazane dokumenty są dostępne ani że sygnatura 48 zawiera pełną specyfikację.
 
-### 12.17 UBOAT: kolejka rozkazów, obsada stanowisk i kontrola uszkodzeń
+### 12.20 UBOAT: kolejka rozkazów, obsada stanowisk i kontrola uszkodzeń
 
 Przegląd oficjalnych dzienników deweloperskich UBOAT z 2021–2024 r. ujawnia kilka rozwiązań istotniejszych niż sama animacja marynarzy:
 
@@ -797,12 +797,12 @@ Przegląd oficjalnych dzienników deweloperskich UBOAT z 2021–2024 r. ujawnia 
 
 **Historyczne zastrzeżenia:**
 - Rozkaz zamknięcia wszystkich włazów i ustawianie skrzyń są wzorcami rozgrywki UBOAT; dla Orła trzeba odwzorować polskie rozmieszczenie włazów, grodzi i wyposażenia.
-- UBOAT zużywa sprężone powietrze przy wystrzale torped. Nie jest to samo w sobie dowodem na dokładną procedurę i zużycie powietrza w ORP „Orzeł”; pozostaje pytaniem do dokumentacji technicznej, nie gotowym parametrem.
+- UBOAT zużywa sprężone powietrze przy wystrzale torped. Dla historycznego ORP „Orzeł” źródła wtórne wskazują jednak aparat strzału dyskretnego ŁS, którego zadaniem było niedopuszczenie do powstania pęcherzy zdradzających pozycję. Nie przenosić kosztu sprężonego powietrza z UBOAT jako parametru Orła; najpierw ustalić konstrukcję i działanie aparatu ŁS.
 - Automatyczny cykl zanurzenia i wynurzenia na rutynowy nasłuch hydrofonowy nie powinien być kopiowany bez potwierdzenia historycznego i dopasowania do warunków Orła. Potwierdzona jest obsługa hydrofonów przez podsłuchowców, nie automatyczny program.
 
 **Wniosek:** najważniejszą luką Orła nie jest liczba animacji, lecz brak wspólnego systemu zadań. Issue #14 / Z-41 już opisuje właściwy zakres; nie dodawać osobnego równoległego frameworka. Z-15 powinno korzystać z tego samego schedulera do reakcji na awarie i zalania.
 
-### 12.18 UBOAT 2025.1: uszkodzenia statków i zachowanie po trafieniu
+### 12.21 UBOAT 2025.1: uszkodzenia statków i zachowanie po trafieniu
 
 Aktualizacja UBOAT 2025.1 (20.01.2025) rozszerzyła symulację uszkodzeń statków nawodnych. Oficjalny changelog wymienia osobne obszary: maszynownie, magazyny amunicji, kotłownie, ładownie, pasy pancerne i ochronę przeciwtorpedową. Dodał też rzeczywiste przedziały kadłuba do danych statków, różną jakość wykonania jednostek, aktywną kontrolę uszkodzeń przez załogi NPC (łatanie mniejszych przestrzelin i pompowanie), stany grodzi i zależne od alarmu/damage control zamykanie ich. Przebicie grodzi przez ciśnienie ma być słyszalne przez hydrofon. Changelog zaznacza też, że w aktualizacji poprawiano balans i skuteczność tych mechanik.
 
@@ -827,3 +827,27 @@ Aktualizacja UBOAT 2025.1 (20.01.2025) rozszerzyła symulację uszkodzeń statk�
 - To osobny etap po stabilizacji nawigacji, balastu i Z-41; nie łączyć go z migracją własnych ośmiu przedziałów Orła.
 - Nie kopiować bezpośrednio typów przedziałów Type VII C. Dla statków handlowych i eskort należy tworzyć modele zależne od klasy i tylko w zakresie potrzebnym rozgrywce.
 - Nie należy implementować wszystkich typów ładunków i pancerza naraz. Pierwszy testowalny etap to lokalne uszkodzenia, zalanie, utrata napędu i stopniowe tonięcie.
+
+### 12.22 Historyczny aparat strzału dyskretnego ŁS — ważna różnica względem UBOAT
+
+W dokumentacji wtórnej dotyczącej specyfikacji i kontraktu typu „Orzeł” pojawia się **aparat strzału dyskretnego**. Jego funkcją było umożliwienie odpalenia torpedy z zanurzonego okrętu bez pozostawiania na powierzchni pęcherzy powietrza zdradzających pozycję jednostki. Opracowanie Andrzeja Makowskiego o użyciu polskich okrętów podwodnych w kampanii 1939 r. również wymienia urządzenie ŁS jako wyposażenie polskich okrętów podwodnych i potwierdza jego funkcję ograniczania pęcherzy.
+
+Źródła:
+- Fundacja „Odnaleźć Orła”, „Specyfikacja techniczna i uzbrojenie ORP Orzeł” — omawia zachowaną specyfikację i kontrakt oraz wymienia aparat strzału dyskretnego: https://santiodnalezcorla.pl/specyfikacja-techniczna-i-uzbrojenie-orp-orzel/.
+- Andrzej Makowski, „Dywizjon okrętów podwodnych Polskiej Marynarki Wojennej w kampanii wrześniowej. Ocena operacyjno-taktycznego użycia”, opracowanie naukowe w repozytorium UAM: https://repozytorium.amu.edu.pl/server/api/core/bitstreams/4526ab35-bf18-491e-81e0-73b67fd36285/content.
+
+**Ograniczenia źródeł:** dostępne tu opisy potwierdzają istnienie i funkcję aparatu, ale nie opisują dostatecznie jego budowy, przebiegu cyklu, bilansu powietrza ani sposobu odzyskiwania pęcherzy. Nie należy dopowiadać, że działał identycznie jak urządzenie z UBOAT ani jak współczesny ORP „Orzeł”. Artykuł prasowy opisujący procedurę strzału na współczesnym ORP „Orzeł” dotyczy jednostki typu Kilo, a nie okrętu z 1939 r.; nie jest źródłem do rekonstrukcji historycznego mechanizmu.
+
+**Stan kodu Orła:**
+- `fire_torpedo()` i `fire_torpedo_straight()` tworzą torpedę i zmniejszają zapas amunicji.
+- Nie ma kosztu sprężonego powietrza, śladu pęcherzy ani stanu aparatu ŁS.
+- Nie ma więc jeszcze modelu historycznej dyskrecji strzału, ale też nie ma uzasadnienia, by zastępować go ogólnym zużyciem powietrza z UBOAT.
+
+**Wniosek projektowy:**
+1. W interfejsie wyrzutni uwzględnić przygotowanie aparatu ŁS jako osobny stan/procedurę, jeśli potwierdzi to dokumentacja.
+2. Modelować efekt taktyczny: standardowy strzał z zanurzenia nie powinien automatycznie zdradzać pozycji przez pęcherze, jeżeli aparat jest sprawny i użyty.
+3. Uszkodzenie aparatu powinno być osobnym skutkiem trafienia lub awarii dopiero po ustaleniu jego konstrukcji i lokalizacji.
+4. Nie ustalać jeszcze zużycia sprężonego powietrza, pojemności zbiorników ani czasu cyklu.
+5. Zapytać MMW o opis aparatu ŁS, jego schemat, producenta i powiązanie z torpedowymi wyrzutniami typu „Orzeł”.
+
+To istotna różnica historyczna: UBOAT może być wzorcem tego, jak zasób wpływa na procedurę strzału, ale w Orle trzeba odwzorować polski aparat dyskretnego strzału, a nie kopiować koszt zasobu z Type VII C.
