@@ -343,6 +343,11 @@ class SubmarineSystemsTests(unittest.TestCase):
         self.assertAlmostEqual(self.data.depth, 97.0)
         self.assertAlmostEqual(self.data.compressed_air_percent, 98.0)
 
+    def test_control_room_damage_degrades_ballast_hydraulics(self):
+        self.data.campaign_state = {"maintenance": {"Hydraulika": 100.0}}
+        apply_damage(self.data, hull=20.0, flooding=10.0, compartment="control_room")
+        self.assertEqual(self.data.campaign_state["maintenance"]["Hydraulika"], 87.5)
+
     def test_hydraulic_wears_during_normal_ballast_operation(self):
         self.data.campaign_state = {"maintenance": {"Hydraulika": 100.0}}
         self.data.ballast_forward_target = 10.0
