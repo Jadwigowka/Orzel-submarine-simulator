@@ -13,7 +13,8 @@ from game_core import (GameData, autopilot_goal, compass_degrees, current_max_sp
                        advance_navigation, advance_systems, advance_sonar, advance_torpedoes,
                        initialize_sonar_contacts, teleport_near_nearest_enemy)
 from ship_commands import execute
-from ship_inventory import (advance_personal_weapon, inventory_items, weapon_state)
+from ship_inventory import (advance_personal_weapon, advance_personal_weapon_visual,
+                            inventory_items, weapon_state)
 from damage_model import COMPARTMENTS, damage_summary
 from combat_ai import (log_combat_event, PORT_RADIUS_NM, advance_enemies, is_hunted,
                        mission_status, objective_text, port_distance)
@@ -1630,6 +1631,7 @@ class GameView(arcade.View):
     def on_update(self, delta_time):
         delta_time = min(delta_time, 0.25)
         self.scene_time += delta_time
+        advance_personal_weapon_visual(self.data, delta_time)
         self.engine_warning_timer = max(0.0, self.engine_warning_timer - delta_time)
         self.notice_timer = max(0.0, self.notice_timer - delta_time)
         if self.interior_active and self.interior_renderer:
