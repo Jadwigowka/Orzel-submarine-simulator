@@ -880,6 +880,16 @@ class SubmarineInteriorRenderer:
             if station:
                 self._say(f"{station.name}: F — obsługa.", 3.0)
 
+    def _render_hatch_cover(self, center, cache_key):
+        step = max(0, min(6, round(self.hatch_angle / (math.pi / 2) * 6)))
+        key = (cache_key, step)
+        geometry = self.hatch_geometry_cache.get(key)
+        if geometry is None:
+            angle = step / 6 * (math.pi / 2)
+            geometry = self._geometry(_hatch_cover_vertices(center, angle))
+            self.hatch_geometry_cache[key] = geometry
+        geometry.render(self.program)
+
     def _render_deck_gun(self):
         """Ruchoma lufa działa: obrót w poziomie i podniesienie są widoczne w 3D."""
         bearing = float(getattr(self.game_data, "gun_bearing_degrees", 0.0))
@@ -989,7 +999,10 @@ class SubmarineInteriorRenderer:
                 self.program["offset"] = 0.0, 0.0, 0.0
                 scene.render(self.program)
                 if self.mode == "deck":
+                    self._render_hatch_cover((0.60, 0.49, -1.38), "deck")
                     self._render_deck_gun()
+                elif self.mode == "first" and self.level == 1:
+                    self._render_hatch_cover((0.60, 4.14, -0.62), "tower")
                 if self.crew_geometries and self.level in (0, 2):
                     for walker in self.crew_walkers:
                         # Marynarz mijany w korytarzu nie może zasłonić całego obrazu.
