@@ -3,6 +3,7 @@ import unittest
 from unittest.mock import patch
 
 from game_core import GameData, SHIPS, advance_navigation, fire_deck_gun, set_engine_state, advance_systems, apply_damage, set_propulsion_mode, advance_sonar, set_sonar_mode, trigger_active_sonar, initialize_sonar_contacts, select_sonar_target, fire_torpedo, advance_torpedoes, current_max_speed, teleport_near_nearest_enemy
+import ship_models
 
 
 class EnemyTeleportCheatTests(unittest.TestCase):
@@ -55,6 +56,15 @@ class EnemyTeleportCheatTests(unittest.TestCase):
     def test_rejects_distance_over_100_metres(self):
         with self.assertRaises(ValueError):
             teleport_near_nearest_enemy(self.data, 101.0)
+
+
+class DeckGunModelTests(unittest.TestCase):
+    def test_dynamic_gun_and_muzzle_flash_meshes_are_valid(self):
+        for mesh in (ship_models.deck_gun(), ship_models.deck_gun_flash()):
+            with self.subTest(vertices=len(mesh)):
+                self.assertTrue(mesh)
+                self.assertEqual(len(mesh) % 9, 0)
+                self.assertTrue(all(math.isfinite(value) for value in mesh))
 
 
 class ShipDataTests(unittest.TestCase):
