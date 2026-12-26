@@ -252,18 +252,35 @@ def _ship_hull(mesh, length, beam, draught, freeboard, color):
 
 
 def aircraft():
-    """Prosty model jednosilnikowego samolotu patrolowego; dziób wskazuje +X."""
+    """Dwusilnikowy samolot patrolowy; dziób wskazuje +X, skrzydła biegną w osi Z."""
     m = Mesh()
     body = (0.30, 0.34, 0.34)
     wing = (0.38, 0.42, 0.39)
     dark = (0.12, 0.15, 0.16)
-    m.box(-0.18, 0.72, -0.10, 0.08, -0.11, 0.11, body, 0.025)
-    m.box(-0.06, 0.12, -0.06, 0.02, -1.55, 1.55, wing, 0.03)
-    m.box(-0.55, -0.28, -0.02, 0.04, -0.62, 0.62, wing, 0.025)
-    m.box(-0.44, -0.22, -0.04, 0.34, -0.055, 0.055, body, 0.02)
-    m.cylinder((0.67, -0.01, 0.0), (0.78, -0.01, 0.0), 0.035, dark, segments=8)
-    for z in (-0.52, 0.52):
-        m.cylinder((-0.18, -0.02, z), (-0.18, 0.02, z), 0.018, dark, segments=6)
+    canopy = (0.10, 0.17, 0.20)
+
+    # Kadłub z wydłużonym nosem i wyraźnym ogonem.
+    m.box(-0.88, 0.82, -0.07, 0.10, -0.13, 0.13, body, 0.045)
+    m.box(0.29, 0.55, 0.095, 0.205, -0.078, 0.078, canopy, 0.025)
+    m.box(0.59, 0.78, 0.005, 0.075, -0.045, 0.045, body, 0.018)
+
+    # Duże skrzydło główne, usterzenie poziome i pionowy statecznik.
+    m.box(-0.34, 0.25, -0.015, 0.055, -1.82, 1.82, wing, 0.03)
+    m.box(-0.80, -0.48, 0.015, 0.075, -0.57, 0.57, wing, 0.025)
+    m.box(-0.82, -0.49, 0.035, 0.42, -0.065, 0.065, body, 0.018)
+
+    # Dwie gondole silnikowe i widoczne śmigła pod skrzydłami.
+    for side in (-1, 1):
+        z = side * 0.72
+        m.cylinder((-0.25, 0.025, z), (0.19, 0.025, z), 0.095, dark, segments=12)
+        m.cylinder((0.19, 0.025, z), (0.25, 0.025, z), 0.060, body, segments=10)
+        m.box(0.255, 0.285, -0.16, 0.16, z - 0.018, z + 0.018, dark, 0.004)
+        m.box(0.255, 0.285, -0.018, 0.018, z - 0.16, z + 0.16, dark, 0.004)
+        m.box(-0.04, 0.05, -0.12, -0.035, z - 0.12, z + 0.12, body, 0.012)
+
+    # Antena grzbietowa i osłona dziobowa.
+    m.cylinder((-0.52, 0.10, 0.0), (-0.68, 0.34, 0.0), 0.009, dark, segments=5)
+    m.cylinder((0.74, 0.025, 0.0), (0.82, 0.025, 0.0), 0.045, dark, segments=10)
     return m.data
 
 def merchant():
