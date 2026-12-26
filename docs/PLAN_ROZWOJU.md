@@ -62,6 +62,7 @@
 - Hydrofony/sonar i wykrywanie zależne od hałasu, odległości oraz warunków.
 - Obliczanie rozwiązania torpedowego.
 - Obsługa wyrzutni, torped i zapasu amunicji.
+- Czas przeładowania torped: osobny cykl dla wyrzutni dziobowych i rufowych, widoczne odliczanie oraz wpływ sprawności wyrzutni i obsady.
 - Działo pokładowe i miny morskie.
 - Spójne uszkodzenia celów, dziennik walki i raport misji.
 
@@ -158,10 +159,10 @@
 4. Naprawić przejścia, stanowiska, drabinkę i animowane włazy.
 5. Zweryfikować ekwipunek, broń osobistą VIS, amunicję i możliwość strzelania na pokładzie.
 6. Przetestować w runtime strzał torpedą bez blokady celu z dziobu i rufy.
-6. Zweryfikować odwrócony bieg, model uszkodzeń przestrzennych i ich wpływ na przedziały.
-7. Uporządkować wnętrze według planu ORP Orzeł.
-8. Zweryfikować systemy okrętowe, czas, pogodę i załogę.
-9. Dopiero potem rozwijać multiplayer.
+7. Zweryfikować odwrócony bieg, model uszkodzeń przestrzennych i ich wpływ na przedziały.
+8. Uporządkować wnętrze według planu ORP Orzeł.
+9. Zweryfikować systemy okrętowe, czas, pogodę i załogę.
+10. Dopiero potem rozwijać multiplayer.
 
 ### Niski priorytet — zawartość po ustabilizowaniu podstaw
 - Lootowanie wraków i przejętych statków: przeszukiwanie jednostek, odzyskiwanie amunicji, części zamiennych, paliwa i żywności; limity ładowności oraz ryzyko podczas postoju.
