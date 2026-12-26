@@ -33,14 +33,6 @@ class GuiTestCase(unittest.TestCase):
         self.data.set_boat("orzel")
         self.data.starting_port = "Gdynia"
         self.data.captain = "Dowódca testowy"
-        self.data.crew = {
-            "test_sailor": {
-                "id": "test_sailor",
-                "name": "Marynarz testowy",
-                "role": "Marynarz",
-                "specialty": "torpedowy",
-            }
-        }
         ensure_campaign_data(self.data)
         self.data.campaign_state["mission_selected"] = True
         initialize_sonar_contacts(self.data)

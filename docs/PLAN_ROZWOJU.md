@@ -50,11 +50,9 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 **Audyt automatyczny wykonany 26.12.2026:**
 - [x] Potwierdzono, że `tests/test_interior_layout.py` obejmuje kolizje wyposażenia, przejścia w grodziach, drożność korytarza, dostępność stanowisk, kiosk, włazy oraz trasowanie po pokładzie.
-- [x] PR #45 — poprawa tras przybrzeżnych i wejść portowych: oba workflow CI zaliczone; 317 testów przeszło, 39 testów GUI pominięto z powodu braku DISPLAY. Trasy Gdynia–Gdańsk, Scapa Flow, Świnoujście i Lizbona przechodzą kontrolę lądu.
-- [ ] PR #51 — uruchomienie pełnych testów GUI przez Xvfb i Mesa. Pierwszy przebieg wykrył dwie awarie autopilota; poprawiono geometrię ruchu (loksodroma zamiast wielkiego koła), próg waypointów oraz dodano testy całych rejsów, przecięcia lądu i tras powrotnych. Najnowszy workflow dla aktualnego head SHA pozostaje w toku.
+- [x] Sprawdzono najnowsze CI na `main` (commit `02caaeab8247705fa9b145e7d01c8819c8e71337`): workflow `Python tests` i `Python checks` zakończyły się powodzeniem; przeszły testy jednostkowe i kompilacja źródeł.
 
 **Nadal wymaga ręcznego sprawdzenia w uruchomionej grze:**
-- [x] Przygotowano checklistę ręcznego testu w docs/TEST_RUNTIME_CHECKLIST.md; sama walidacja w rzeczywistym oknie pozostaje do wykonania.
 - [ ] Ręcznie sprawdzić przechodzenie między przedziałami, kolizje i interakcje.
 - [ ] Zweryfikować wejście do kiosku, sterowanie z jego wnętrza oraz wyjście na pokład.
 - [ ] Sprawdzić włazy i drabinki w różnych stanach okrętu.
@@ -107,7 +105,6 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [Z-45 / Issue #21 — historyczny model ośmiu przedziałów wodoszczelnych](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/21): migracja modelu sześciu sekcji wymaga osobnego projektu i testów starych zapisów.
 - [x] Issue #22 — atomowe przygotowanie patrolu, scalone w [PR #24](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/24).
 - [x] Issue #23 — czas patrolu liczony na morzu, scalone w [PR #24](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/24).
-- [x] Audyt autopilota wykazał problemy siatki przybrzeżnej i kanałów portowych; PR #45 poprawił trasowanie. Dalszy test GUI ujawnił rozbieżność geometrii: planer sprawdzał wielkie koło, a autopilot utrzymywał loksodromę. PR #51 ujednolica ruch i walidację, ogranicza wczesne przechodzenie waypointów oraz testuje pełne rejsy i powroty — [Issue #43](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/43), [PR #45](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/45), [PR #51](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/51). Wynik najnowszego CI i ręczny test nadal oczekują.
 
 **Raport roboczy:** [ANALIZA_UBOAT.md](ANALIZA_UBOAT.md).
 
@@ -127,6 +124,27 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [ ] Dodać pompy wody do wypompowywania i wentylację.
 
 **Cel:** wnętrze ma być głównym, funkcjonalnym miejscem rozgrywki.
+
+### 2a. Model balastu i trymu — Z-40
+
+**STATUS: W TRAKCIE — fundament modelu w PR #40.** [Issue #13](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/13).
+
+- [x] Rozdzielić stan napełnienia zbiornika dziobowego i rufowego.
+- [x] Zachować średni poziom jako zgodny wstecznie interfejs dla dotychczasowego sterowania zanurzeniem.
+- [x] Wyliczać uproszczony trym z różnicy napełnienia i udostępnić głębokość dziobu oraz rufy.
+- [x] Zapisywać oba poziomy i migrować stare zapisy z pojedynczym `ballast_level`.
+- [x] Dodać niezależne rozkazy zmiany poziomu obu zbiorników oraz testy regresji.
+- [x] Dodać czasowe napełnianie i opróżnianie; rzeczywisty poziom podąża za nastawą z ograniczoną szybkością i bez przekraczania celu.
+- [x] Rozdzielić zwykłe balastowanie, szybkie zanurzanie i awaryjne przedmuchiwanie na osobne tryby i komendy.
+- [x] Dodać zasób sprężonego powietrza zużywany podczas awaryjnego przedmuchu oraz jego uzupełnianie w porcie przy pracujących silnikach.
+- [x] Dodać interaktywne stanowisko balastowe z klikanymi przyciskami, nastawami dziobu/rufy oraz podglądem aktualnego i docelowego trymu.
+- [x] Dodać sprawność hydrauliki do stanu obsługi technicznej, jej zużycie podczas zwykłego balastowania oraz zatrzymanie normalnych operacji po awarii; przedmuch awaryjny pozostaje niezależnym obejściem.
+- [x] Uzależnić zwykłe sterowanie hydrauliką od akumulatorów lub pracujących diesli na powierzchni; awaryjny przedmuch pozostaje niezależny od zasilania elektrycznego.
+- [x] Powiązać uszkodzenie centrali nawigacyjnej z pogorszeniem stanu hydrauliki i możliwością naprawy przez system warsztatowy.
+- [ ] Dodać przydzielanie marynarzy do obsługi stanowiska balastowego.
+- [ ] Zweryfikować historyczne rozmieszczenie i pojemności zbiorników; do tego czasu parametry modelu pozostają jawną abstrakcją gry.
+
+**Ograniczenie:** obecny model procentowy i zakres kąta trymu ±8° są parametrami symulacji, nie zatwierdzonymi danymi historycznymi ORP „Orzeł”.
 
 ### 3. Załoga i obsługa urządzeń
 - [ ] Rozbudować ruch marynarzy po okręcie i omijanie przeszkód.
@@ -153,6 +171,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 ### 5. Świat, kampania i zaopatrzenie
 - [ ] Dopracować ruch jednostek, konwoje, eskorty i patrole.
+- [ ] Rozważyć opcjonalny model nawigacji z pozycją szacowaną, dryfem prądów i narastającą niepewnością podczas długiego zanurzenia; aktualizować pozycję na podstawie obserwacji, sondowań i wiarygodnych meldunków radiowych.
 - [ ] Rozbudować nawigację o pozycję szacowaną, dryf prądów, błąd żyrokompasu i poprawki z obserwacji/sondowania; wyłączenie przetwornic w trybie cichego biegu ma zmniejszać hałas, ale pogarszać dokładność kursu i pozycji.
 - [ ] Rozbudować pogodę o sezonowość i region, stopniową widzialność, prognozy radiowe z czasem/ważnością/niepewnością oraz wpływ fal na peryskop, prędkość nawodną, ładowanie akumulatorów i operacje pokładowe — na podstawie dziennika patrolu i potwierdzonej polskiej służby radiowej z 1932 r.; zweryfikować dostępność prognoz dla okrętu wojennego w 1939 r.
 - [ ] Rozbudować porty, bazy i interakcje dostępne po zacumowaniu — uwzględnić kontrolę historyczną i dostęp do usług ([Issue #19](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/19)).

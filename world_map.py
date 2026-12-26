@@ -266,26 +266,6 @@ _NAVIGABLE_CORRIDORS = (
         (38.7000, -9.2000),
         (38.7223, -9.1393),     # Lizbona
     )),
-    # Uproszczony przebieg przejścia przez Øresund: północny Sound -> Drogden -> Bałtyk.
-    # Drogden: 55°31.0'N 12°43.0'E; szerokość rzeczywistego toru ok. 300 m.
-    (0.65, (
-        (56.1250, 12.5000),
-        (56.0600, 12.6400),
-        (55.9000, 12.6800),
-        (55.7500, 12.7000),
-        (55.6000, 12.7100),
-        (55.5167, 12.7167),
-        (55.39725, 12.87484),
-        (55.239583, 13.109375),
-    )),
-    # Obejście północnego cypla Półwyspu Helskiego na otwarte wody Bałtyku.
-    (0.65, (
-        (54.5342, 18.6640),
-        (54.7200, 18.9000),
-        (54.8500, 18.8590),
-        (54.9000, 18.4000),
-        (55.40625, 15.859375),
-    )),
 )
 
 
@@ -331,15 +311,17 @@ def _clear_leg(start, end):
     morze. Gruba klasyfikacja komórki nie może ukryć wąskiego cypla lub mierzei,
     na które później wpłynąłby autopilot.
     """
-    # Autopilot utrzymuje stały namiar loksodromiczny do punktu trasy.
-    # Walidacja musi odtwarzać ten sam tor, a nie krótszą ortodromę.
-    distance = rhumb_distance_nm(*start, *end)
-    bearing = rhumb_bearing(*start, *end)
-    samples = max(1, math.ceil(distance / 0.05))
-    for index in range(samples + 1):
-        point = advance_rhumb_position(*start, bearing, distance * index / samples)
-        if not is_sea(*point):
-            return False
+    # Planer musi sprawdzać ten sam tor, którym porusza się okręt w advance_navigation().
+    # Ruch jest liczony po wielkim kole, nie po prostej na mapie Merkatora.
+    distance, bearing = distance_and_bearing(*start, *end)
+    # Odtwarzamy też dokładnie siatkę próbek używaną przez test ruchu (int(distance / 0,1)).
+    # Drugi przebieg z ceil daje odstęp nie większy niż 0,1 Mm.
+    sample_counts = {max(1, int(distance / 0.1)), max(1, math.ceil(distance / 0.1))}
+    for samples in sample_counts:
+        for index in range(samples + 1):
+            point = advance_position(*start, bearing, distance * index / samples)
+            if not is_sea(*point):
+                return False
     return True
 
 
@@ -487,75 +469,6 @@ def _fine_sea_route(start, goal, padding=24):
     return route
 
 
-def _port_route_checkpoints(start, goal):
-    """Zwraca uporządkowane punkty wyjścia, tranzytu i wejścia do portów."""
-    port_gates = {
-        "Gdynia": (
-            (54.5342, 18.6640),
-            (54.5362, 18.5317),
-        ),
-        "Gdańsk": (
-            (54.4517, 18.6950),
-            (54.4083, 18.6667),
-            (54.3900, 18.6800),
-            (54.3700, 18.6700),
-        ),
-        "Scapa Flow": (
-            (58.7000, -1.8000),
-            (58.7000, -2.3000),
-            (58.7000, -2.8000),
-            (58.7500, -2.9500),
-            (58.7800, -3.0300),
-            (58.8200, -3.0600),
-            (58.8400, -3.0700),
-            (58.8700, -3.0600),
-        ),
-        "Świnoujście": (
-            (53.931883, 14.282717),
-            (53.9230, 14.2700),
-        ),
-        "Lizbona": (
-            (38.661833, -9.310167),
-            (38.6800, -9.2600),
-            (38.7000, -9.2000),
-        ),
-    }
-    departure_gates, arrival_gates = (), ()
-    start_port_name = goal_port_name = None
-    for port_name, gates in port_gates.items():
-        port = PORTS.get(port_name)
-        if not port:
-            continue
-        if distance_and_bearing(*start, *port[:2])[0] <= 0.2:
-            start_port_name = port_name
-            departure_gates = tuple(reversed(gates))
-        if distance_and_bearing(*goal, *port[:2])[0] <= 0.2:
-            goal_port_name = port_name
-            arrival_gates = tuple(gates)
-
-    transit_gates = ()
-    if {start_port_name, goal_port_name} == {"Gdynia", "Scapa Flow"}:
-        sund_gates = (
-            (56.0600, 12.6400),
-            (55.5167, 12.7167),
-            (55.39725, 12.87484),
-            (55.239583, 13.109375),
-        )
-        hel_gates = (
-            (54.7200, 18.9000),
-            (54.8500, 18.8590),
-            (54.9000, 18.4000),
-        )
-        if start_port_name == "Gdynia":
-            transit_gates = (*hel_gates, *reversed(sund_gates))
-        else:
-            transit_gates = (*sund_gates, *reversed(hel_gates))
-
-    if not (departure_gates or arrival_gates or transit_gates):
-        return None
-    return (start, *departure_gates, *transit_gates, *arrival_gates, goal)
-
-
 @lru_cache(maxsize=128)
 def sea_route(start, goal, _use_port_gates=True):
     """Punkty trasy omijającej ląd (bez startu, z celem); None, gdy drogi nie ma.
@@ -563,17 +476,22 @@ def sea_route(start, goal, _use_port_gates=True):
     A* na siatce ok. 10 Mm, potem usunięcie punktów, które można minąć prosto.
     """
     if _use_port_gates:
-        if distance_and_bearing(*start, *goal)[0] <= 0.2:
-            return [goal]
-        checkpoints = _port_route_checkpoints(start, goal)
-        if checkpoints:
-            legs = [
-                sea_route(checkpoints[index], checkpoints[index + 1], False)
-                for index in range(len(checkpoints) - 1)
-            ]
-            if all(legs):
-                return [point for leg in legs for point in leg]
-            return None
+        port_gates = {
+            "Scapa Flow": ((58.7000, -1.8000), (58.8200, -3.0600)),
+            "Świnoujście": ((53.931883, 14.282717),),
+            "Lizbona": ((38.661833, -9.310167),),
+        }
+        for port_name, gates in port_gates.items():
+            port = PORTS.get(port_name)
+            if port and distance_and_bearing(*goal, *port[:2])[0] <= 0.2:
+                checkpoints = (start, *gates, goal)
+                legs = [
+                    sea_route(checkpoints[index], checkpoints[index + 1], False)
+                    for index in range(len(checkpoints) - 1)
+                ]
+                if all(legs):
+                    return [point for leg in legs for point in leg]
+                return None
     if _cell(*start) is None or _cell(*goal) is None:
         return [goal]  # poza obszarem danych: odcinek bezpośredni
     if _clear_leg(start, goal):
@@ -801,22 +719,6 @@ def rhumb_bearing(lat1, lon1, lat2, lon2):
     dx = (x2 - x1 + 0.5) % 1.0 - 0.5
     return math.degrees(math.atan2(dx, y2 - y1)) % 360.0
 
-def rhumb_distance_nm(lat1, lon1, lat2, lon2):
-    """Długość loksodromy w milach morskich, z najkrótszą różnicą długości geograficznej."""
-    if not all(math.isfinite(value) for value in (lat1, lon1, lat2, lon2)):
-        raise ValueError("Współrzędne muszą być liczbami skończonymi.")
-    if not all(-90 < latitude < 90 for latitude in (lat1, lat2)):
-        raise ValueError("Loksodroma wymaga szerokości między biegunami.")
-    phi1, phi2 = math.radians(lat1), math.radians(lat2)
-    delta_phi = phi2 - phi1
-    delta_lon = math.radians((lon2 - lon1 + 540.0) % 360.0 - 180.0)
-    delta_psi = math.log(
-        math.tan(phi2 / 2.0 + math.pi / 4.0)
-        / math.tan(phi1 / 2.0 + math.pi / 4.0)
-    )
-    q = delta_phi / delta_psi if abs(delta_psi) > 1e-12 else math.cos(phi1)
-    return math.hypot(delta_phi, q * delta_lon) * 3440.065
-
 
 def advance_position(latitude, longitude, heading_degrees, distance_nm):
     """Przesuwa pozycję po wielkim kole; heading 0° oznacza północ."""
@@ -834,30 +736,6 @@ def advance_position(latitude, longitude, heading_degrees, distance_nm):
         math.sin(bearing) * math.sin(angular) * math.cos(lat1),
         math.cos(angular) - math.sin(lat1) * math.sin(lat2),
     )
-    return math.degrees(lat2), (math.degrees(lon2) + 540.0) % 360.0 - 180.0
-
-def advance_rhumb_position(latitude, longitude, bearing_degrees, distance_nm):
-    """Przesuwa po loksodromie; namiar 0° oznacza północ, zgodnie z autopilotem."""
-    if not all(math.isfinite(v) for v in (latitude, longitude, bearing_degrees, distance_nm)):
-        raise ValueError("Współrzędne i dystans muszą być liczbami skończonymi.")
-    if distance_nm < 0 or not -90 < latitude < 90:
-        raise ValueError("Nieprawidłowa pozycja lub dystans.")
-    if distance_nm == 0:
-        return latitude, (longitude + 540.0) % 360.0 - 180.0
-    angular = distance_nm / 3440.065
-    bearing = math.radians(bearing_degrees)
-    lat1 = math.radians(latitude)
-    lon1 = math.radians(longitude)
-    lat2 = lat1 + angular * math.cos(bearing)
-    if not -math.pi / 2 < lat2 < math.pi / 2:
-        raise ValueError("Loksodroma przekracza biegun.")
-    delta_psi = math.log(
-        math.tan(lat2 / 2.0 + math.pi / 4.0)
-        / math.tan(lat1 / 2.0 + math.pi / 4.0)
-    )
-    q = (lat2 - lat1) / delta_psi if abs(delta_psi) > 1e-12 else math.cos(lat1)
-    delta_lon = angular * math.sin(bearing) / q
-    lon2 = lon1 + delta_lon
     return math.degrees(lat2), (math.degrees(lon2) + 540.0) % 360.0 - 180.0
 
 

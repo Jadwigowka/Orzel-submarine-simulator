@@ -84,6 +84,7 @@ FURNITURE = (
     Solid("stanowisko sterowe", 2.70, 3.60, -1.75, -1.20, y1=-0.50, color=(0.22, 0.29, 0.30)),
     Solid("kolumna peryskopu", 1.22, 1.58, 0.72, 1.08, y1=CEILING_Y, drawn=False),
     Solid("hydrofony", 2.60, 3.60, 1.20, 1.75, y1=-0.45, color=(0.22, 0.27, 0.31)),
+    Solid("pulpit balastowy", -1.35, -0.85, 1.28, 1.75, y1=-0.42, color=(0.22, 0.30, 0.31)),
     Solid("drabinka kiosku", -0.70, -0.10, 1.05, 1.25, y1=CEILING_Y, drawn=False),
     # Przedział oficerski
     Solid("koje oficerskie", 4.40, 6.40, -1.75, -0.90, y1=0.30, drawn=False),
@@ -125,6 +126,7 @@ STATIONS = (
     Station("MAGAZYN BRONI", 5.10, 1.25, "weapons", (5.10, 0.70)),
     Station("STÓŁ NAWIGACYJNY", 1.00, -1.00, "chart", (1.00, -0.45)),
     Station("HYDROFONY", 3.10, 1.20, "sonar", (3.10, 0.65)),
+    Station("PULPIT BALASTOWY", -1.10, 1.30, "ballast", (-0.35, 0.70)),
     Station("DRABINKA DO KIOSKU", -0.40, 1.05, "ladder_up", (-0.40, 0.50)),
     Station("DRABINKA DO CENTRALI", -0.40, 0.85, "ladder_down", (-0.40, 0.30), 1),
     Station("STEROWANIE W KIOSKU", 1.15, -0.35, "tower_helm", (0.55, -0.35), 1),
