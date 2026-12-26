@@ -645,10 +645,19 @@ def record_mission(data, outcome: str) -> None:
     state["mission_selected"] = False
 
 
-def _button(x, y, w, h, label, active=False):
-    color = HOVER if active else BUTTON
-    arcade.draw_lrbt_rectangle_filled(x, x + w, y, y + h, color)
-    arcade.draw_lrbt_rectangle_outline(x, x + w, y, y + h, (85, 133, 148, 255), 1)
+def _button(x, y, w, h, label, active=False, hover_amount=0.0):
+    amount = max(0.0, min(1.0, float(hover_amount)))
+    expand = 1.5 * amount
+    left, right = x - expand, x + w + expand
+    bottom, top = y - expand, y + h + expand
+    base = HOVER if active else BUTTON
+    color = tuple(
+        round(BUTTON[index] + (base[index] - BUTTON[index]) * amount)
+        for index in range(3)
+    ) + (base[3],)
+    outline = GOLD if amount > 0.05 else (85, 133, 148, 255)
+    arcade.draw_lrbt_rectangle_filled(left, right, bottom, top, color)
+    arcade.draw_lrbt_rectangle_outline(left, right, bottom, top, outline, 1 + int(amount))
     arcade.draw_text(label, x + w / 2, y + h / 2, TEXT, 12,
                      anchor_x="center", anchor_y="center")
 
@@ -667,6 +676,10 @@ class PortManagementView(arcade.View):
         self.message = "Baza gotowa. Wybierz sekcję."
         self.message_color = GOLD
         self.scroll = 0
+        self.mouse_x = -1.0
+        self.mouse_y = -1.0
+        self.hover_target = None
+        self.hover_amounts = {}
 
     def _notify(self, success: bool, message: str):
         self.message = message
@@ -788,6 +801,37 @@ class PortManagementView(arcade.View):
             ]
         return []
 
+    def _hover_key(self, kind, value):
+        return (kind, self.tab, value) if kind == "action" else (kind, value)
+
+    def on_mouse_motion(self, x, y, dx, dy):
+        self.mouse_x, self.mouse_y = x, y
+        self.hover_target = None
+        if 565 <= y <= 607:
+            for index, key in enumerate(TAB_KEYS):
+                left = 28 + index * 205
+                if left <= x <= left + 195:
+                    self.hover_target = self._hover_key("tab", key)
+                    return
+        for bx, by, bw, bh, label, _ in self._actions():
+            if bx <= x <= bx + bw and by <= y <= by + bh:
+                self.hover_target = self._hover_key("action", label)
+                return
+
+    def on_update(self, delta_time):
+        blend = min(1.0, max(0.0, delta_time) * 14.0)
+        keys = set(self.hover_amounts)
+        if self.hover_target is not None:
+            keys.add(self.hover_target)
+        for key in keys:
+            current = self.hover_amounts.get(key, 0.0)
+            target = 1.0 if key == self.hover_target else 0.0
+            value = current + (target - current) * blend
+            if target == 0.0 and value < 0.01:
+                self.hover_amounts.pop(key, None)
+            else:
+                self.hover_amounts[key] = value
+
     def on_mouse_press(self, x, y, button, modifiers):
         if button != arcade.MOUSE_BUTTON_LEFT:
             return
@@ -846,12 +890,15 @@ class PortManagementView(arcade.View):
             f"   •   STAN KASY: {self.data.money:,} ZŁ".replace(",", " "),
             42, 638, MUTED, 12)
         for index, (key, label) in enumerate(zip(TAB_KEYS, TABS)):
-            _button(28 + index * 205, 565, 195, 42, label, self.tab == key)
+            hover = self.hover_amounts.get(self._hover_key("tab", key), 0.0)
+            _button(28 + index * 205, 565, 195, 42, label,
+                    self.tab == key, hover)
         arcade.draw_lrbt_rectangle_filled(20, 1260, 145, 548, PANEL)
         arcade.draw_lrbt_rectangle_filled(20, 1260, 18, 126, PANEL)
         self._draw_content()
         for x, y, w, h, label, _ in self._actions():
-            _button(x, y, w, h, label)
+            hover = self.hover_amounts.get(self._hover_key("action", label), 0.0)
+            _button(x, y, w, h, label, hover_amount=hover)
         arcade.draw_text(self.message, 42, 40, self.message_color, 13)
         arcade.draw_text("1–5: sekcje   •   ESC: powrót do rejsu", 1235, 40,
                          MUTED, 11, anchor_x="right")
