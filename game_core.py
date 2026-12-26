@@ -286,7 +286,7 @@ def advance_navigation(
 
 def set_engine_state(data: GameData, running: bool) -> None:
     data.interior_systems["engines"] = "PRACUJĄ" if running else "ZATRZYMANE"
-    data.speed_level = 1 if running else 0
+    data.speed_level = 1 if running and not getattr(data, "reverse_gear", False) else 0
 
 
 def _clamp_percent(value: float) -> float:
