@@ -343,6 +343,28 @@ class SubmarineSystemsTests(unittest.TestCase):
         self.assertAlmostEqual(self.data.depth, 97.0)
         self.assertAlmostEqual(self.data.compressed_air_percent, 98.0)
 
+    def test_hydraulic_wears_during_normal_ballast_operation(self):
+        self.data.campaign_state = {"maintenance": {"Hydraulika": 100.0}}
+        self.data.ballast_forward_target = 10.0
+        advance_systems(self.data, 10.0)
+        self.assertEqual(self.data.ballast_forward, 5.0)
+        self.assertLess(self.data.campaign_state["maintenance"]["Hydraulika"], 100.0)
+
+    def test_hydraulic_failure_halts_normal_ballast_but_not_emergency_blow(self):
+        self.data.campaign_state = {"maintenance": {"Hydraulika": 0.0}}
+        self.data.ballast_forward_target = 50.0
+        advance_systems(self.data, 1.0)
+        self.assertEqual(self.data.ballast_forward, 0.0)
+        self.assertEqual(self.data.ballast_forward_target, 0.0)
+        self.data.depth = 100.0
+        self.data.ballast_forward = 40.0
+        self.data.ballast_aft = 40.0
+        self.data.ballast_emergency_blow = True
+        advance_systems(self.data, 1.0)
+        self.assertEqual(self.data.ballast_forward, 36.0)
+        self.assertEqual(self.data.ballast_aft, 36.0)
+        self.assertTrue(self.data.ballast_emergency_blow)
+
     def test_compressed_air_recharges_only_at_surface_in_port_with_engines(self):
         self.data.compressed_air_percent = 50.0
         set_engine_state(self.data, True)
