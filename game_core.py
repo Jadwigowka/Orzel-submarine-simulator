@@ -269,19 +269,33 @@ def advance_navigation(
         course = (data.heading_degrees + 90.0) % 360.0
         if distance_nm < 0:
             course = (course + 180.0) % 360.0
-        next_world_position = advance_rhumb_position(
-            data.world_latitude if data.world_latitude is not None else 54.5189,
-            data.world_longitude if data.world_longitude is not None else 18.5305,
-            course, abs(distance_nm)
-        )
-        if not is_sea(*next_world_position):
-            data.speed_level = 0
-            data.autopilot = False
-            data.last_system_warning = "LINIA BRZEGOWA — OKRĘT ZATRZYMANY PRZED LĄDEM"
-            return
+        start_latitude = data.world_latitude if data.world_latitude is not None else 54.5189
+        start_longitude = data.world_longitude if data.world_longitude is not None else 18.5305
+        travel_nm = abs(distance_nm)
+        samples = max(1, math.ceil(travel_nm / 0.05))
+        for index in range(1, samples + 1):
+            travelled_nm = travel_nm * index / samples
+            candidate = advance_rhumb_position(
+                start_latitude, start_longitude, course, travelled_nm
+            )
+            if not is_sea(*candidate):
+                # Przy dużym kroku czasu zatrzymaj okręt przed pierwszą próbką lądu,
+                # zamiast sprawdzać wyłącznie punkt końcowy i przeskakiwać brzeg.
+                safe_fraction = (index - 1) / samples
+                safe_distance = travel_nm * safe_fraction
+                signed_distance = distance_nm * safe_fraction
+                data.position_x_nm += math.cos(heading) * signed_distance
+                data.position_y_nm -= math.sin(heading) * signed_distance
+                data.world_latitude, data.world_longitude = advance_rhumb_position(
+                    start_latitude, start_longitude, course, safe_distance
+                )
+                data.speed_level = 0
+                data.autopilot = False
+                data.last_system_warning = "LINIA BRZEGOWA — OKRĘT ZATRZYMANY PRZED LĄDEM"
+                return
         data.position_x_nm = new_x
         data.position_y_nm = new_y
-        data.world_latitude, data.world_longitude = next_world_position
+        data.world_latitude, data.world_longitude = candidate
 
 
 
