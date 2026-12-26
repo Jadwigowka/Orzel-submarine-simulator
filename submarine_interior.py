@@ -503,6 +503,7 @@ class SubmarineInteriorRenderer:
         self.hatch_exit_pending = False
         self.hatch_entry_pending = False
         self.hatch_entry_remaining = 0.0
+        self.hatch_entry_start_y = self.position[1]
         self.hatch_geometry_cache = {}
         self.hatch_exit_start_y = self.position[1]
         self.hatch_exit_start_yaw = self.yaw
@@ -759,6 +760,7 @@ class SubmarineInteriorRenderer:
                 self._say("WŁAZ ZABLOKOWANY: okręt jest pod wodą.", 4.0)
             else:
                 self.hatch_target = math.pi / 2
+                self.hatch_entry_start_y = self.position[1]
                 self.hatch_entry_pending = True
                 self._say("Otwierasz okrągły właz i przygotowujesz zejście do kiosku.", 4.0)
         elif key == "deck_gun":
@@ -844,7 +846,7 @@ class SubmarineInteriorRenderer:
             self.hatch_entry_remaining = max(0.0, self.hatch_entry_remaining - delta_time)
             progress = 1.0 - self.hatch_entry_remaining / 1.15
             eased = progress * progress * (3.0 - 2.0 * progress)
-            self.position[1] = 1.95 + 2.15 * eased
+            self.position[1] = self.hatch_entry_start_y + (0.48 - self.hatch_entry_start_y) * eased
             if self.hatch_entry_remaining <= 0.0:
                 self.hatch_target = 0.0
                 self.request = "enter_submarine"
