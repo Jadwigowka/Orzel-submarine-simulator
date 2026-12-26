@@ -576,12 +576,12 @@ def fire_torpedo(data: GameData, launcher_preference: str | None = None) -> bool
     relative = (bearing - data.heading_degrees + 180.0) % 360.0 - 180.0
     if launcher_preference == "DZIÓB":
         if data.front_torpedo_launchers <= 0 or abs(relative) > 70.0:
-            data.last_torpedo_message = "CEL POZA SEKTROREM WYRZUTNI DZIOBOWYCH"
+            data.last_torpedo_message = "CEL POZA SEKTorem WYRZUTNI DZIOBOWYCH"
             return False
         launcher = "DZIÓB"
     elif launcher_preference == "RUFA":
         if data.back_torpedo_launchers <= 0 or abs(relative) < 110.0:
-            data.last_torpedo_message = "CEL POZA SEKTROREM WYRZUTNI RUFOWYCH"
+            data.last_torpedo_message = "CEL POZA SEKTorem WYRZUTNI RUFOWYCH"
             return False
         launcher = "RUFA"
     elif abs(relative) <= 70.0 and data.front_torpedo_launchers > 0:
