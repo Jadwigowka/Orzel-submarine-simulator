@@ -2472,7 +2472,7 @@ class MissionEndView(MenuPanelView):
 
 
 def main():  # Główna funkcja uruchamiająca aplikację
-    window = arcade.Window(WINDOW_WIDTH, WINDOW_HEIGHT, TITLE, resizable=True)
+    window = arcade.Window(WINDOW_WIDTH, WINDOW_HEIGHT, TITLE, resizable=True, pixel_perfect=True)
     menu_view = MainMenu()
     window.show_view(menu_view)
     arcade.run()
