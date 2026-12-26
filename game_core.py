@@ -355,6 +355,16 @@ def apply_damage(data: GameData, hull: float = 0.0, flooding: float = 0.0,
     data.hull_integrity = _clamp_percent(data.hull_integrity - hull)
     data.flooding_percent = _clamp_percent(data.flooding_percent + flooding)
     apply_compartment_hit(data, hull, flooding, compartment, damage_state)
+    if compartment == "control_room" and (hull > 0 or flooding > 0):
+        campaign = getattr(data, "campaign_state", {})
+        maintenance = campaign.setdefault("maintenance", {}) if isinstance(campaign, dict) else {}
+        if isinstance(maintenance, dict):
+            try:
+                hydraulic = float(maintenance.get("Hydraulika", 100.0))
+            except (TypeError, ValueError):
+                hydraulic = 0.0
+            hydraulic_damage = hull * 0.5 + flooding * 0.25
+            maintenance["Hydraulika"] = max(0.0, min(100.0, hydraulic) - hydraulic_damage)
     if data.flooding_percent >= 100:
         data.last_system_warning = "KRYTYCZNE ZALANIE"
     elif data.hull_integrity <= 25:
