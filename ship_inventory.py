@@ -161,7 +161,14 @@ def fire_vis(data):
 
 
 def advance_personal_weapon(data, delta_time):
+    """Przesuwa mechanikę broni według czasu symulacji (np. cooldown)."""
     equipment = weapon_state(data)
     dt = max(0.0, float(delta_time))
     equipment["cooldown"] = max(0.0, equipment["cooldown"] - dt)
+
+
+def advance_personal_weapon_visual(data, delta_time):
+    """Przesuwa błysk i odrzut według czasu rzeczywistego, nie przyspieszenia kampanii."""
+    equipment = weapon_state(data)
+    dt = max(0.0, float(delta_time))
     equipment["shot_flash"] = max(0.0, equipment["shot_flash"] - dt)
