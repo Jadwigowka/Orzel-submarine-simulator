@@ -42,6 +42,22 @@ class PumpCrewIntegrationTests(unittest.TestCase):
         self.assertEqual(scheduler.reservations, {"mechanic-1": tasks[0]["task_id"]})
         self.assertGreater(tasks[0]["metadata"]["work_seconds"], 0.0)
 
+    def test_crew_pump_output_is_applied_only_to_assigned_compartment(self):
+        data = self.make_flooded_data({"mechanic-1": self.mechanic()})
+        before = {
+            key: ensure_damage_state(data)[key]["flooding"]
+            for key in COMPARTMENT_KEYS
+        }
+
+        advance_systems(data, 1.0)
+
+        task = get_crew_task_scheduler(data).list_tasks(states=("running",))[0]
+        target = task["metadata"]["compartment"]
+        after = ensure_damage_state(data)
+        for key in COMPARTMENT_KEYS:
+            expected_drop = 0.08 if key == target else 0.05
+            self.assertAlmostEqual(before[key] - after[key]["flooding"], expected_drop, places=6)
+
     def test_pump_task_waits_when_no_qualified_crew_is_available(self):
         sailor = {"id": "sailor-1", "name": "Marynarz", "role": "Marynarz"}
         data = self.make_flooded_data({"sailor-1": sailor})
