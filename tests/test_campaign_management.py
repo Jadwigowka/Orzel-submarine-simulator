@@ -234,7 +234,11 @@ class CampaignManagementTests(unittest.TestCase):
         old_morale = [member["morale"] for member in crew_members(data)]
         old_contacts = [{"id": "previous-contact"}]
         data.sonar_contacts = old_contacts
-        view = PortManagementView(data, None)
+        view = PortManagementView.__new__(PortManagementView)
+        view.data = data
+        view.return_view = None
+        view.message = ""
+        view.message_color = None
 
         with patch("game_core.initialize_sonar_contacts", side_effect=RuntimeError("test failure")):
             view._start_mission()
