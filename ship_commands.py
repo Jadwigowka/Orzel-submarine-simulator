@@ -25,6 +25,8 @@ def _engines_running(data: GameData) -> bool:
 def _ballast_hydraulics_ready(data: GameData) -> bool:
     state = getattr(data, "campaign_state", {})
     maintenance = state.get("maintenance", {}) if isinstance(state, dict) else {}
+    if not isinstance(maintenance, dict):
+        maintenance = {}
     try:
         integrity = float(maintenance.get("Hydraulika", 100.0))
     except (TypeError, ValueError):
