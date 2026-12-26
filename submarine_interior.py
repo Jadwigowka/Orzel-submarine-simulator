@@ -338,7 +338,11 @@ def _build_interior(cutaway=False, front_launchers=4, back_launchers=0):
     if not cutaway:
         y0, y1 = layout.TOWER_FLOOR_Y, layout.TOWER_CEILING_Y
         _box(v, x0 - 0.1, y0 - 0.1, z0 - 0.1, x1 + 0.1, y0, z1 + 0.1, (0.25, 0.27, 0.25))
-        _box(v, x0 - 0.1, y1, z0 - 0.1, x1 + 0.1, y1 + 0.1, z1 + 0.1, (0.34, 0.35, 0.31))
+        # Strop z rzeczywistym otworem na okrągły właz.
+        _box(v, x0 - 0.1, y1, z0 - 0.1, 0.27, y1 + 0.1, z1 + 0.1, (0.34, 0.35, 0.31))
+        _box(v, 0.93, y1, z0 - 0.1, x1 + 0.1, y1 + 0.1, z1 + 0.1, (0.34, 0.35, 0.31))
+        _box(v, 0.27, y1, z0 - 0.1, 0.93, y1 + 0.1, -0.95, (0.34, 0.35, 0.31))
+        _box(v, 0.27, y1, -0.29, 0.93, y1 + 0.1, z1 + 0.1, (0.34, 0.35, 0.31))
         for a, b in ((x0 - 0.1, x0), (x1, x1 + 0.1)):
             _box(v, a, y0, z0 - 0.1, b, y1, z1 + 0.1, WALL)
         for a, b in ((z0 - 0.1, z0), (z1, z1 + 0.1)):
