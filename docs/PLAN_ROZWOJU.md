@@ -45,6 +45,8 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 ### 1. Testy runtime i stabilność rozgrywki
 
+<escape>**STATUS: IN PROGRESS — rozpoczęto 26.12.2026.**</escape> Śledzenie zadania: [GitHub Issue #9](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/9). Przegląd repozytorium i planu wykonany; ręczny test w uruchomionej grze nadal oczekuje na wykonanie i nie jest oznaczony jako zaliczony.
+
 **Audyt automatyczny wykonany 26.12.2026:**
 - [x] Potwierdzono, że `tests/test_interior_layout.py` obejmuje kolizje wyposażenia, przejścia w grodziach, drożność korytarza, dostępność stanowisk, kiosk, włazy oraz trasowanie po pokładzie.
 - [x] Sprawdzono najnowsze CI na `main` (commit `02caaeab8247705fa9b145e7d01c8819c8e71337`): workflow `Python tests` i `Python checks` zakończyły się powodzeniem; przeszły testy jednostkowe i kompilacja źródeł.
