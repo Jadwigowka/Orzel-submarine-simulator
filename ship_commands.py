@@ -22,6 +22,15 @@ def _engines_running(data: GameData) -> bool:
     return data.interior_systems.get("engines") == "PRACUJĄ"
 
 
+def _ballast_hydraulics_ready(data: GameData) -> bool:
+    maintenance = getattr(data, "campaign_state", {}).get("maintenance", {})
+    try:
+        integrity = float(maintenance.get("Hydraulika", 100.0))
+    except (TypeError, ValueError):
+        integrity = 0.0
+    return integrity > 0.0
+
+
 def _engine_toggle(data, _):
     running = not _engines_running(data)
     set_engine_state(data, running)
@@ -58,6 +67,8 @@ def _telegraph_step(data, step):
 
 def _depth_step(data, step):
     # Zachowujemy stary rozkaz: równomierna zmiana obu zbiorników nie zmienia trymu.
+    if not _ballast_hydraulics_ready(data):
+        return False, "AWARIA HYDRAULIKI — sterowanie balastem niedostępne."
     from ballast_model import adjust_tank_target
     ballast_step = DEPTH_STEP_METERS / 2.0 * int(step)
     adjust_tank_target(data, "forward", ballast_step)
@@ -66,6 +77,8 @@ def _depth_step(data, step):
 
 
 def _ballast_tank_step(data, tank, step):
+    if not _ballast_hydraulics_ready(data):
+        return False, "AWARIA HYDRAULIKI — sterowanie balastem niedostępne."
     from ballast_model import adjust_tank_target
     if isinstance(step, bool) or not isinstance(step, int):
         return False, "Nastawa zbiornika musi być całkowitym krokiem."
@@ -75,6 +88,8 @@ def _ballast_tank_step(data, tank, step):
 
 
 def _ballast_both_step(data, step):
+    if not _ballast_hydraulics_ready(data):
+        return False, "AWARIA HYDRAULIKI — sterowanie balastem niedostępne."
     from ballast_model import adjust_tank_target
     if isinstance(step, bool) or not isinstance(step, int):
         return False, "Nastawa zbiorników musi być całkowitym krokiem."
@@ -92,6 +107,8 @@ def _ballast_hold(data, _):
 
 
 def _ballast_quick_dive(data, _):
+    if not _ballast_hydraulics_ready(data):
+        return False, "AWARIA HYDRAULIKI — szybkie zanurzenie niedostępne."
     if data.depth > 1.0:
         return False, "SZYBKIE ZANURZENIE MOŻNA ROZPOCZĄĆ NA POWIERZCHNI."
     if data.ballast_forward >= 100.0 and data.ballast_aft >= 100.0:
