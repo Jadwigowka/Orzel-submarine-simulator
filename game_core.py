@@ -365,6 +365,8 @@ def apply_damage(data: GameData, hull: float = 0.0, flooding: float = 0.0,
                 hydraulic = 0.0
             hydraulic_damage = hull * 0.5 + flooding * 0.25
             maintenance["Hydraulika"] = max(0.0, min(100.0, hydraulic) - hydraulic_damage)
+            if maintenance["Hydraulika"] <= 0.0:
+                data.last_system_warning = "AWARIA HYDRAULIKI — ZWYKŁE STEROWANIE BALASTEM NIEDOSTĘPNE"
     if data.flooding_percent >= 100:
         data.last_system_warning = "KRYTYCZNE ZALANIE"
     elif data.hull_integrity <= 25:
@@ -425,6 +427,7 @@ def advance_systems(data: GameData, delta_time: float) -> None:
         data.ballast_forward_target = data.ballast_forward
         data.ballast_aft_target = data.ballast_aft
         data.ballast_fast_dive = False
+        data.last_system_warning = "AWARIA HYDRAULIKI — ZWYKŁE STEROWANIE BALASTEM NIEDOSTĘPNE"
     before_ballast = (data.ballast_forward, data.ballast_aft)
     emergency_blow_active = data.ballast_emergency_blow
     advance_tanks(data, delta_time)
