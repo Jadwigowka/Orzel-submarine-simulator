@@ -927,3 +927,68 @@ Uzupełniająco, Jak P. Mallmann Showell w *German Navy Handbook 1939–1945* op
 W zapytaniu do MMW warto więc pytać konkretnie o francuski aparat ŁS/ŁŚ: czy był pochłaniaczem pęcherzy, czy odprowadzał powietrze do wnętrza, czy miał własną komorę/butlę i jak był połączony z wyrzutnią. Nie zakładać, że mechanizm z *Espadona* lub współczesnego Kilo jest identyczny.
 
 To ważna korekta wobec uproszczonego wniosku: nie chodzi o to, że Orzeł na pewno nie zużywał powietrza. Chodzi o to, że jego aparat dyskretnego strzału musi być rozpoznany jako osobny historyczny system, a nie zastąpiony niemieckim modelem Type VII C.
+
+### 12.26 Archiwalne materiały nawigacyjne i plan roboczy ORP „Orzeł” — dostęp do źródeł
+
+Udało się ustalić dokładniejszy stan zachowanych materiałów, co zmienia plan dalszej kwerendy:
+
+**Mapy nawigacyjne Mariana Mokrskiego:**
+- Mapę nr 1 „Bałtyk i Cieśniny Duńskie” wykonano w skali 1:500 000.
+- Mokrski przygotował ponadto mapę Sundu w większej podziałce oraz szkic przejścia Cieśnin Bałtyckich/Kattegatu, który nie był naniesiony na siatkę kartograficzną.
+- Oryginał Mapy nr 1 znajduje się w Instytucie Polskim i Muzeum im. gen. Sikorskiego w Londynie. Muzeum Marynarki Wojennej w Gdyni posiada jej dokładną kopię elektroniczną.
+- Raport Czesława Dyrcza w „Nautologii” nr 159 (2022), s. 54–58, publikuje reprodukcję Mapy nr 1 oraz szkicu Sundu i opisuje metodę odtworzenia. Potwierdza też, że Mokrski używał Spisu Latarń i tablic nawigacyjnych, a jego trzy nakresy należy rozróżniać.
+- Praca inżynierska Janusza Adrianka odtwarza mapę Bałtyku i mapę Sundu współczesnymi danymi. Jest użyteczna do analizy metody i trasy, ale nie jest oryginalnym źródłem z 1939 r.; zawiera więcej świateł i inne dane hydrograficzne.
+
+Źródła:
+- Czesław Dyrcz, „Współcześnie odtworzone mapy przejścia ORP „Orzeł” z Tallinna do Rosyth w pracy inżynierskiej”, *Nautologia* 2022, nr 159, s. 54–58: https://nautologia.pl/wp-content/uploads/2024/09/Nautologia_159_2022.pdf#page=55.
+- Akademia Marynarki Wojennej / Czesław Dyrcz, omówienie pracy Janusza Adrianka: https://old.amw.gdynia.pl/index.php/ar/o-nas/aktualnosci/item/3899-historyczna-mapa-wojennego-przejscia-orp-orzel-z-tallina-do-rosyth-wspolczesnie-odtworzona-w-pracy-inzynierskiej.
+- MMW posiadające kopię Mapy nr 1: potwierdzenie w *Nautologii* 2022, s. 55.
+
+**Plan techniczny w Muzeum Marynarki Wojennej:**
+- MMW posiada światłokopię planu technicznego ORP „Orzeł”, nabytą od prywatnego kolekcjonera w 2011 r. Według wypowiedzi Lecha Trawickiego plan sporządzono w Holandii po zbudowaniu okrętu, pod koniec lat 30.; mógł służyć inżynierowi mechanikowi jako dokumentacja robocza i zawiera odręczne notatki/szkice.
+- Źródła podają różne wymiary egzemplarza: Miasto Gdynia 188 × 68 cm, a Polska Zbrojna 160 × 70 cm. Nie rozstrzygnięto, czy wynika to z pomiaru arkusza, podłoża po konserwacji, czy z różnych kopii. Wymiary wymagają potwierdzenia przez MMW.
+- Według wypowiedzi przedstawiciela MMW oryginalne kalki rysunkowe znajdują się w archiwum miejskim we Vlissingen; egzemplarz w Gdyni jest jedną ze światłokopii. To kieruje kwerendę do Zeeuws Archief i zespołu archiwalnego stoczni De Schelde.
+- Nie rozstrzygnięto, czy egzemplarz MMW jest dokładnie tą samą wersją rysunku co reprodukcja „GENERAL ARRANGEMENT ORZEL-SEP Z25” w broszurze IPN. Trzeba porównać tabliczkę tytułową, legendę, numery rysunków i odręczne naniesienia; nie zakładać ani tożsamości, ani odrębności.
+
+Źródła:
+- Polska Zbrojna, „ORP „Orzeł” w detalach”, 19.11.2016 — światłokopia MMW, oryginalne kalki we Vlissingen, wymiar 160 × 70 cm: https://www.polska-zbrojna.pl/home/articleshow/21096.
+- Miasto Gdynia, „Plan „Orła” powrócił do Muzeum Marynarki Wojennej” — wymiar 188 × 68 cm: https://www.gdynia.pl/mieszkaniec/co-nowego%2C2774/plan-8222-orla-8221-powrocil-do-muzeum-marynarki-wojennej%2C459272.
+
+**Konsekwencje dla projektu:**
+1. Poprosić MMW o reprodukcję Mapy nr 1, którą muzeum posiada elektronicznie, oraz o mapę Sundu i szkic Kattegatu.
+2. Poprosić MMW o skan światłokopii planu i potwierdzenie wymiarów, numeru rysunku, tytułu oraz relacji do reprodukcji IPN.
+3. Równolegle przeszukać Zeeuws Archief pod kątem oryginalnych kalek, rysunków wykonawczych, rewizyjnych i planów maszynowych ORP „Orzeł”.
+4. Zachować rozróżnienie: oryginalne mapy i plany z epoki, późniejsza rekonstrukcja Adrianka i współczesna mapa strategiczna gry.
+5. Docelowo historyczna mapa może być osobnym przedmiotem w kabinie nawigacyjnej. Jej szczegółowość i dostępne informacje powinny zależeć od tego, jakie mapy i pomoce nawigacyjne załoga faktycznie posiada.
+
+**Uwaga:** nie pobrano jeszcze pliku elektronicznej kopii Mapy nr 1 ani reprodukcji planu MMW. Potwierdzono ich istnienie, ale rozbieżność wymiarów i relacja do oryginalnych kalek wymagają kwerendy.
+
+### 12.27 Zeeuws Archief — możliwy dostęp do oryginalnych rysunków stoczni De Schelde
+
+Zeeuws Archief w Middelburgu przechowuje rozległe archiwum Koninklijke Maatschappij De Schelde (KMS), stoczni, która zbudowała ORP „Orzeł”. Zespół obejmuje lata 1875–1970 i zachował dokumentację budowy ponad 400 jednostek, od zamówień i ofert po rysunki konstrukcyjne, maszynowe, kotłowe, a w części przypadków także projekty wnętrz. Archiwum jest wskazywane jako wyjątkowo kompletne na tle innych holenderskich stoczni.
+
+**Najważniejsze zespoły/inwentarze:**
+- **Toegang 7532 — Tekeningen marinescheepsbouw KMS, 1876–1970.** Rysunki budowy okrętów wojennych; według Zeeuws Archief są cyfrowo dostępne i objęte online inwentarzem. To pierwszy trop do oryginalnych kalek i rysunków ORP „Orzeł”.
+- **Toegang 7506 — Machinefabriek en ketelmakerij KMS, 1876–1938 (1947).** Rysunki maszyn i kotłów, potencjalnie silników, pomp, hydrauliki i urządzeń pomocniczych; rysunki są cyfrowo dostępne.
+- **Toegang 7542 — Bestekken van schepen, machines en ketels, 1881–1950.** Specyfikacje i kontrakty stoczniowe; część jest zdigitalizowana.
+- **Toegang 7214 — archiwum dyrekcji KMS, 1875–1970.** Zamówienia, korespondencja, księgi i inne dokumenty zarządcze; część dokumentów jest cyfrowa.
+- **Toegang 7533 — rysunki budownictwa cywilnego i handlowego**, potencjalnie mniej istotne dla Orła.
+
+Źródła:
+- Oficjalna wyszukiwarka Zeeuws Archief, „Koninklijke Maatschappij De Schelde”: https://www.zeeuwsarchief.nl/zoekgids/koninklijke-maatschappij-de-schelde/.
+- Zespół 7532, „Tekeningen Marinescheepsbouw KMS, 1876–1970”, dataset Open Data Archieven: https://opendata.archieven.nl/dataset/A4687B9BF5AC43C5ADC516F80023CE33.
+- Zespół 7542, „Bestekken van schepen en/of machines en ketels, 1881–1950”: https://opendata.archieven.nl/dataset/5E36CB92468E482AA20922C947B31398.
+
+**Co już wiadomo i czego jeszcze nie wiadomo:**
+- MMW wskazuje, że oryginalne kalki planu „Orła” są w archiwum miejskim we Vlissingen. Zeeuws Archief zarządza archiwum KMS i udostępnia inwentarz rysunków marynarki (7532), więc jest najbardziej prawdopodobnym miejscem do znalezienia tych kalek.
+- Nie odnaleziono jeszcze konkretnego numeru inwentarzowego/rysunku „Orzel” w katalogu online. Nie wolno twierdzić, że rysunki są już pobrane lub zidentyfikowane.
+- Dostępność cyfrowa nie oznacza, że każdy dokument można pobrać bez ograniczeń; zespół 7532 ma ograniczenia wskazane w metadanych. Trzeba sprawdzić konkretny rekord i warunki reprodukcji.
+
+**Zalecana kwerenda do Zeeuws Archief:**
+1. W zespole 7532 szukać nazw: „Orzel”, „Orzeł”, „Sep”, „Sęp”, „Polish Navy”, „Poolse onderzeeboot”, „onderzeeboot Orzel”, a także numeru projektu/rysunku „Z25”.
+2. Ustalić, czy istnieją rysunki ogólne, przekroje, rysunki zbiorników, rysunki hydrauliki, wyrzutni torpedowych i aparatu ŁS/ŁŚ.
+3. W zespole 7506 sprawdzić dokumentację Sulzer 6QD 42, pomp i maszyn pomocniczych, ale nie zakładać, że wszystkie rysunki dotyczą konkretnego egzemplarza Orła.
+4. W zespole 7542 odszukać kontrakt/specyfikację z 29 stycznia 1936 r. oraz późniejsze rewizje i listy wyposażenia.
+5. W zespole 7214 szukać korespondencji dotyczącej zmian projektowych, brakujących części i odbioru okrętu w 1938–1939 r.
+
+**Kontakt archiwum:** Zeeuws Archief, Hofplein 16, 4331 CK Middelburg, info@zeeuwsarchief.nl, tel. +31 118 678 800. Nie wysłano jeszcze zapytania.
