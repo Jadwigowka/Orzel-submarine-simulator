@@ -124,10 +124,18 @@ def advance_compartment_flooding(data, delta_time, pump_rate=0.0):
         transfers[source] -= amount
         transfers[target] += amount
 
-    pump = max(0.0, float(pump_rate)) * delta_time
+    if isinstance(pump_rate, dict):
+        pump_rates = {
+            key: max(0.0, float(pump_rate.get(key, 0.0)))
+            for key in COMPARTMENT_KEYS
+        }
+    else:
+        legacy_rate = max(0.0, float(pump_rate))
+        pump_rates = {key: legacy_rate for key in COMPARTMENT_KEYS}
     for key in COMPARTMENT_KEYS:
         section = damage[key]
         leak = section["leak_rate"] * delta_time
+        pump = pump_rates[key] * delta_time
         section["flooding"] = _finite_percent(section["flooding"] + transfers[key] + leak - pump, 0.0)
     data.flooding_percent = sum(damage[key]["flooding"] for key in COMPARTMENT_KEYS) / len(COMPARTMENT_KEYS)
     return damage
