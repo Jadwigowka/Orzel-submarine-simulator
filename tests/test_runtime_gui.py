@@ -83,7 +83,7 @@ class FirstPersonTests(GuiTestCase):
         self.assertEqual(len(rooms), 6)
 
     def test_every_station_is_reachable_on_foot(self):
-        for key in ("torpedoes", "engines", "radio", "weapons", "sonar", "mines", "chart", "periscope", "navigation"):
+        for key in ("torpedoes", "torpedoes_aft", "engines", "radio", "weapons", "sonar", "mines", "chart", "periscope", "navigation"):
             with self.subTest(station=key):
                 self.visit(key)
 
@@ -187,6 +187,33 @@ class FirstPersonTests(GuiTestCase):
         self.assertEqual(self.interior.level, 1)
         self.draw()
 
+    def test_rear_torpedo_station_has_its_own_full_control_panel(self):
+        self.visit("torpedoes_aft")
+        self.press(K.F)
+        self.assertEqual(self.interior.active_station, "torpedoes_aft")
+        buttons = {label: symbol for symbol, label, *_ in self.view._panel_buttons()}
+        self.assertIn("SPACJA  RUFOWA", buttons)
+        target = self.data.sonar_contacts[0]
+        target.update(x_nm=-3.0, y_nm=0.0, detected=True, confidence=100.0)
+        self.data.selected_target_id = target["id"]
+        self.press(K.U, K.SPACE)
+        self.assertEqual(self.data.active_torpedoes[-1]["launcher"], "RUFA")
+        self.draw()
+
+    def test_deck_heading_and_controls_follow_the_ship_axis(self):
+        self.interior.mode = "deck"
+        self.interior.level = 2
+        self.interior.position = [0.60, 1.95, -1.20]
+        self.interior.yaw = 0.0
+        before_x, before_z = self.interior.position[0], self.interior.position[2]
+        self.hold(K.W, 0.5)
+        self.assertGreater(self.interior.position[0], before_x + 0.8)
+        self.assertAlmostEqual(self.interior.position[2], before_z, delta=0.05)
+        before_x, before_z = self.interior.position[0], self.interior.position[2]
+        self.hold(K.D, 0.3)
+        self.assertGreater(self.interior.position[2], before_z + 0.2)
+        self.assertAlmostEqual(self.interior.position[0], before_x, delta=0.05)
+
     def test_deck_gun_is_reachable_and_has_operational_panel(self):
         self.interior.mode = "deck"
         self.interior.level = 2
@@ -202,6 +229,9 @@ class FirstPersonTests(GuiTestCase):
         contact.update(x_nm=3.5, y_nm=0.0, detected=True, confidence=100.0)
         self.data.selected_target_id = contact["id"]
         before_ammo = self.data.gun_ammo
+        self.press(K.D, K.D, K.D)
+        self.assertEqual(self.data.gun_bearing_degrees, 15.0)
+        self.press(K.A, K.A, K.A)
         self.press(K.SPACE)
         self.assertEqual(self.data.gun_ammo, before_ammo - 1)
         self.assertGreater(self.interior.deck_gun_recoil, 0.0)
