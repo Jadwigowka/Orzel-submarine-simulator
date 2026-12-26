@@ -4,6 +4,7 @@ import unittest
 from world_map import PORTS
 from tests.gui_support import GuiTestCase
 from ship_inventory import weapon_state
+from torpedo_system import tube_status
 
 try:
     # Arcade 3.x używa klawiszy Pyglet; import bezpośredni działa również,
@@ -134,6 +135,13 @@ class FirstPersonTests(GuiTestCase):
         self.assertEqual(self.data.heading_degrees, turned)
         self.event("on_mouse_press", *buttons[K.F], 1, 0)
         self.assertIsNone(self.interior.active_station)
+
+    def test_b_floods_torpedo_tubes_inside_the_submarine(self):
+        self.interior.place_at("torpedoes")
+        self.press(K.F)
+        self.press(K.B)
+        self.assertGreater(tube_status(self.data)["flooded"], 0)
+        self.assertTrue(self.view.interior_active)
 
     def test_sonar_and_torpedo_stations_control_the_real_systems(self):
         self.interior.place_at("sonar")
@@ -562,6 +570,7 @@ class ChartTests(GuiTestCase):
             f"{len(self.data.campaign_state.get('navigation_route', []))}, "
             f"local=({self.data.position_x_nm:.2f},{self.data.position_y_nm:.2f}), "
             f"world=({self.data.world_latitude:.4f},{self.data.world_longitude:.4f}), "
+            f"target={self.data.campaign_state.get('navigation_route', [])[int(self.data.campaign_state.get('navigation_route_index', 0))] if self.data.campaign_state.get('navigation_route') else None}, "
             f"warning={self.data.last_system_warning}"
         )
         self.assertEqual(self.data.current_port, port, self.view.map_message + details)
