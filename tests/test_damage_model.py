@@ -1,4 +1,3 @@
-import math
 import unittest
 
 from damage_geometry import damage_overlay_boxes
@@ -41,13 +40,6 @@ class DamageGeometryTests(unittest.TestCase):
         self.assertEqual(damage_overlay_boxes(1.0, 1.0, -1.8, 0, 100), ())
         overlays = damage_overlay_boxes(0.0, 5.0, -1.8, float("nan"), float("inf"))
         self.assertFalse(any(kind in {"breach", "water_volume"} for kind, _bounds, _color in overlays))
-
-
-class CompartmentDamageTests(unittest.TestCase):
-from damage_model import (COMPARTMENT_KEYS, advance_compartment_flooding,
-                          damage_summary, ensure_damage_state)
-from game_core import GameData, apply_damage
-from save_system import from_dict, to_dict
 
 
 class CompartmentDamageTests(unittest.TestCase):
