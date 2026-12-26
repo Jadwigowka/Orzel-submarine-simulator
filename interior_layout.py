@@ -205,6 +205,19 @@ def nearest_free(x, z, level=0):
     return SPAWN if not level else (0.2, 0.0)
 
 
+def approach_velocity(current, target, acceleration, delta_time):
+    """Łagodnie zmienia wektor prędkości bez skoków i bez przekraczania celu."""
+    current_x, current_z = current
+    target_x, target_z = target
+    dx, dz = target_x - current_x, target_z - current_z
+    distance = math.hypot(dx, dz)
+    max_change = max(0.0, float(acceleration)) * max(0.0, float(delta_time))
+    if distance <= max_change or distance <= 1e-9:
+        return target_x, target_z
+    ratio = max_change / distance
+    return current_x + dx * ratio, current_z + dz * ratio
+
+
 def move(x, z, dx, dz, level=0):
     """Przesuwa postać, ślizgając ją po przeszkodach; krótkie kroki nie przeskakują ścian."""
     x, z = nearest_free(x, z, level)
