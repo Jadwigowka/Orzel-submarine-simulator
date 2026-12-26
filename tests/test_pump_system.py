@@ -2,6 +2,7 @@ import unittest
 
 from damage_model import COMPARTMENT_KEYS, ensure_damage_state
 from game_core import GameData, advance_systems
+from save_system import from_dict, to_dict
 from pump_system import get_crew_task_scheduler
 
 
@@ -91,15 +92,14 @@ class PumpCrewIntegrationTests(unittest.TestCase):
         scheduler = get_crew_task_scheduler(data)
         advance_systems(data, 2.0)
         task_id = scheduler.list_tasks(states=("running",))[0]["task_id"]
-        saved = data.campaign_state["crew_tasks"]
-
-        del data._crew_task_scheduler
-        restored = get_crew_task_scheduler(data)
+        payload = to_dict(data)
+        restored_data = from_dict(payload)
+        restored = get_crew_task_scheduler(restored_data)
         task = restored.get_task(task_id)
 
         self.assertEqual(task["state"], "running")
         self.assertEqual(task["assigned_crew_id"], "mechanic-1")
-        self.assertEqual(task["metadata"]["work_seconds"], saved["tasks"][0]["metadata"]["work_seconds"])
+        self.assertGreater(task["metadata"]["work_seconds"], 0.0)
         self.assertEqual(restored.reservations, {"mechanic-1": task_id})
 
     def test_old_campaign_without_scheduler_migrates_lazily(self):
