@@ -132,6 +132,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [ ] Dodać przydzielanie marynarzy do obsługi działa pokładowego.
 - [ ] Marynarze powinni dojść do stanowiska działa, zająć pozycje i wykonywać czynności obsługowe.
 - [ ] Dopracować przydziały stanowisk, rozkazy i współpracę załogi podczas alarmów.
+- [ ] Zrealizować wspólny scheduler zadań z rezerwacją marynarzy i przestrzeni, kolejką priorytetów, przerwaniem alarmem i bezpiecznym wznowieniem — [Issue #14 / Z-41](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/14).
 - [ ] Rozbudować reakcje załogi na awarie, pożary i zalania.
 
 **Cel:** załoga wykonuje widoczne czynności, a jej obecność ma znaczenie dla działania okrętu.
