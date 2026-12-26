@@ -3,6 +3,7 @@ import random
 import unittest
 
 from game_core import GameData, set_engine_state
+from world_map import PORTS, advance_position
 from world_simulation import active_watch, advance_world, log_event, weather_weights, world_report
 
 
@@ -109,6 +110,38 @@ class WorldSimulationTests(unittest.TestCase):
             "overheat_log_remaining": 0.0, "air_patrols_evaded": 0,
             "air_patrols_detected": 0, "journal": [], "events": 0,
             "daylight": 1.0, "seed": 12, "aircraft_patrols": [],
+        }
+
+        advance_world(self.data, 1.0)
+        world = self.data.campaign_state["world"]
+        self.assertEqual(world["air_patrols_detected"], 0)
+        self.assertEqual(world["aircraft_patrols"], [])
+        self.assertEqual(world["air_alert"], 0.0)
+
+    def test_air_patrol_is_suppressed_near_scapa_flow_after_departing_another_port(self):
+        self.data.game_minutes = 12 * 60
+        self.data.position_x_nm = 20.0
+        self.data.position_y_nm = 20.0
+        self.data.world_latitude, self.data.world_longitude = advance_position(
+            *PORTS["Scapa Flow"][:2], 90.0, 1.0
+        )
+        chance = 0.35 + 18.0 / 80.0
+        seed = next(
+            value for value in range(10000)
+            if (lambda rng: (rng.uniform(70.0, 130.0), rng.random())[1] < chance)(
+                random.Random(f"{value}:air:1")
+            )
+        )
+        self.data.campaign_state["world"] = {
+            "weather": "clear", "weather_remaining": 35.0,
+            "engine_temperature": 25.0, "noise_level": 0.0,
+            "visibility_nm": 18.0, "sea_state": 1,
+            "day_phase": "day", "active_watch": "Wachta VI",
+            "watch_remaining": 240.0, "air_patrol_remaining": 0.01,
+            "air_alert": 0.0, "incident_remaining": 100.0,
+            "overheat_log_remaining": 0.0, "air_patrols_evaded": 0,
+            "air_patrols_detected": 0, "journal": [], "events": 0,
+            "daylight": 1.0, "seed": seed, "aircraft_patrols": [],
         }
 
         advance_world(self.data, 1.0)
