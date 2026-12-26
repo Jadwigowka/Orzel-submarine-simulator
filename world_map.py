@@ -231,12 +231,13 @@ def _cell_center(cell):
 # Ich przebieg jest przybliżony punktami podejścia; bez tego raster może zamknąć
 # wejście do portu i odciąć akwen od otwartego morza.
 _NAVIGABLE_CORRIDORS = (
-    (0.45, (
+    # Półszerokość jest powiększona do rozdzielczości mapy, nie odwzorowuje szerokości toru z mapy morskiej.
+    (0.65, (
         (54.5189, 18.5305),  # Gdynia — port
         (54.5362, 18.5317),  # główne wejście do portu
         (54.5342, 18.6640),  # GD Light Buoy / bezpieczna woda
     )),
-    (0.45, (
+    (0.65, (
         (54.4517, 18.6950),  # podejście do Gdańska / pława NP
         (54.4083, 18.6667),  # wejście do Nowego Portu
         (54.3900, 18.6800),  # kanał portowy
