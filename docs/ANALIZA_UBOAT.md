@@ -449,3 +449,29 @@ Możliwe wyjaśnienia: obecny model umieścił przedni przedział akumulatorowy 
 - Muzeum Historyczne w Lubinie, *ORP „Orzeł” nie powrócił*, strony 10–11: https://www.bibliotekamiedziowa.pl/Content/7193/08_MH_2023_ORZEL_NIE_POWROCIL_1.pdf
 - interior_layout.py: opis osi +X jako dziobu oraz lista ROOMS i położenie wyrzutni.
 - damage_model.py: definicja COMPARTMENTS i przedziały współrzędnych sekcji.
+
+
+### 12.7 Audyt oficerów i kuchni — dwa priorytety projektu
+
+**Oficerowie — stan obecny:**
+- campaign_management.py definiuje sześć ról oficerskich: I oficer, nawigacyjny, mechanik, broni, łączności i wachtowy.
+- Rekrutacja, zmiana roli i przydział wachty już istnieją; rekord członka załogi zawiera m.in. specialty, experience, skill, morale, fatigue i health.
+- Nie ma jednak wspólnego systemu przydzielania oficerom aktywnych zadań, rezerwowania stanowisk ani nadzorowania wykonania czynności przez marynarzy.
+
+**Wniosek:** nie tworzyć nowego systemu statystyk oficerów. Najpierw połączyć istniejące role/specjalizacje z systemem zadań: oficer powinien móc wydawać rozkaz, przydzielać ludzi, nadzorować stanowisko i wpływać na skuteczność przez istniejące umiejętności. Konkretne obowiązki trzeba przypisać do ról przed implementacją.
+
+**Kuchnia — stan obecny:**
+- interior_layout.py zawiera obiekt Solid("kuchnia", ...) w przestrzeni obecnie opisanej jako przedział podoficerski.
+- W STATIONS nie ma stanowiska kuchni, więc obecnie kuchnia nie jest interaktywnym stanowiskiem.
+- ship_inventory.py nie zawiera żywności/racji w DEFAULT_INVENTORY; brak też komendy przygotowania posiłku w ship_commands.py.
+- Załoga ma już parametry fatigue i morale, które można wykorzystać jako skutki posiłków bez dodawania nowego równoległego systemu potrzeb.
+
+**Wymagania dla przyszłej kuchni:**
+1. Dodać prawdziwe stanowisko kuchni do STATIONS i komendę przez istniejący ship_commands.execute().
+2. Dodać racje/żywność do magazynu z migracją starszych zapisów i testami zużycia.
+3. Wyznaczyć kucharza lub marynarza z odpowiednią rolą; przydział ma korzystać z systemu zadań i rezerwacji.
+4. Przygotowanie posiłku ma być zadaniem z etapami dojścia, pracy i zakończenia; zapas żywności zmienia się tylko raz po prawidłowym zakończeniu.
+5. Posiłek może wpływać na morale/zmęczenie, ale wartości i częstotliwość trzeba dobrać tak, by nie zamienić symulacji w mikrozarządzanie.
+6. Nie przesuwać kuchni ani nie przebudowywać jej przedziału, dopóki nie zostanie rozstrzygnięte historyczne mapowanie pomieszczeń.
+
+**Kolejność:** architektura zadań i rezerwacji → integracja obecnego przeładunku jako adaptera → kuchnia i oficerowie → pozostałe stanowiska (działo, naprawy, pompy, hydrofon). To odpowiada priorytetom projektu i nie narusza działającej procedury torpedowej.
