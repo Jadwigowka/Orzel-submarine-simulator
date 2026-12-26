@@ -646,6 +646,9 @@ class SubmarineInteriorRenderer:
         self.position = [x, layout.eye_y(self.level), z]
         self.path = []
         self.active_station = None
+        self.move_velocity = [0.0, 0.0]
+        self.is_moving = False
+        self.is_running = False
         if face:
             self.yaw = math.atan2(station.z - z, station.x - x)
             self.pitch = 0.0
@@ -1023,7 +1026,7 @@ class SubmarineInteriorRenderer:
         """Ruchoma lufa działa: obrót w poziomie i podniesienie są widoczne w 3D."""
         bearing = float(getattr(self.game_data, "gun_bearing_degrees", 0.0))
         elevation = float(getattr(self.game_data, "gun_elevation_degrees", 15.0))
-        state = (round(bearing, 2), round(elevation, 2), self.deck_gun_recoil > 0.02)
+        state = (round(bearing, 2), round(elevation, 2), round(self.deck_gun_recoil, 2))
         if self.deck_gun_geometry is None or state != self.deck_gun_state:
             mesh = Mesh()
             base_x, base_y, base_z = 8.70, 0.88, 0.0
