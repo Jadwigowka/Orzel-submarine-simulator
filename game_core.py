@@ -110,6 +110,9 @@ class GameData:
         self.ballast_aft = 0.0
         self.ballast_forward_target = 0.0
         self.ballast_aft_target = 0.0
+        self.ballast_fast_dive = False
+        self.ballast_emergency_blow = False
+        self.compressed_air_percent = 100.0
         self.electric_motor = False
         self.last_system_warning = ""
         self.sonar_mode = "OFF"
@@ -399,12 +402,22 @@ def advance_systems(data: GameData, delta_time: float) -> None:
     from ballast_model import advance_tanks, normalize_tanks, target_depth as calculate_target_depth
     normalize_tanks(data)
     advance_tanks(data, delta_time)
+    if not submerged and data.current_port and engines_running:
+        data.compressed_air_percent = _clamp_percent(
+            data.compressed_air_percent + delta_time * 0.02
+        )
     # Średni rzeczywisty poziom balastu steruje zanurzeniem; różnica daje trym.
     target_depth = min(
         MAX_DEPTH_M,
         calculate_target_depth(data) + max(0.0, data.flooding_percent - 50.0) * 2.0,
     )
-    step = delta_time * 1.2
+    if data.ballast_emergency_blow:
+        depth_rate = 3.0
+    elif data.ballast_fast_dive:
+        depth_rate = 2.4
+    else:
+        depth_rate = 1.2
+    step = delta_time * depth_rate
     data.depth = max(0.0, min(MAX_DEPTH_M, data.depth + max(-step, min(step, target_depth - data.depth))))
     if data.depth > SAFE_DEPTH_M:
         apply_damage(data, hull=(data.depth - SAFE_DEPTH_M) * 0.01 * delta_time)
