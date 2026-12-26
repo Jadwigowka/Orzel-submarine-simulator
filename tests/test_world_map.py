@@ -33,7 +33,9 @@ class WorldMapTests(unittest.TestCase):
                     )
                     self.assertTrue(
                         is_sea(latitude, longitude),
-                        f"{destination}: route leaves water near {latitude:.4f}, {longitude:.4f}",
+                        f"{destination}: route leaves water near {latitude:.4f}, {longitude:.4f}; "
+                        f"route0={route[0] if route else None}; goal={goal}; "
+                        f"start_cell={_cell(*start)}; goal_cell={_cell(*goal)}",
                     )
 
     def test_distance_between_gdynia_and_hel_is_short(self):
