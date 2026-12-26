@@ -468,7 +468,8 @@ def teleport_near_nearest_enemy(data: GameData, distance_m: float = 75.0) -> tup
     data.position_x_nm, data.position_y_nm = new_x, new_y
     data.current_port = None
     data.depth = 0.0
-    data.ballast_level = 0.0
+    from ballast_model import reset_tanks
+    reset_tanks(data)
     data.speed_level = 0
     data.autopilot = False
     data.waypoint_x_nm = None
