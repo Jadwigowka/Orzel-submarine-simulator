@@ -89,7 +89,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [ ] Wysłać do Działu Historyczno-Naukowego MMW prośbę o skan planu w wysokiej rozdzielczości lub konsultację archiwalną.
 - [ ] Uzyskać skan planu generalnego w wysokiej rozdzielczości i odczytać numery, położenie oraz przeznaczenie zbiorników; OCR nie wystarcza do ustalenia pojemności.
 - [ ] Zweryfikować w dokumentacji pierwotnej pojemności paliwa i wody słodkiej oraz zbiorników balastowych/trymowych; źródło wtórne podaje sprzeczne wartości paliwa i jednostki, więc nie przenosić ich do kodu.
-- [ ] Zweryfikować pierwotny wykaz urządzeń hydroakustycznych ORP „Orzeł”: rozdzielić hydrofony pasywne, dalmierz/urządzenie echonamierzające, echosondę pionową i oscylator łączności; nie przyjmować nazw Peryter/Multispot bez potwierdzenia.
+- [ ] Wykonać kwerendę MMW: sprawdzić relację S. Rymszewicza „Organizacja Służby Technicznej KMW”, sygn. 48, s. 18, dokumenty o echosondach Atlas-Werke i holenderskich dalmierzach/goniometrach oraz oznaczenia urządzeń 78/81/98/99 na planie; rozdzielić hydrofony, echonamierzanie, echosondę i oscylator łączności.
 - [ ] Uzupełnić porównanie po analizie konkretnych materiałów z rozgrywki.
 - [ ] Uzgodnić priorytety wdrożenia i dodać zaakceptowane zadania do planu.
 
