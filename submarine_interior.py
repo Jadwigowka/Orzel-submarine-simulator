@@ -676,11 +676,15 @@ class SubmarineInteriorRenderer:
         self._clamp_pitch()
 
     def on_mouse_motion(self, x, y, dx, dy):
-        if self.hatch_exit_remaining <= 0.0:
+        transitioning = (self.hatch_exit_pending or self.hatch_exit_remaining > 0.0
+                         or self.hatch_entry_pending or self.hatch_entry_remaining > 0.0)
+        if not transitioning:
             self._rotate_camera(dx, dy)
 
     def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
-        if self.hatch_exit_remaining <= 0.0:
+        transitioning = (self.hatch_exit_pending or self.hatch_exit_remaining > 0.0
+                         or self.hatch_entry_pending or self.hatch_entry_remaining > 0.0)
+        if not transitioning:
             self._rotate_camera(dx, dy)
 
     def on_mouse_scroll(self, x, y, scroll_x, scroll_y):
@@ -739,7 +743,8 @@ class SubmarineInteriorRenderer:
 
     def interact(self):
         """Obsługuje urządzenie w zasięgu; działania na okręcie idą przez ship_commands."""
-        if self.hatch_exit_remaining > 0.0:
+        if (self.hatch_exit_pending or self.hatch_exit_remaining > 0.0
+                or self.hatch_entry_pending or self.hatch_entry_remaining > 0.0):
             return
         if self.active_station:
             self.leave_station()
