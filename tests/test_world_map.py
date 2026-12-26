@@ -102,6 +102,7 @@ class WorldMapTests(unittest.TestCase):
 
     def test_gdynia_scapa_route_uses_hel_and_drogden_waypoints(self):
         hel_departure = (
+            (54.7200, 18.9000),
             (54.8500, 18.8590),
             (54.9000, 18.4000),
         )
