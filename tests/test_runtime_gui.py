@@ -1,5 +1,7 @@
 """Testy uruchomieniowe: prawdziwe okno, shadery i obsługa klawiszy GameView."""
 import unittest
+from random import Random
+from unittest.mock import patch
 
 from world_map import PORTS
 from tests.gui_support import GuiTestCase
@@ -456,17 +458,16 @@ class TimeControlTests(GuiTestCase):
 
     def test_air_alert_restores_normal_time_and_can_be_evaded(self):
         self.data.position_x_nm = 9.0
+        self.data.game_minutes = 720.0
         self.data.sonar_contacts.clear()
-        self.run_frames(0.1)
         world = self.data.campaign_state["world"]
-        world["daylight"] = 1.0
         self.press(K.X, K.X)
         self.assertEqual(self.view.time_scale, 20)
-        for _ in range(200):
-            world["air_patrol_remaining"] = 0.0
+        world["air_patrol_remaining"] = 0.0
+        # Izoluj test alarmu od geograficznej osłony portu i losowości generatora.
+        with patch("world_simulation.within_port_safe_zone", return_value=False), \
+             patch("world_simulation._next_rng", side_effect=lambda *_args: Random(1)):
             self.view.on_update(1 / 30)
-            if world["air_alert"]:
-                break
         self.assertGreater(world["air_alert"], 15)
         self.assertEqual(self.view.time_scale, 1)
         self.draw()
