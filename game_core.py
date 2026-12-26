@@ -442,6 +442,11 @@ def advance_systems(data: GameData, delta_time: float) -> None:
     before_ballast = (data.ballast_forward, data.ballast_aft)
     emergency_blow_active = data.ballast_emergency_blow
     advance_tanks(data, delta_time)
+    if emergency_blow_active and not data.ballast_emergency_blow:
+        if data.ballast_forward + data.ballast_aft <= 1e-9:
+            data.last_system_warning = "PRZEDMUCH ZAKOŃCZONY — ZBIORNIKI OPRÓŻNIONE"
+        elif data.compressed_air_percent <= 1e-9:
+            data.last_system_warning = "PRZEDMUCH PRZERWANY — BRAK SPRĘŻONEGO POWIETRZA"
     ballast_changed = (
         abs(data.ballast_forward - before_ballast[0]) > 1e-9
         or abs(data.ballast_aft - before_ballast[1]) > 1e-9
@@ -472,6 +477,7 @@ def advance_systems(data: GameData, delta_time: float) -> None:
         data.ballast_emergency_blow = False
         data.ballast_forward_target = data.ballast_forward
         data.ballast_aft_target = data.ballast_aft
+        data.last_system_warning = "OKRĘT NA POWIERZCHNI — PRZEDMUCH ZAKOŃCZONY"
     if data.depth > SAFE_DEPTH_M:
         apply_damage(data, hull=(data.depth - SAFE_DEPTH_M) * 0.01 * delta_time)
         data.last_system_warning = "PRZEKROCZONO BEZPIECZNĄ GŁĘBOKOŚĆ"
