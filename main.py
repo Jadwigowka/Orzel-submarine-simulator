@@ -2529,9 +2529,16 @@ class GameView(arcade.View):
                 muzzle_x, muzzle_y = px - 99, py + 104
                 arcade.draw_circle_filled(muzzle_x, muzzle_y, 17 * intensity, (255, 200, 105, int(175 * intensity)))
                 arcade.draw_circle_filled(muzzle_x, muzzle_y, 8 * intensity, (255, 247, 205, int(245 * intensity)))
-                arcade.draw_line(muzzle_x, muzzle_y, cx, reticle_y,
-                                 (255, 224, 155, int(175 * intensity)), 2)
-                arcade.draw_circle_filled(cx, reticle_y, 3.5, (255, 245, 205, int(220 * intensity)))
+                # Pocisk przemieszcza się od wylotu lufy do punktu celowania.
+                travel = 1.0 - intensity
+                bullet_x = muzzle_x + (cx - muzzle_x) * travel
+                bullet_y = muzzle_y + (reticle_y - muzzle_y) * travel
+                trail_start = muzzle_x + (bullet_x - muzzle_x) * max(0.0, travel - 0.20)
+                trail_y = muzzle_y + (bullet_y - muzzle_y) * max(0.0, travel - 0.20)
+                arcade.draw_line(trail_start, trail_y, bullet_x, bullet_y,
+                                 (255, 232, 175, int(220 * intensity)), 2.5)
+                arcade.draw_circle_filled(bullet_x, bullet_y, 3.5,
+                                          (255, 250, 220, int(240 * intensity)))
             draw_panel(WIDTH - 290, 18, 270, 56)
             add(f"VIS wz. 35   {equipment['magazine']}/8", WIDTH - 270, 45, gold, 12, bold=True)
             add("LPM / SPACE — STRZAŁ   |   R — PRZEŁADUJ", WIDTH - 270, 26, muted, 9)
