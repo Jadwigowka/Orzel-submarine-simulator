@@ -255,8 +255,12 @@ def _clear_leg(start, end):
     return True
 
 
-# Sund pod Helsingørem: środek cieśniny jest widoczny z obu jej końców.
-_STRAITS = {_cell(56.06, 12.64): (56.06, 12.64)}
+# Wąskie przejścia, których nie oddaje dobrze siatka makro.
+# Sund pod Helsingørem i Cieśnina Dover są jawnie dodanymi bramami wodnymi.
+_STRAITS = {
+    _cell(56.06, 12.64): (56.06, 12.64),
+    _cell(51.00, 1.50): (51.00, 1.50),
+}
 
 
 @lru_cache(maxsize=None)
@@ -499,7 +503,7 @@ def sea_route(start, goal):
     for margin in (1, 2, 3, 4, 5, 6, 7):
         corridor = set()
         anchors = list(coarse_path)
-        anchors.extend(cell for cell in (_cell(*start), _cell(*goal)) if cell is not None)
+        anchors.extend(cell for cell in (_cell(*start), _cell(*goal), *_STRAITS.keys()) if cell is not None)
         for row, column in anchors:
             for dr in range(-margin, margin + 1):
                 for dc in range(-margin, margin + 1):
