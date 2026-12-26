@@ -94,6 +94,55 @@ class WorldSimulationTests(unittest.TestCase):
                  for p in self.data.campaign_state["world"]["aircraft_patrols"]]
         self.assertTrue(all(b < a for a, b in zip(before, after)))
 
+    def test_air_patrol_does_not_spawn_inside_port_safe_zone(self):
+        # Okręt może być poza samym nabrzeżem (0,5 Mm), ale nadal pod osłoną bazy.
+        self.data.game_minutes = 12 * 60
+        self.data.position_x_nm = 1.0
+        self.data.depth = 0.0
+        self.data.campaign_state["world"] = {
+            "weather": "clear", "weather_remaining": 35.0,
+            "engine_temperature": 25.0, "noise_level": 0.0,
+            "visibility_nm": 18.0, "sea_state": 1,
+            "day_phase": "day", "active_watch": "Wachta IV",
+            "watch_remaining": 240.0, "air_patrol_remaining": 0.01,
+            "air_alert": 0.0, "incident_remaining": 100.0,
+            "overheat_log_remaining": 0.0, "air_patrols_evaded": 0,
+            "air_patrols_detected": 0, "journal": [], "events": 0,
+            "daylight": 1.0, "seed": 12, "aircraft_patrols": [],
+        }
+
+        advance_world(self.data, 1.0)
+        world = self.data.campaign_state["world"]
+        self.assertEqual(world["air_patrols_detected"], 0)
+        self.assertEqual(world["aircraft_patrols"], [])
+        self.assertEqual(world["air_alert"], 0.0)
+
+    def test_returning_to_port_cancels_an_active_air_attack(self):
+        self.data.position_x_nm = 1.0
+        self.data.depth = 0.0
+        self.data.campaign_state["world"] = {
+            "weather": "clear", "weather_remaining": 35.0,
+            "engine_temperature": 25.0, "noise_level": 0.0,
+            "visibility_nm": 18.0, "sea_state": 1,
+            "day_phase": "day", "active_watch": "Wachta I",
+            "watch_remaining": 240.0, "air_patrol_remaining": 60.0,
+            "air_alert": 1.0, "incident_remaining": 100.0,
+            "overheat_log_remaining": 0.0, "air_patrols_evaded": 0,
+            "air_patrols_detected": 1, "journal": [], "events": 0,
+            "daylight": 1.0, "seed": 12,
+            "aircraft_patrols": [{
+                "id": "A-1-1", "x_nm": 1.5, "y_nm": 0.0,
+                "course": 270.0, "altitude": 8.5, "age_seconds": 4.0,
+            }],
+        }
+
+        advance_world(self.data, 2.0)
+        world = self.data.campaign_state["world"]
+        self.assertEqual(world["air_alert"], 0.0)
+        self.assertEqual(world["aircraft_patrols"], [])
+        self.assertFalse(any(event["kind"] == "AIR_ATTACK" for event in self.data.combat_events))
+        self.assertEqual(self.data.hull_integrity, 100.0)
+
     def test_fog_is_more_likely_at_dawn_than_during_day(self):
         dawn_weights = weather_weights(6)
         daytime_weights = weather_weights(14)
