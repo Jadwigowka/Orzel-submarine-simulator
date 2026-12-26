@@ -324,12 +324,11 @@ def sea_route(start, goal):
             neighbour = next_row * cols + next_column
             if not cells[neighbour]:
                 continue
-            if cells[neighbour] == 1 and cells[node] == 1:
-                cost = costs[node] + step
-            else:
-                # Między komórkami przybrzeżnymi może leżeć mierzeja: przejście przez nią to ostateczność.
-                blocked = not _clear_leg(_cell_point((row, column)), _cell_point((next_row, next_column)))
-                cost = costs[node] + step * 1.5 + (80.0 if blocked else 0.0)
+            # Nie dopuszczamy krawędzi przecinających ląd nawet jako kosztownej
+            # ostateczności. Autopilot nie może otrzymać trasy, której nie da się przepłynąć.
+            if not _clear_leg(_cell_point((row, column)), _cell_point((next_row, next_column))):
+                continue
+            cost = costs[node] + step
             if cost < costs.get(neighbour, math.inf):
                 costs[neighbour] = cost
                 parents[neighbour] = node
