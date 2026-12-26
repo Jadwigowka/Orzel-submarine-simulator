@@ -100,6 +100,22 @@ class WorldMapTests(unittest.TestCase):
         indices = [route.index(point) for point in (*scapa_departure, *gdynia_arrival)]
         self.assertEqual(indices, sorted(indices))
 
+    def test_gdynia_scapa_route_uses_hel_and_drogden_waypoints(self):
+        hel_departure = (
+            (54.8500, 18.8590),
+            (54.9000, 18.4000),
+        )
+        sund_northbound = (
+            (55.239583, 13.109375),
+            (55.39725, 12.87484),
+            (55.5167, 12.7167),
+            (56.0600, 12.6400),
+        )
+        route = sea_route(port_position("Gdynia"), port_position("Scapa Flow"))
+        self.assertIsNotNone(route)
+        indices = [route.index(point) for point in (*hel_departure, *sund_northbound)]
+        self.assertEqual(indices, sorted(indices))
+
     def test_distance_between_gdynia_and_hel_is_short(self):
         distance, bearing = distance_and_bearing(*PORTS["Gdynia"][:2], *PORTS["Hel"][:2])
         self.assertLess(distance, 12)
