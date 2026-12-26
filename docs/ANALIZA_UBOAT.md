@@ -806,7 +806,7 @@ Przegląd oficjalnych dzienników deweloperskich UBOAT z 2021–2024 r. ujawnia 
 - `advance_crew_walkers` pomija zarezerwowanego marynarza, ale pozostali marynarze chodzą patrolowo po korytarzu. Nie ma globalnej kolejki zadań, rezerwacji przestrzeni/stanowisk, priorytetów, przerywania alarmem ani wznowienia po odpoczynku.
 - `damage_model.py` śledzi zalanie w sekcjach i przepływ wody, ale nie ma ogólnego przydzielania marynarzy do tymczasowego ograniczania przecieków, zamykania grodzi ani wspólnego systemu zadań pomp/napraw.
 - Stanowisko hydrofonu istnieje, lecz nie ma zadania wachty hydrofonowej z przypisanym marynarzem i postępem.
-- PR #20 (Z-40) proponuje dwa abstrakcyjne zbiorniki dziobowy/rufowy, uproszczony trym i awaryjny przedmuch. To ważny fundament, ale nie jest jeszcze modelem balastu w każdym historycznym przedziale; parametry PR są oznaczone jako abstrakcje gry.
+- PR #40 (Z-40, Issue #13) jest aktualnym, otwartym szkicem implementacji dwóch abstrakcyjnych zbiorników dziobowego/rufowego, uproszczonego trymu i awaryjnego przedmuchu. Nie jest jeszcze częścią `main`; jego autorzy oznaczają szybkości, koszt powietrza i zużycie hydrauliki jako parametry balansu, nie dane historyczne. PR #20 został zamknięty bez scalania i zastąpiony PR #40. Dwa zbiorniki są fundamentem sterowania, nie pełnym modelem wszystkich historycznych zbiorników Orła.
 
 **Przełożenie na Orła — wykorzystać istniejące Issue #14 / Z-41, nie tworzyć kolejnego systemu:**
 1. Wspólny format zadania: ID, typ, cel, wymagane kwalifikacje, przypisany marynarz, stan, priorytet, postęp, zasoby i zajmowana przestrzeń.
