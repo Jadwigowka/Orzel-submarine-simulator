@@ -402,7 +402,8 @@ def advance_systems(data: GameData, delta_time: float) -> None:
     from ballast_model import advance_tanks, normalize_tanks, target_depth as calculate_target_depth
     normalize_tanks(data)
     advance_tanks(data, delta_time)
-    if not submerged and data.current_port and engines_running:
+    if (not submerged and data.current_port and engines_running
+            and not data.ballast_fast_dive and not data.ballast_emergency_blow):
         data.compressed_air_percent = _clamp_percent(
             data.compressed_air_percent + delta_time * 0.02
         )
