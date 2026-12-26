@@ -15,6 +15,7 @@ import ship_commands
 from ship_models import Mesh
 from crew_movement import (advance_crew_walkers, create_torpedo_reload_task,
                            advance_torpedo_reload_task)
+from crew_task_scheduler import CrewTaskError, CrewTaskScheduler
 from ship_inventory import ensure_inventory
 from damage_model import COMPARTMENTS, ensure_damage_state
 
@@ -513,10 +514,24 @@ class SubmarineInteriorRenderer:
             ensure_inventory(game_data)
         self.crew_walkers = []
         self.torpedo_reload_task = None
-        crew = list(getattr(game_data, "crew", {}).values()) if game_data is not None else []
-        crew = [member for member in crew if isinstance(member, dict)]
-        for index, member in enumerate(crew[:8]):
+        campaign_state = getattr(game_data, "campaign_state", {}) if game_data is not None else {}
+        if not isinstance(campaign_state, dict):
+            campaign_state = {}
+        saved_crew_tasks = campaign_state.get("crew_tasks", {})
+        if not isinstance(saved_crew_tasks, dict):
+            saved_crew_tasks = {}
+        crew_by_id = {
+            crew_id: member for crew_id, member in getattr(game_data, "crew", {}).items()
+            if isinstance(member, dict)
+        } if game_data is not None else {}
+        self.crew_scheduler = CrewTaskScheduler(
+            crew=crew_by_id,
+            tasks=saved_crew_tasks.get("tasks", ()),
+        )
+        self.crew_walker_by_id = {}
+        for index, (crew_id, member) in enumerate(list(crew_by_id.items())[:8]):
             self.crew_walkers.append({
+                "crew_id": crew_id,
                 "name": member.get("name", f"Marynarz {index + 1}"),
                 "x": -12.0 + index * 3.3,
                 "z": -0.26 if index % 2 else 0.26,
@@ -524,6 +539,8 @@ class SubmarineInteriorRenderer:
                 "speed": 0.42 + (index % 3) * 0.09,
                 "walk_phase": index * 0.7,
             })
+            self.crew_walker_by_id[crew_id] = index
+        self._restore_torpedo_reload_task()
         self.crew_geometries = {}
         self.deck_gun_geometry = None
         self.deck_gun_state = None
@@ -630,6 +647,47 @@ class SubmarineInteriorRenderer:
     def _say(self, text, seconds=4.0):
         self.message, self.message_timer = text, seconds
 
+    def _save_crew_scheduler(self):
+        if self.game_data is None:
+            return
+        if not isinstance(getattr(self.game_data, "campaign_state", None), dict):
+            self.game_data.campaign_state = {}
+        scheduler_state = self.crew_scheduler.to_dict()
+        if scheduler_state["tasks"] or "crew_tasks" in self.game_data.campaign_state:
+            self.game_data.campaign_state["crew_tasks"] = scheduler_state
+
+    def _restore_torpedo_reload_task(self):
+        active = self.crew_scheduler.list_tasks(states=("assigned", "running"))
+        for scheduled in active:
+            if scheduled["task_type"] != "torpedo_reload":
+                continue
+            metadata = scheduled.get("metadata", {})
+            crew_id = scheduled.get("assigned_crew_id")
+            walker_index = self.crew_walker_by_id.get(crew_id)
+            if walker_index is None or not 0 <= walker_index < len(self.crew_walkers):
+                self.crew_scheduler.cancel(scheduled["task_id"])
+                continue
+            walker = self.crew_walkers[walker_index]
+            phase = metadata.get("phase", "to_storage")
+            if phase in ("pickup", "carry"):
+                walker["x"] = float(metadata.get("storage_x", 10.8))
+            elif phase == "insert":
+                walker["x"] = float(metadata.get("tube_x", 13.1))
+            walker["carrying_torpedo"] = phase in ("carry", "insert")
+            self.torpedo_reload_task = {
+                "side": metadata.get("side", "bow"),
+                "walker_index": walker_index,
+                "name": walker["name"],
+                "storage_x": float(metadata.get("storage_x", 10.8)),
+                "tube_x": float(metadata.get("tube_x", 13.1)),
+                "phase": phase,
+                "timer": float(metadata.get("timer", 0.0)),
+                "speed": float(metadata.get("speed", 1.35)),
+                "scheduler_task_id": scheduled["task_id"],
+            }
+            break
+        self._save_crew_scheduler()
+
     def start_torpedo_reload(self, side):
         """Rozpoczyna widoczną pracę marynarza; stan wyrzutni zmieni się po animacji."""
         if side not in ("bow", "stern"):
@@ -645,10 +703,41 @@ class SubmarineInteriorRenderer:
         allowed, message = ship_commands.can_reload_torpedo(self.game_data, launcher)
         if not allowed:
             return False, message
-        task = create_torpedo_reload_task(self.crew_walkers, side)
+        reserved_indices = {
+            self.crew_walker_by_id[crew_id]
+            for crew_id in self.crew_scheduler.reservations
+            if crew_id in self.crew_walker_by_id
+        }
+        task = create_torpedo_reload_task(self.crew_walkers, side, reserved_indices=reserved_indices)
         if task is None:
             return False, "Brak dostępnych marynarzy do ręcznego przeładunku."
+        crew_id = self.crew_walkers[task["walker_index"]].get("crew_id")
+        if crew_id not in self.crew_scheduler.crew:
+            return False, "Nie można przypisać marynarza do schedulera."
+        task_number = len(self.crew_scheduler.tasks) + 1
+        task_id = f"torpedo-reload-{side}-{task_number}"
+        while task_id in self.crew_scheduler.tasks:
+            task_number += 1
+            task_id = f"torpedo-reload-{side}-{task_number}"
+        try:
+            self.crew_scheduler.add_task(
+                task_id, "torpedo_reload", side, metadata={
+                    "side": side,
+                    "storage_x": task["storage_x"],
+                    "tube_x": task["tube_x"],
+                    "phase": task["phase"],
+                    "timer": task["timer"],
+                    "speed": task["speed"],
+                },
+            )
+            self.crew_scheduler.assign(task_id, crew_id)
+            self.crew_scheduler.start(task_id)
+        except CrewTaskError:
+            self.crew_scheduler.cancel(task_id)
+            return False, "Marynarz jest już przydzielony do innego zadania."
+        task["scheduler_task_id"] = task_id
         self.torpedo_reload_task = task
+        self._save_crew_scheduler()
         self._say(f"{task['name']} idzie do magazynu po torpedę.", 30.0)
         return True, "Rozpoczęto ręczny przeładunek. Załoga przenosi torpedę do wyrzutni."
 
@@ -899,10 +988,23 @@ class SubmarineInteriorRenderer:
                 }
                 if task["phase"] in phase_messages:
                     self._say(phase_messages[task["phase"]], 30.0)
+            scheduled_id = task.get("scheduler_task_id")
+            if scheduled_id in self.crew_scheduler.tasks:
+                scheduled = self.crew_scheduler.tasks[scheduled_id]
+                scheduled["metadata"].update({
+                    "side": task["side"], "storage_x": task["storage_x"],
+                    "tube_x": task["tube_x"], "phase": task["phase"],
+                    "timer": task["timer"], "speed": task["speed"],
+                })
             if completed:
                 side = task["side"]
+                if scheduled_id:
+                    self.crew_scheduler.complete(scheduled_id)
                 self.torpedo_reload_task = None
+                self._save_crew_scheduler()
                 self.request = f"torpedo_reload_complete:{side}"
+            elif scheduled_id:
+                self._save_crew_scheduler()
         if self.mode == "deck":
             speed_factor = min(1.0, float(getattr(self.game_data, "speed_level", 0)) / 4.0)
             self.deck_roll_phase += delta_time * (1.3 + speed_factor * 2.0)

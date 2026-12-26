@@ -27,6 +27,15 @@ class TorpedoReloadCrewTests(unittest.TestCase):
     def test_no_sailor_means_no_reload_task(self):
         self.assertIsNone(create_torpedo_reload_task([], "bow"))
 
+    def test_reload_skips_sailors_reserved_by_scheduler(self):
+        task = create_torpedo_reload_task(self.walkers, "bow", reserved_indices={1})
+        self.assertEqual(task["walker_index"], 0)
+
+    def test_reload_returns_none_when_every_sailor_is_reserved(self):
+        self.assertIsNone(create_torpedo_reload_task(
+            self.walkers, "bow", reserved_indices={0, 1}
+        ))
+
     def test_reserved_sailor_is_not_moved_by_regular_patrol(self):
         before = self.walkers[1]["x"]
         advance_crew_walkers(self.walkers, 1.0, reserved_indices={1})
