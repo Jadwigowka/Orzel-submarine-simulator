@@ -49,6 +49,10 @@ class EnemyTeleportCheatTests(unittest.TestCase):
         self.assertTrue(success)
         self.assertEqual(self.data.speed_level, 0)
         self.assertEqual(self.data.depth, 0.0)
+        self.assertEqual(self.data.ballast_forward, 0.0)
+        self.assertEqual(self.data.ballast_aft, 0.0)
+        self.assertEqual(self.data.ballast_forward_target, 0.0)
+        self.assertEqual(self.data.ballast_aft_target, 0.0)
         self.assertFalse(self.data.autopilot)
         self.assertIsNone(self.data.waypoint_x_nm)
         self.assertEqual(self.data.campaign_state["navigation_route"], [])
@@ -299,10 +303,123 @@ class SubmarineSystemsTests(unittest.TestCase):
         self.data.ballast_level = 50
         advance_systems(self.data, 10)
         self.assertGreater(self.data.depth, 0)
+        self.assertEqual(self.data.ballast_forward, 5.0)
+        self.assertEqual(self.data.ballast_aft, 5.0)
         submerged_depth = self.data.depth
         self.data.ballast_level = 0
         advance_systems(self.data, 10)
+        self.assertEqual(self.data.ballast_forward, 0.0)
+        self.assertEqual(self.data.ballast_aft, 0.0)
         self.assertLess(self.data.depth, submerged_depth)
+
+    def test_trim_survives_system_tick_and_changes_end_depths(self):
+        self.data.ballast_forward = 20.0
+        self.data.ballast_aft = 70.0
+        self.data.ballast_forward_target = 20.0
+        self.data.ballast_aft_target = 70.0
+        self.data.depth = 30.0
+        expected_trim = self.data.trim_degrees
+        advance_systems(self.data, 1.0)
+        self.assertEqual(self.data.trim_degrees, expected_trim)
+        self.assertGreater(self.data.stern_depth_m, self.data.bow_depth_m)
+
+    def test_quick_dive_increases_descent_rate(self):
+        self.data.ballast_forward_target = 100.0
+        self.data.ballast_aft_target = 100.0
+        self.data.ballast_fast_dive = True
+        advance_systems(self.data, 1.0)
+        self.assertAlmostEqual(self.data.depth, 2.4)
+        self.assertEqual(self.data.ballast_forward, 2.0)
+        self.assertEqual(self.data.ballast_aft, 2.0)
+
+    def test_emergency_blow_increases_ascent_rate(self):
+        self.data.depth = 100.0
+        self.data.ballast_forward = 50.0
+        self.data.ballast_aft = 50.0
+        self.data.ballast_forward_target = 0.0
+        self.data.ballast_aft_target = 0.0
+        self.data.ballast_emergency_blow = True
+        advance_systems(self.data, 1.0)
+        self.assertAlmostEqual(self.data.depth, 97.0)
+        self.assertAlmostEqual(self.data.compressed_air_percent, 98.0)
+
+    def test_emergency_blow_warns_when_compressed_air_is_exhausted(self):
+        self.data.campaign_state = {"maintenance": {"Hydraulika": 100.0}}
+        self.data.depth = 100.0
+        self.data.ballast_forward = 10.0
+        self.data.ballast_aft = 10.0
+        self.data.compressed_air_percent = 0.5
+        self.data.ballast_emergency_blow = True
+        advance_systems(self.data, 10.0)
+        self.assertEqual(self.data.compressed_air_percent, 0.0)
+        self.assertFalse(self.data.ballast_emergency_blow)
+        self.assertIn("BRAK SPRĘŻONEGO POWIETRZA", self.data.last_system_warning)
+        self.assertGreater(self.data.ballast_forward, 0.0)
+
+    def test_control_room_damage_degrades_ballast_hydraulics(self):
+        self.data.campaign_state = {"maintenance": {"Hydraulika": 100.0}}
+        apply_damage(self.data, hull=20.0, flooding=10.0, compartment="control_room")
+        self.assertEqual(self.data.campaign_state["maintenance"]["Hydraulika"], 87.5)
+        self.data.campaign_state["maintenance"]["Hydraulika"] = 0.0
+        apply_damage(self.data, hull=1.0, compartment="control_room")
+        self.assertIn("AWARIA HYDRAULIKI", self.data.last_system_warning)
+
+    def test_hydraulic_wears_during_normal_ballast_operation(self):
+        self.data.campaign_state = {"maintenance": {"Hydraulika": 100.0}}
+        self.data.ballast_forward_target = 10.0
+        advance_systems(self.data, 10.0)
+        self.assertEqual(self.data.ballast_forward, 5.0)
+        self.assertLess(self.data.campaign_state["maintenance"]["Hydraulika"], 100.0)
+
+    def test_power_loss_halts_normal_ballast_while_emergency_blow_remains_available(self):
+        self.data.campaign_state = {"maintenance": {"Hydraulika": 100.0}}
+        self.data.depth = 20.0
+        self.data.battery_percent = 0.0
+        self.data.ballast_forward_target = 50.0
+        advance_systems(self.data, 1.0)
+        self.assertEqual(self.data.ballast_forward, 0.0)
+        self.assertEqual(self.data.ballast_forward_target, 0.0)
+        self.assertIn("BRAK ZASILANIA", self.data.last_system_warning)
+        self.data.ballast_forward = 30.0
+        self.data.ballast_aft = 20.0
+        self.data.ballast_emergency_blow = True
+        advance_systems(self.data, 1.0)
+        self.assertEqual(self.data.ballast_forward, 26.0)
+        self.assertEqual(self.data.ballast_aft, 16.0)
+
+    def test_hydraulic_failure_halts_normal_ballast_but_not_emergency_blow(self):
+        self.data.campaign_state = {"maintenance": {"Hydraulika": 0.0}}
+        self.data.ballast_forward_target = 50.0
+        advance_systems(self.data, 1.0)
+        self.assertEqual(self.data.ballast_forward, 0.0)
+        self.assertEqual(self.data.ballast_forward_target, 0.0)
+        self.assertIn("AWARIA HYDRAULIKI", self.data.last_system_warning)
+        self.data.depth = 100.0
+        self.data.ballast_forward = 40.0
+        self.data.ballast_aft = 40.0
+        self.data.ballast_emergency_blow = True
+        advance_systems(self.data, 1.0)
+        self.assertEqual(self.data.ballast_forward, 36.0)
+        self.assertEqual(self.data.ballast_aft, 36.0)
+        self.assertTrue(self.data.ballast_emergency_blow)
+
+    def test_compressed_air_recharges_only_at_surface_in_port_with_engines(self):
+        self.data.compressed_air_percent = 50.0
+        set_engine_state(self.data, True)
+        advance_systems(self.data, 100.0)
+        self.assertEqual(self.data.compressed_air_percent, 50.0)
+        self.data.current_port = "Gdynia"
+        advance_systems(self.data, 100.0)
+        self.assertAlmostEqual(self.data.compressed_air_percent, 52.0)
+        self.data.depth = 5.0
+        advance_systems(self.data, 100.0)
+        self.assertAlmostEqual(self.data.compressed_air_percent, 52.0)
+
+    def test_legacy_ballast_setter_levels_both_tanks(self):
+        self.data.ballast_level = 42.0
+        self.assertEqual(self.data.ballast_forward_target, 42.0)
+        self.assertEqual(self.data.ballast_aft_target, 42.0)
+        self.assertEqual(self.data.trim_degrees, 0.0)
 
     def test_invalid_system_time_is_rejected(self):
         with self.assertRaises(ValueError):
