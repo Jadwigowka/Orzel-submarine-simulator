@@ -255,6 +255,8 @@ _STRAITS = {
     _cell(56.06, 12.64): (56.06, 12.64),   # Sund
     _cell(51.00, 1.50): (51.00, 1.50),     # Cieśnina Dover
     _cell(48.45, -5.30): (48.45, -5.30),   # zachodnie podejście do Bretanii (Ushant)
+    _cell(42.80, -9.60): (42.80, -9.60),   # podejście od zachodu do przylądka Finisterre
+    _cell(38.60, -10.00): (38.60, -10.00), # podejście do Lizbony od strony Atlantyku
 }
 
 
@@ -516,6 +518,8 @@ def sea_route(start, goal):
     sund = (56.06, 12.64)
     dover = (51.00, 1.50)
     ushant = (48.45, -5.30)
+    finisterre = (42.80, -9.60)
+    lisbon_approach = (38.60, -10.00)
     gates = []
     if start[1] > 8.0 and goal[1] < 0.0:
         gates.append(sund)
@@ -523,7 +527,11 @@ def sea_route(start, goal):
             gates.append(dover)
         if goal[0] < 50.0 and goal[1] < -5.0:
             gates.append(ushant)
+        if goal[0] < 45.0 and goal[1] < -8.0:
+            gates.extend((finisterre, lisbon_approach))
     elif goal[1] > 8.0 and start[1] < 0.0:
+        if start[0] < 45.0 and start[1] < -8.0:
+            gates.extend((lisbon_approach, finisterre))
         if start[0] < 50.0 and start[1] < -5.0:
             gates.append(ushant)
         if start[0] < 52.0:
