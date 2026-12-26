@@ -852,11 +852,14 @@ Aktualizacja UBOAT 2025.1 (20.01.2025) rozszerzyła symulację uszkodzeń statk�
 
 ### 12.23 Historyczny aparat strzału dyskretnego ŁS — ważna różnica względem UBOAT
 
-W dokumentacji wtórnej dotyczącej specyfikacji i kontraktu typu „Orzeł” pojawia się **aparat strzału dyskretnego**. Jego funkcją było umożliwienie odpalenia torpedy z zanurzonego okrętu bez pozostawiania na powierzchni pęcherzy powietrza zdradzających pozycję jednostki. Opracowanie Andrzeja Makowskiego o użyciu polskich okrętów podwodnych w kampanii 1939 r. również wymienia urządzenie ŁS jako wyposażenie polskich okrętów podwodnych i potwierdza jego funkcję ograniczania pęcherzy.
+W opracowaniach wtórnych dotyczących typu „Orzeł” pojawia się **aparat strzału dyskretnego**. Opracowanie Andrzeja Makowskiego podaje nazwę ŁS i stwierdza, że wszystkie polskie okręty podwodne miały urządzenie umożliwiające strzelanie z zanurzenia bez tworzenia pęcherzy powietrznych zdradzających pozycję. Opracowanie ORP „Orzeł” podaje wariant zapisu ŁŚ i twierdzi, że aparat znajdował się przy każdej z 12 wyrzutni. To mocna podstawa, by uznać samą funkcję za historyczną, ale nie opisuje jeszcze konstrukcji. W źródłach wtórnych występuje rozbieżna pisownia **ŁS / ŁŚ**; do czasu odnalezienia dokumentacji technicznej zachowujemy oba warianty zamiast arbitralnie wybierać jeden.
 
 Źródła:
 - Fundacja „Odnaleźć Orła”, „Specyfikacja techniczna i uzbrojenie ORP Orzeł” — omawia zachowaną specyfikację i kontrakt oraz wymienia aparat strzału dyskretnego: https://santiodnalezcorla.pl/specyfikacja-techniczna-i-uzbrojenie-orp-orzel/.
 - Andrzej Makowski, „Dywizjon okrętów podwodnych Polskiej Marynarki Wojennej w kampanii wrześniowej. Ocena operacyjno-taktycznego użycia”, opracowanie naukowe w repozytorium UAM: https://repozytorium.amu.edu.pl/server/api/core/bitstreams/4526ab35-bf18-491e-81e0-73b67fd36285/content.
+
+
+**Dodatkowa uwaga źródłowa:** artykuł o typie „Orzeł” odsyła w sprawie aparatu do A. Makowskiego, s. 65–67. Makowski w przypisie 42 podaje jako podstawy W. Benedyczaka, „Morska broń minowa Polskiej Marynarki Wojennej w 1939 roku”, oraz A. Komorowskiego, „Broń torpedowa” (1995), s. 32–33. To wskazuje konkretne publikacje do dalszego sprawdzenia. Osobne opracowanie o typie „Wilk” podaje dostarczenie urządzeń ŁS z Francji w listopadzie 1938 r.; nie przenosić tej daty automatycznie na ORP „Orzeł”, którego wyposażenie i harmonogram odbioru były inne.
 
 **Ograniczenia źródeł:** dostępne tu opisy potwierdzają istnienie i funkcję aparatu, ale nie opisują dostatecznie jego budowy, przebiegu cyklu, bilansu powietrza ani sposobu odzyskiwania pęcherzy. Nie należy dopowiadać, że działał identycznie jak urządzenie z UBOAT ani jak współczesny ORP „Orzeł”. Artykuł prasowy opisujący procedurę strzału na współczesnym ORP „Orzeł” dotyczy jednostki typu Kilo, a nie okrętu z 1939 r.; nie jest źródłem do rekonstrukcji historycznego mechanizmu.
 
