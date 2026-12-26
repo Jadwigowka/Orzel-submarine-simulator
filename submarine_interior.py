@@ -724,7 +724,7 @@ class SubmarineInteriorRenderer:
             station = layout.STATION_BY_KEY["ladder_up" if self.level == 0 else "ladder_down"]
         if self.mode == "deck":
             stand_x, stand_z = station.stand
-            lane_z = -1.00
+            lane_z = -1.24
             self.path = [(self.position[0], lane_z), (stand_x, lane_z), (stand_x, stand_z)]
         else:
             self.path = layout.path_to(self.position[0], self.position[2], station)
