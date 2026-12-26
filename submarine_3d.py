@@ -181,7 +181,8 @@ class Submarine3DRenderer:
             name: self._geometry(data, "3f 3f 3f", ["in_position", "in_color", "in_normal"])
             for name, data in (
                 ("boat", ship_models.submarine(boat_type)),
-                ("deck_gun", ship_models.deck_gun()),
+                ("deck_gun_base", ship_models.deck_gun_base()),
+                ("deck_gun_barrel", ship_models.deck_gun_barrel()),
                 ("deck_gun_flash", ship_models.deck_gun_flash()),
                 ("AIRCRAFT", ship_models.aircraft()),
                 ("MERCHANT", ship_models.merchant()),
@@ -416,14 +417,19 @@ class Submarine3DRenderer:
                     gun_heading = angle - math.radians(float(gun_bearing_degrees))
                     gun_pitch = math.radians(max(0.0, min(45.0, float(gun_elevation_degrees))))
                     gun_size = (boat_scale, boat_scale, boat_scale)
-                    self._model("deck_gun", gun_x, gun_y, gun_z, gun_heading, gun_pitch,
+                    # Cokół pozostaje pionowy; osobno obracamy i podnosimy lufę.
+                    self._model("deck_gun_base", gun_x, gun_y, gun_z, angle, 0.0,
                                 size=gun_size)
+                    barrel_y = gun_y + 0.171 * boat_scale
+                    self._model("deck_gun_barrel", gun_x, barrel_y, gun_z,
+                                gun_heading, gun_pitch, size=gun_size)
                     flash = max(0.0, min(0.24, float(gun_flash)))
                     if flash > 0.01:
                         intensity = min(1.0, flash / 0.18)
                         flash_scale = boat_scale * (0.50 + 0.65 * intensity)
                         self._model(
-                            "deck_gun_flash", gun_x, gun_y, gun_z, gun_heading, gun_pitch,
+                            "deck_gun_flash", gun_x, barrel_y, gun_z,
+                            gun_heading, gun_pitch,
                             size=(flash_scale, flash_scale, flash_scale),
                             tint=(1.0, 0.72 + 0.24 * intensity, 0.42 + 0.38 * intensity, 1.0),
                         )
