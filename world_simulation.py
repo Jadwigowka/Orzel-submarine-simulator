@@ -41,6 +41,8 @@ def _world(data):
     world.setdefault("watch_remaining", 240.0)
     world.setdefault("air_patrol_remaining", 90.0)
     world.setdefault("air_alert", 0.0)
+    world.setdefault("aircraft_patrols", [])
+    world.setdefault("aircraft_serial", 0)
     world.setdefault("incident_remaining", 65.0)
     world.setdefault("overheat_log_remaining", 0.0)
     world.setdefault("air_patrols_evaded", 0)
@@ -219,6 +221,24 @@ def advance_world(data, delta_seconds):
                 first["morale"] = max(0.0, float(first.get("morale", 75)) - 3.0)
                 log_event(data, f"Podejrzenie choroby u {first.get('name', 'marynarza')}.", "MEDYCYNA")
 
+    # Samoloty pozostają rzeczywistymi obiektami świata podczas alarmu.
+    planes = world.get("aircraft_patrols", [])
+    active_planes = []
+    for plane in planes if isinstance(planes, list) else []:
+        if not isinstance(plane, dict):
+            continue
+        dx = float(data.position_x_nm) - float(plane.get("x_nm", data.position_x_nm))
+        dy = float(data.position_y_nm) - float(plane.get("y_nm", data.position_y_nm))
+        distance = math.hypot(dx, dy)
+        if distance > 1e-6:
+            step_nm = min(distance, 0.0556 * delta_seconds)  # ok. 200 w.
+            plane["x_nm"] = float(plane.get("x_nm", 0.0)) + dx / distance * step_nm
+            plane["y_nm"] = float(plane.get("y_nm", 0.0)) + dy / distance * step_nm
+            plane["course"] = math.degrees(math.atan2(-dy, dx)) % 360.0
+        plane["age_seconds"] = float(plane.get("age_seconds", 0.0)) + delta_seconds
+        active_planes.append(plane)
+    world["aircraft_patrols"] = [plane for plane in active_planes if plane["age_seconds"] < 36.0]
+
     # Lotnictwo patrolowe stanowi zagrożenie głównie dla jednostki na powierzchni.
     world["air_patrol_remaining"] = float(world["air_patrol_remaining"]) - delta_seconds / 60.0
     if world["air_patrol_remaining"] <= 0:
@@ -229,6 +249,19 @@ def advance_world(data, delta_seconds):
             world["air_patrols_detected"] = int(world["air_patrols_detected"]) + 1
             world["air_alert"] = 18.0
             log_event(data, "Samolot patrolowy zauważył okręt — alarm! Zanurzyć się.", "ZAGROŻENIE")
+            world["aircraft_serial"] = int(world.get("aircraft_serial", 0)) + 1
+            heading = math.radians(float(data.heading_degrees))
+            for side in (-1, 1):
+                # Samoloty nadlatują z różnych stron, wchodząc w stożek widoczności kamery.
+                offset = side * 0.55
+                plane_x = data.position_x_nm - math.sin(heading) * offset
+                plane_y = data.position_y_nm - math.cos(heading) * offset
+                world["aircraft_patrols"].append({
+                    "id": f"A-{world['aircraft_serial']}-{side}",
+                    "x_nm": plane_x, "y_nm": plane_y,
+                    "course": float(data.heading_degrees), "altitude": 8.5,
+                    "age_seconds": 0.0,
+                })
         else:
             world["air_patrols_evaded"] = int(world["air_patrols_evaded"]) + 1
             log_event(data, "Samolot patrolowy w rejonie. Okręt pozostał niewykryty.", "ROZPOZNANIE")
@@ -240,6 +273,9 @@ def advance_world(data, delta_seconds):
             data.combat_events.append({"kind": "AIR_ATTACK", "x_nm": data.position_x_nm, "y_nm": data.position_y_nm})
             log_event(data, "Atak lotniczy uszkodził okręt.", "USZKODZENIA")
             world["air_alert"] = 0.0
+            world["aircraft_patrols"] = []
+        elif world["air_alert"] <= 0:
+            world["aircraft_patrols"] = []
 
 
 def in_port(data):
