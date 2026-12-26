@@ -33,11 +33,11 @@ class WorldMapTests(unittest.TestCase):
                     )
                     if not is_sea(latitude, longitude):
                         mask = "\\n".join(
-                            f"{lat:.3f} " + "".join(
+                            f"{lat:.2f} " + "".join(
                                 "." if is_sea(lat, lon) else "#"
-                                for lon in [18.50 + column * 0.005 for column in range(33)]
+                                for lon in [18.45 + column * 0.01 for column in range(51)]
                             )
-                            for lat in [54.58 - row * 0.005 for row in range(21)]
+                            for lat in [54.65 - row * 0.01 for row in range(36)]
                         )
                         self.fail(
                             f"{destination}: route leaves water near {latitude:.4f}, {longitude:.4f}; "
