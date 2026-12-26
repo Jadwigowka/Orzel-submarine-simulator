@@ -593,6 +593,31 @@ class ChartTests(GuiTestCase):
         )
         self.assertEqual((self.data.position_x_nm, self.data.speed_level), (0.0, 0))
 
+    def test_autopilot_does_not_skip_via_waypoint_one_half_mile_early(self):
+        self.data.world_latitude, self.data.world_longitude = PORTS["Gdynia"][:2]
+        self.data.campaign_state["navigation_route"] = [
+            {
+                "latitude": self.data.world_latitude + 0.5 / 60.0,
+                "longitude": self.data.world_longitude,
+                "name": "Punkt pośredni",
+                "via": True,
+            },
+            {
+                "latitude": self.data.world_latitude + 1.0 / 60.0,
+                "longitude": self.data.world_longitude,
+                "name": "Cel",
+            },
+        ]
+        self.data.campaign_state["navigation_route_index"] = 0
+        self.data.autopilot = True
+        self.data.interior_systems["engines"] = "PRACUJĄ"
+        self.data.speed_level = 4
+        self.view.speed_level = 4
+
+        self.view._navigate(2.0)
+
+        self.assertEqual(self.data.campaign_state["navigation_route_index"], 0)
+
     def test_autopilot_sails_to_neighbouring_ports_and_back(self):
         for port in ("Hel", "Gdynia", "Gdańsk", "Gdynia"):
             self.sail(port, 12)
