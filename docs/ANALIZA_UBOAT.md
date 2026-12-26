@@ -666,3 +666,8 @@ Dodatkowy przegląd game_core.py i ship_commands.py wykazał, że obecne zanurza
 5. wynik fizyczny — głębokość, trym i przechył wynikające z masy, wyporu, prędkości i sterów.
 
 **Bezpieczna kolejność:** najpierw projekt danych zbiorników i migracji zapisów; następnie osobny model trymu i sterów; dopiero potem zmiana dynamiki głębokości. Nie zmieniać obecnego modelu depth/ballast bez testów zapisów kampanii, zanurzania, wynurzania, zalania i sterowania.
+
+**Doprecyzowanie obsługi działa i animacji GUI po sprawdzeniu main.py:**
+- Działo pokładowe już ma tryb „OBSŁUGA BEZ MENU”: A/D obraca lufę, W/S reguluje elewację, T wybiera cel, spacja strzela. Model 3D lufy reaguje na bearing/elevation i odrzut. Nie należy opisywać tego jako osobnego menu, którego trzeba dopiero usunąć.
+- Nadal są to komendy klawiaturowe, nie manipulowanie fizycznym kołem/pokrętłem w świecie 3D. Dalsza poprawa powinna dodać klikane/animowane manipulatory, zachowując klawiaturę jako alternatywę.
+- Ogólny pulpit stanowiska jest już zakotwiczony w świecie gry naprzeciw urządzenia; łącznik i obrys pulsują, a wykryte kontakty mają podświetlenie hover i można je kliknąć. To istniejący wzorzec GUI do rozwijania, a nie funkcja do pisania od zera.
