@@ -266,6 +266,25 @@ _NAVIGABLE_CORRIDORS = (
         (38.7000, -9.2000),
         (38.7223, -9.1393),     # Lizbona
     )),
+    # Uproszczony przebieg przejścia przez Øresund: północny Sound -> Drogden -> Bałtyk.
+    # Drogden: 55°31.0'N 12°43.0'E; szerokość rzeczywistego toru ok. 300 m.
+    (0.65, (
+        (56.1250, 12.5000),
+        (56.0600, 12.6400),
+        (55.9000, 12.6800),
+        (55.7500, 12.7000),
+        (55.6000, 12.7100),
+        (55.5167, 12.7167),
+        (55.39725, 12.87484),
+        (55.239583, 13.109375),
+    )),
+    # Obejście północnego cypla Półwyspu Helskiego na otwarte wody Bałtyku.
+    (0.65, (
+        (54.7396, 18.8594),
+        (54.8500, 18.8590),
+        (54.9000, 18.4000),
+        (55.40625, 15.859375),
+    )),
 )
 
 
@@ -510,17 +529,39 @@ def sea_route(start, goal, _use_port_gates=True):
         if distance_and_bearing(*start, *goal)[0] <= 0.2:
             return [goal]
         departure_gates, arrival_gates = (), ()
+        start_port_name = goal_port_name = None
         for port_name, gates in port_gates.items():
             port = PORTS.get(port_name)
             if not port:
                 continue
             if distance_and_bearing(*start, *port[:2])[0] <= 0.2:
+                start_port_name = port_name
                 # Przy wyjściu z portu przejdź korytarz w odwrotnej kolejności.
                 departure_gates = tuple(reversed(gates))
             if distance_and_bearing(*goal, *port[:2])[0] <= 0.2:
+                goal_port_name = port_name
                 arrival_gates = tuple(gates)
-        if departure_gates or arrival_gates:
-            checkpoints = (start, *departure_gates, *arrival_gates, goal)
+
+        transit_gates = ()
+        if {start_port_name, goal_port_name} == {"Gdynia", "Scapa Flow"}:
+            # Przejście przez Øresund oraz obejście północnego cypla Helu.
+            sund_gates = (
+                (56.0600, 12.6400),
+                (55.5167, 12.7167),
+                (55.39725, 12.87484),
+                (55.239583, 13.109375),
+            )
+            hel_gates = (
+                (54.8500, 18.8590),
+                (54.9000, 18.4000),
+            )
+            if start_port_name == "Gdynia":
+                transit_gates = (*hel_gates, *reversed(sund_gates))
+            else:
+                transit_gates = (*sund_gates, *reversed(hel_gates))
+
+        if departure_gates or arrival_gates or transit_gates:
+            checkpoints = (start, *departure_gates, *transit_gates, *arrival_gates, goal)
             legs = [
                 sea_route(checkpoints[index], checkpoints[index + 1], False)
                 for index in range(len(checkpoints) - 1)
