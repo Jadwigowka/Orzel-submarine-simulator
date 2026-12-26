@@ -43,6 +43,41 @@ class CampaignManagementTests(unittest.TestCase):
         ensure_campaign_data(data)
         return data
 
+    def test_port_tab_hover_uses_smooth_animation_state(self):
+        view = PortManagementView.__new__(PortManagementView)
+        view.tab = "crew"
+        view.hover_target = None
+        view.hover_amounts = {}
+        view.mouse_x = -1.0
+        view.mouse_y = -1.0
+
+        view.on_mouse_motion(80, 580, 0, 0)
+        self.assertEqual(view.hover_target, ("tab", "crew"))
+        view.on_update(1 / 60)
+        first_amount = view.hover_amounts[("tab", "crew")]
+        self.assertGreater(first_amount, 0.0)
+        self.assertLess(first_amount, 1.0)
+
+        view.on_mouse_motion(700, 300, 0, 0)
+        self.assertIsNone(view.hover_target)
+        view.on_update(1 / 60)
+        self.assertLess(view.hover_amounts[("tab", "crew")], first_amount)
+
+    def test_port_action_hover_tracks_the_active_section(self):
+        view = PortManagementView.__new__(PortManagementView)
+        view.tab = "crew"
+        view.data = self.make_game()
+        view.hover_target = None
+        view.hover_amounts = {}
+        view.mouse_x = -1.0
+        view.mouse_y = -1.0
+
+        view.on_mouse_motion(100, 100, 0, 0)
+        self.assertEqual(
+            view.hover_target,
+            ("action", "crew", "ZACIĄG: MARYNARZ"),
+        )
+
     def test_depth_command_changes_target_in_one_metre_steps(self):
         data = self.make_game()
         data.ballast_level = 0.0
