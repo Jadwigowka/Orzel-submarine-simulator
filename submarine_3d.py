@@ -305,7 +305,7 @@ class Submarine3DRenderer:
             cosine, sine = math.cos(angle), math.sin(angle)
             eye = [
                 x + local_x * cosine + local_z * sine,
-                boat_y + 0.50,
+                boat_y + float(local_position[1]) * deck_scale,
                 z - local_x * sine + local_z * cosine,
             ]
             yaw = float(deck_camera.get("yaw", 0.0))
