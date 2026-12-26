@@ -67,6 +67,7 @@ class GameData:
         self.gun_cooldown = 0.0
         self.gun_bearing_degrees = 0.0
         self.gun_elevation_degrees = 15.0
+        self.gun_flash = 0.0
         self.difficulty = "Normal"
         self.crew: dict = {}
         self.campaign_state: dict = {}
