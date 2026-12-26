@@ -10,18 +10,6 @@ class LayoutTests(unittest.TestCase):
     def test_running_is_faster_than_walking(self):
         self.assertGreater(layout.RUN_SPEED, layout.WALK_SPEED)
 
-    def test_velocity_accelerates_gradually_toward_walk_speed(self):
-        velocity = layout.approach_velocity((0.0, 0.0), (layout.WALK_SPEED, 0.0), 18.0, 1 / 60)
-        self.assertGreater(velocity[0], 0.0)
-        self.assertLess(velocity[0], layout.WALK_SPEED)
-        self.assertAlmostEqual(velocity[1], 0.0)
-
-    def test_velocity_decelerates_without_reversing(self):
-        velocity = layout.approach_velocity((layout.RUN_SPEED, 0.0), (0.0, 0.0), 22.0, 0.1)
-        self.assertGreaterEqual(velocity[0], 0.0)
-        self.assertLess(velocity[0], layout.RUN_SPEED)
-        self.assertEqual(layout.approach_velocity((0.1, 0.0), (0.0, 0.0), 22.0, 1.0), (0.0, 0.0))
-
     def test_velocity_accelerates_without_instant_speed_jump(self):
         velocity = layout.approach_velocity((0.0, 0.0), (layout.WALK_SPEED, 0.0), 18.0, 1 / 60)
         self.assertGreater(velocity[0], 0.0)
@@ -128,25 +116,6 @@ class LayoutTests(unittest.TestCase):
         self.assertTrue(layout.is_free(x, z, level=2))
 
     def test_deck_pathfinder_reaches_the_gun_without_crossing_its_collision_box(self):
-        start = (0.60, -1.20)
-        station = layout.STATION_BY_KEY["deck_gun"]
-        route = layout.path_to(*start, station)
-        self.assertTrue(route)
-        current = start
-        for waypoint in route:
-            distance = math.dist(current, waypoint)
-            steps = max(1, math.ceil(distance / 0.035))
-            for index in range(1, steps + 1):
-                point = (
-                    current[0] + (waypoint[0] - current[0]) * index / steps,
-                    current[1] + (waypoint[1] - current[1]) * index / steps,
-                )
-                self.assertTrue(layout.is_free(*point, level=2), point)
-            current = waypoint
-        self.assertAlmostEqual(current[0], station.stand[0], delta=0.01)
-        self.assertAlmostEqual(current[1], station.stand[1], delta=0.01)
-
-    def test_deck_pathfinder_reaches_gun_without_crossing_its_collision_box(self):
         start = (0.60, -1.20)
         station = layout.STATION_BY_KEY["deck_gun"]
         route = layout.path_to(*start, station)
