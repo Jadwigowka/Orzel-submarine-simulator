@@ -59,8 +59,13 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 **Cel:** stabilna, możliwa do rozegrania kampania bez błędów blokujących.
 
-### 1a. Dokumentacje 
-Przygotować dokumentacje która jest łatwa do przeczytania i modyfikowania
+### 1a. Dokumentacja i współpraca AI
+- [x] Przygotowano poradnik współpracy wielu AI w `docs/KOOPERACJA_AI.md`.
+- [x] Podzielono role między koordynatora/architekta, mechaniki, wnętrze 3D i GUI, załogę, testy oraz dokumentację.
+- [x] Ponumerowano zadania od `Z-01` do `Z-39`, wraz z właścicielami i zależnościami.
+- [ ] Stosować przydział jednego właściciela AI na zadanie, osobne gałęzie i PR-y.
+
+**Poradnik:** [KOOPERACJA_AI.md](KOOPERACJA_AI.md).
 ### 2. Wnętrze i interakcje
 - [ ] Poprawić jakość wizualną wnętrza bez zmiany działającego układu i sterowania.
 - [ ] Ulepszyć modele, materiały, oświetlenie i czytelność stanowisk.
