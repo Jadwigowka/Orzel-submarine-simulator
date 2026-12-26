@@ -2,7 +2,7 @@
 import unittest
 
 from game_core import GameData, autopilot_goal, initialize_sonar_contacts
-from world_map import (PORTS, distance_and_bearing, dock_at, ensure_world_position, inverse_mercator, is_sea,
+from world_map import (PORTS, _clear_leg, distance_and_bearing, dock_at, ensure_world_position, inverse_mercator, is_sea,
                        local_to_world, mercator, nearby_port, port_position, rhumb_bearing, sea_route, world_to_local)
 
 
@@ -31,12 +31,23 @@ class SeaRouteTests(unittest.TestCase):
 
     def test_route_to_scapa_flow_uses_the_sound_and_avoids_land(self):
         start, goal = port_position("Gdynia"), port_position("Scapa Flow")
-        points = [start, *sea_route(start, goal)]
+        route = sea_route(start, goal)
+        points = [start, *route]
         length = sum(distance_and_bearing(*a, *b)[0] for a, b in zip(points, points[1:]))
         self.assertLess(on_land_nm(start, goal), 1)
-        self.assertTrue(all(is_sea(*point) for point in sea_route(start, goal)))
+        self.assertTrue(all(is_sea(*point) for point in route))
+        for first, second in zip(points, points[1:]):
+            self.assertTrue(_clear_leg(first, second), (first, second))
         self.assertGreater(length, 780)
         self.assertLess(length, 880)
+
+    def test_short_polish_route_has_only_clear_water_segments(self):
+        start, goal = port_position("Gdynia"), port_position("Gdańsk")
+        route = sea_route(start, goal)
+        self.assertIsNotNone(route)
+        points = [start, *route]
+        for first, second in zip(points, points[1:]):
+            self.assertTrue(_clear_leg(first, second), (first, second))
 
     def test_open_sea_leg_is_direct(self):
         self.assertEqual(sea_route((57.0, 2.0), (58.0, 3.0)), [(58.0, 3.0)])
