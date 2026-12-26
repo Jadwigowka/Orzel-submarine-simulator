@@ -490,3 +490,29 @@ Audyt dokumentu docs/KOOPERACJA_AI.md wykazał, że wspólny system przydziałó
 - **Oficerowie** powinni być rozwinięci przez istniejące Z-14 oraz istniejące role i przydziały wacht, a nie przez duplikowanie systemu rekrutacji i statystyk.
 
 To utrzymuje jeden system rozkazów i zgodność z zasadą jednego właściciela zadania.
+
+
+### 12.9 Rzeczywista zgodność systemu torped z historycznym ORP „Orzeł”
+
+Dodatkowy przegląd ShipSpec, torpedo_system.py, ship_commands.py i submarine_interior.py ujawnia lukę ważną dla dalszego rozwoju torped:
+
+- SHIPS["orzel"] i SHIPS["sep"] ustawiają 4 wyrzutnie dziobowe, 4 rufowe, łącznie 8 wyrzutni oraz pojemność torpedową 20 sztuk.
+- ensure_torpedo_state inicjalizuje wszystkie 8 wewnętrznych wyrzutni jako załadowane. tube_status oblicza więc 12 torped w zapasie.
+- Źródło historyczne opisuje 8 stałych wyrzutni wewnętrznych + 4 zewnętrzne obrotowe (po dwie przed i za kioskiem), łącznie 12 wyrzutni i 20 torped: 12 w wyrzutniach, 8 zapasowych.
+- torpedo_system.py rozróżnia tylko grupę dziobową i rufową; nie ma typu wyrzutni zewnętrznej ani stanu pojedynczego aparatu obrotowego.
+- ship_commands.py przechowuje stan uzbrojenia globalnie w interior_systems["torpedoes"] jako UZBROJONE/ZABEZPIECZONE. Nie istnieje osobna flaga armed dla każdej wyrzutni.
+- Załadunek i zalanie są liczone zbiorczo dla dziobu i rufy (bow_loaded/bow_flooded, stern_loaded/stern_flooded), a nie jako 12 niezależnych rekordów wyrzutni.
+- Widok wnętrza i STATIONS pokazują wyłącznie grupę dziobową i rufową; zewnętrzne wyrzutnie obrotowe nie mają stanowisk ani modelu obsługi.
+
+**Wniosek:** obecny PR #5 dostarczył działającą ręczną procedurę dla ośmiu wyrzutni wewnętrznych, ale nie odtwarza jeszcze historycznej konfiguracji 12 wyrzutni ORP „Orzeł”. W obecnym stanie startowym gra ma 8 załadowanych + 12 zapasowych, podczas gdy źródło historyczne podaje 12 załadowanych + 8 zapasowych. Uzbrojenie jest ponadto globalne, a nie per wyrzutnia.
+
+**Wymagany zakres przyszłego Z-17 (nie implementować w tej iteracji):**
+1. Reprezentować każdą wyrzutnię osobno ze stabilnym ID i typem: wewnętrzna dziobowa, wewnętrzna rufowa, zewnętrzna dziobowa lub zewnętrzna rufowa.
+2. Dla każdej wyrzutni przechowywać osobno: załadowanie, zalanie/wyrównanie ciśnienia, uzbrojenie i gotowość do strzału; jedna załadowana torpeda oznacza maksymalnie jedną torpedę w danej wyrzutni.
+3. Dodać cztery zewnętrzne aparaty obrotowe w historycznych grupach: dwa przed kioskiem i dwa za kioskiem. Szczegóły obrotu, blokad i sekwencji obsługi zatwierdzić dopiero po odczycie planu i dokumentacji.
+4. Zachować łączny zapas 20 torped dla ORP „Orzeł” i „Sęp”: 12 w wyrzutniach, 8 w magazynie, jeśli źródła dla wybranego okresu kampanii nie wskazują innej konfiguracji.
+5. Zachować ręczne ładowanie i zalewanie; wystrzał ma konsumować konkretną wyrzutnię, a nie tylko zmniejszać licznik grupy.
+6. Przygotować migrację starych zapisów: dawne liczniki dziobu/rufy mapować na osiem wyrzutni wewnętrznych; dawny globalny stan uzbrojenia rozdzielić na wyrzutnie spełniające warunki załadowania i zalania. Nie zmieniać znaczenia istniejących zapisów bez testów.
+7. Dodać testy dla wszystkich 12 wyrzutni, zapasu 20/8, niezależnego stanu, równoczesnych strzałów, braku zapasu i migracji zapisów.
+
+To rozszerzenie należy do istniejącego **Z-17 — Czytelny stan magazynu, wyrzutni i procedur torpedowych**, a nie do ukończonego Z-12 (fizyczne przeładowywanie torped przez marynarzy). Z-12 pozostaje zakończone; obecna procedura manualnego przeładunku ma być zachowana jako baza.
