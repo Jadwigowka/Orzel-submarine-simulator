@@ -58,19 +58,20 @@ def _telegraph_step(data, step):
 
 def _depth_step(data, step):
     # Zachowujemy stary rozkaz: równomierna zmiana obu zbiorników nie zmienia trymu.
+    from ballast_model import adjust_tank_target
     ballast_step = DEPTH_STEP_METERS / 2.0 * int(step)
-    data.ballast_forward = max(0.0, min(100.0, data.ballast_forward + ballast_step))
-    data.ballast_aft = max(0.0, min(100.0, data.ballast_aft + ballast_step))
+    adjust_tank_target(data, "forward", ballast_step)
+    adjust_tank_target(data, "aft", ballast_step)
     return True, f"Zadane zanurzenie: {data.ballast_level * 2:.0f} m (krok {DEPTH_STEP_METERS:.0f} m)."
 
 
 def _ballast_tank_step(data, tank, step):
-    from ballast_model import adjust_tank
+    from ballast_model import adjust_tank_target
     if isinstance(step, bool) or not isinstance(step, int):
         return False, "Nastawa zbiornika musi być całkowitym krokiem."
-    value = adjust_tank(data, tank, float(step))
-    label = "dziobowym" if tank == "forward" else "rufowym"
-    return True, f"Balast zbiornika {label}: {value:.0f}%."
+    value = adjust_tank_target(data, tank, float(step))
+    label = "dziobowego" if tank == "forward" else "rufowego"
+    return True, f"Nastawa balastu zbiornika {label}: {value:.0f}%."
 
 
 def _sonar_toggle(data, _):
