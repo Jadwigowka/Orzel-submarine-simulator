@@ -51,7 +51,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 **Audyt automatyczny wykonany 26.12.2026:**
 - [x] Potwierdzono, że `tests/test_interior_layout.py` obejmuje kolizje wyposażenia, przejścia w grodziach, drożność korytarza, dostępność stanowisk, kiosk, włazy oraz trasowanie po pokładzie.
 - [x] PR #45 — poprawa tras przybrzeżnych i wejść portowych: oba workflow CI zaliczone; 317 testów przeszło, 39 testów GUI pominięto z powodu braku DISPLAY. Trasy Gdynia–Gdańsk, Scapa Flow, Świnoujście i Lizbona przechodzą kontrolę lądu.
-- [ ] PR #51 — uruchomienie testów GUI przez Xvfb i Mesa: ponownie uruchomić pełny zestaw po scaleniu PR #45; nie oznaczać testów graficznych jako zaliczonych, dopóki workflow Xvfb nie przejdzie.
+- [ ] PR #51 — uruchomienie pełnych testów GUI przez Xvfb i Mesa. Pierwszy przebieg wykrył dwie awarie autopilota; poprawiono geometrię ruchu (loksodroma zamiast wielkiego koła), próg waypointów oraz dodano testy całych rejsów, przecięcia lądu i tras powrotnych. Najnowszy workflow dla aktualnego head SHA pozostaje w toku.
 
 **Nadal wymaga ręcznego sprawdzenia w uruchomionej grze:**
 - [x] Przygotowano checklistę ręcznego testu w docs/TEST_RUNTIME_CHECKLIST.md; sama walidacja w rzeczywistym oknie pozostaje do wykonania.
@@ -107,7 +107,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [Z-45 / Issue #21 — historyczny model ośmiu przedziałów wodoszczelnych](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/21): migracja modelu sześciu sekcji wymaga osobnego projektu i testów starych zapisów.
 - [x] Issue #22 — atomowe przygotowanie patrolu, scalone w [PR #24](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/24).
 - [x] Issue #23 — czas patrolu liczony na morzu, scalone w [PR #24](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/24).
-- [x] Audyt autopilota wykazał, że gruba siatka morska i brak odwzorowania kanałów portowych powodowały trasy przecinające ląd; poprawiono trasowanie na dokładniejszej siatce i dodano korytarze nawigacyjne — [Issue #43](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/43), [PR #45](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/45). Ręczny test autopilota nadal oczekuje na uruchomienie GUI przez Xvfb i sprawdzenie w grze.
+- [x] Audyt autopilota wykazał problemy siatki przybrzeżnej i kanałów portowych; PR #45 poprawił trasowanie. Dalszy test GUI ujawnił rozbieżność geometrii: planer sprawdzał wielkie koło, a autopilot utrzymywał loksodromę. PR #51 ujednolica ruch i walidację, ogranicza wczesne przechodzenie waypointów oraz testuje pełne rejsy i powroty — [Issue #43](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/43), [PR #45](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/45), [PR #51](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/51). Wynik najnowszego CI i ręczny test nadal oczekują.
 
 **Raport roboczy:** [ANALIZA_UBOAT.md](ANALIZA_UBOAT.md).
 
