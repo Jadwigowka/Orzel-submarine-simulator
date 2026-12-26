@@ -22,6 +22,31 @@ MAJOR = ("Gdynia", "Scapa Flow", "Kiel", "Wilhelmshaven", "Rosyth", "Brest", "Gi
          "Narvik", "Bergen", "Plymouth", "Kronsztad", "Trondheim", "Bordeaux", "Konstanca", "Tallinn", "Tarent")
 TEXT, MUTED, GOLD = (235, 246, 248, 255), (177, 204, 211, 255), (255, 220, 145, 255)
 
+
+def aircraft_symbol_segments(x, y, course_degrees, size=10.0):
+    """Zwraca trzy odcinki sylwetki samolotu; kurs 0° oznacza północ."""
+    values = (float(x), float(y), float(course_degrees), float(size))
+    if not all(math.isfinite(value) for value in values) or size <= 0:
+        return ()
+    x, y, course_degrees, size = values
+    angle = math.radians(course_degrees % 360.0)
+    forward = (math.sin(angle), math.cos(angle))
+    lateral = (math.cos(angle), -math.sin(angle))
+
+    nose = (x + forward[0] * size, y + forward[1] * size)
+    tail = (x - forward[0] * size * 0.72, y - forward[1] * size * 0.72)
+    wing_center = (x - forward[0] * size * 0.08, y - forward[1] * size * 0.08)
+    wing_a = (wing_center[0] + lateral[0] * size * 0.86,
+              wing_center[1] + lateral[1] * size * 0.86)
+    wing_b = (wing_center[0] - lateral[0] * size * 0.86,
+              wing_center[1] - lateral[1] * size * 0.86)
+    tail_center = (x - forward[0] * size * 0.58, y - forward[1] * size * 0.58)
+    tail_a = (tail_center[0] + lateral[0] * size * 0.30,
+              tail_center[1] + lateral[1] * size * 0.30)
+    tail_b = (tail_center[0] - lateral[0] * size * 0.30,
+              tail_center[1] - lateral[1] * size * 0.30)
+    return ((nose, tail), (wing_a, wing_b), (tail_a, tail_b))
+
 VERTEX = """#version 330
 uniform WindowBlock { mat4 projection; mat4 view; } window;
 uniform vec2 center;
@@ -279,6 +304,26 @@ class ChartView:
             if contact["id"] == data.selected_target_id:
                 arcade.draw_circle_outline(x, y, 11, (255, 220, 125, 255), 2)
             self._label(contact["id"], x, y, color, 11)
+        # Samoloty patrolowe są obiektami świata, a nie samym komunikatem alarmowym.
+        # Pokazujemy je na mapie wraz z aktualnym kursem, także podczas nalotu.
+        world = data.campaign_state.get("world", {})
+        aircraft_color = (255, 190, 95, 255)
+        for plane in world.get("aircraft_patrols", ()):
+            if not isinstance(plane, dict):
+                continue
+            try:
+                x, y = self._place(plane)
+                course = compass_degrees(float(plane.get("course", 0.0)))
+            except (KeyError, TypeError, ValueError):
+                continue
+            if not self.contains(x, y):
+                continue
+            for start, end in aircraft_symbol_segments(x, y, course, 10.0):
+                arcade.draw_line(start[0], start[1], end[0], end[1], aircraft_color, 2.5)
+            self._points([(x, y)], aircraft_color, 4)
+            if self.scale > 9000:
+                self._label(f"SAMOLOT {plane.get('id', 'PATROL')}", x, y, aircraft_color, 9)
+
         self._points([self._place(item) for item in data.active_torpedoes], (255, 235, 90, 255), 5)
         self._points([self._place(item) for item in data.campaign_state.get("minefields", [])
                       if not item.get("triggered")], (255, 160, 70, 255), 6)
