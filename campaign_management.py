@@ -730,7 +730,8 @@ class PortManagementView(arcade.View):
                                         area_x_nm=0.0, area_y_nm=0.0)
         keep_contacts_at_sea(self.data)
         self.data.world_waypoint_port = None
-        self.data.ballast_level = 0.0
+        from ballast_model import reset_tanks
+        reset_tanks(self.data)
         self.data.campaign_state["mission_selected"] = True
         self._notify(True, wage_message)
         self.window.show_view(self.return_view)
