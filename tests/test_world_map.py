@@ -48,6 +48,11 @@ class WorldMapTests(unittest.TestCase):
                 start, goal = port_position(origin), port_position("Gdynia")
                 route = sea_route(start, goal)
                 self.assertIsNotNone(route, origin)
+                if origin == "Scapa Flow":
+                    self.assertLess(
+                        route.index((58.8200, -3.0600)),
+                        route.index((58.7000, -1.8000)),
+                    )
                 points = [start, *route]
                 for segment_index, (first, second) in enumerate(zip(points, points[1:])):
                     self.assertTrue(_clear_leg(first, second), (origin, segment_index, first, second))
