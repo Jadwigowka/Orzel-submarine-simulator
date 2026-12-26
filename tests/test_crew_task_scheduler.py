@@ -48,6 +48,14 @@ class CrewTaskSchedulerTests(unittest.TestCase):
         self.assertIsNone(task["assigned_crew_id"])
         self.assertEqual(self.scheduler.reservations, {})
 
+    def test_indefinite_task_can_be_completed_explicitly(self):
+        self.scheduler.add_task("watch", "watch", "sonar")
+        self.scheduler.assign("watch", "sailor")
+        self.scheduler.start("watch")
+        self.assertTrue(self.scheduler.complete("watch"))
+        self.assertEqual(self.scheduler.get_task("watch")["state"], "completed")
+        self.assertEqual(self.scheduler.reservations, {})
+
     def test_alarm_interrupts_and_preserves_progress(self):
         self.scheduler.add_task("pump", "pump", "bilge-a", duration=10.0)
         self.scheduler.assign("pump", "mechanic")
