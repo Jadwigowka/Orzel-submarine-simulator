@@ -9,7 +9,7 @@ from arcade import shape_list
 from pyglet.graphics import Batch
 from submarine_3d import Submarine3DRenderer
 from submarine_interior import SubmarineInteriorRenderer
-from game_core import (GameData, autopilot_goal, compass_degrees, current_max_speed, intercept_solution,
+from game_core import (GameData, MAX_TURN_RATE_DEGREES, autopilot_goal, compass_degrees, current_max_speed, intercept_solution,
                        advance_navigation, advance_systems, advance_sonar, advance_torpedoes,
                        initialize_sonar_contacts, teleport_near_nearest_enemy)
 from ship_commands import execute
@@ -1784,6 +1784,14 @@ class GameView(arcade.View):
     def _navigate(self, delta_time):
         turn_input = 0
         throttle_input = 0
+
+        def proportional_turn(error):
+            # Autopilot nie powinien wykonywać pełnego skrętu przy błędzie 1–2°.
+            # Ułamkowe sterowanie usuwa oscylacje kursu i odchylenia od wąskich torów.
+            turn_window = MAX_TURN_RATE_DEGREES * max(0.25, self.speed_level / 4.0) * max(0.0, delta_time)
+            if turn_window <= 1e-9:
+                return 0.0
+            return max(-1.0, min(1.0, error / turn_window))
         route = self.data.campaign_state.get("navigation_route", [])
         route_index = int(self.data.campaign_state.get("navigation_route_index", 0))
         if self.data.autopilot and route and route_index < len(route):
@@ -1791,7 +1799,9 @@ class GameView(arcade.View):
             target = float(waypoint["latitude"]), float(waypoint["longitude"])
             position = self.data.world_latitude, self.data.world_longitude
             distance, _ = distance_and_bearing(*position, *target)
-            if distance <= (1.0 if waypoint.get("via") else 0.18):
+            # Nie przełączaj punktu pośredniego z dużym wyprzedzeniem: skrót narożnika
+            # może przeciąć brzeg, mimo że oba zaplanowane odcinki są żeglowne.
+            if distance <= (0.12 if waypoint.get("via") else 0.18):
                 self._waypoint_reached(route, route_index)
                 return
             desired_heading = (rhumb_bearing(*position, *target) - 90.0) % 360.0
@@ -1807,7 +1817,7 @@ class GameView(arcade.View):
                 desired_heading = math.degrees(math.atan2(self.data.position_y_nm - goal_y,
                                                           goal_x - self.data.position_x_nm)) % 360.0
             error = (desired_heading - self.data.heading_degrees + 180.0) % 360.0 - 180.0
-            turn_input = 1 if error > 2.0 else -1 if error < -2.0 else 0
+            turn_input = proportional_turn(error)
             throttle_input = 1
         elif self.data.autopilot and self.data.waypoint_x_nm is not None:
             distance = math.hypot(self.data.waypoint_x_nm - self.data.position_x_nm,
@@ -1824,7 +1834,7 @@ class GameView(arcade.View):
                 dy = goal_y - self.data.position_y_nm
                 desired_heading = math.degrees(math.atan2(-dy, dx)) % 360.0
                 error = (desired_heading - self.data.heading_degrees + 180.0) % 360.0 - 180.0
-                turn_input = 1 if error > 2.0 else -1 if error < -2.0 else 0
+                turn_input = proportional_turn(error)
                 throttle_input = 1
 
         helm_control = (
@@ -1841,7 +1851,10 @@ class GameView(arcade.View):
             if arcade.key.S in self.pressed_keys or arcade.key.DOWN in self.pressed_keys:
                 throttle_input -= 1
 
-        turn_input = (turn_input > 0) - (turn_input < 0)
+        if self.data.autopilot:
+            turn_input = max(-1.0, min(1.0, float(turn_input)))
+        else:
+            turn_input = (turn_input > 0) - (turn_input < 0)
         throttle_input = (throttle_input > 0) - (throttle_input < 0)
         if (not throttle_input and self.speed_level > 0
                 and self.data.interior_systems["engines"] == "PRACUJĄ"):

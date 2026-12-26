@@ -132,6 +132,41 @@ class CrewConditionTests(unittest.TestCase):
 
 
 class NavigationTests(unittest.TestCase):
+    def test_fractional_turn_input_allows_proportional_autopilot_steering(self):
+        set_engine_state(self.data, True)
+        self.data.speed_level = 4
+        self.data.heading_degrees = 0.0
+        with (
+            patch("game_core.current_max_speed", return_value=10.0),
+            patch("game_core._crew_skill", return_value=50.0),
+            patch("game_core.is_sea", return_value=True),
+        ):
+            advance_navigation(self.data, 2.0, throttle_input=1, turn_input=0.25)
+        self.assertAlmostEqual(self.data.heading_degrees, 3.0, places=6)
+
+    def test_large_time_step_stops_before_crossing_land(self):
+        set_engine_state(self.data, True)
+        self.data.speed_level = 4
+        self.data.position_x_nm = 2.0
+        self.data.position_y_nm = 2.0
+        self.data.world_latitude = 54.5
+        self.data.world_longitude = 18.5
+        self.data.autopilot = True
+
+        # Pierwsze dziewięć próbek jest wodą, dziesiąta trafia na ląd.
+        with (
+            patch("game_core.current_max_speed", return_value=0.5),
+            patch("game_core.is_sea", side_effect=[True] * 9 + [False]) as sea_check,
+        ):
+            advance_navigation(self.data, 3600, throttle_input=1)
+
+        self.assertEqual(sea_check.call_count, 10)
+        self.assertGreater(self.data.position_x_nm, 2.0)
+        self.assertLess(self.data.position_x_nm, 2.6)
+        self.assertEqual(self.data.speed_level, 0)
+        self.assertFalse(self.data.autopilot)
+        self.assertIn("LINIA BRZEGOWA", self.data.last_system_warning)
+
     def test_world_position_advances_with_ship_motion(self):
         set_engine_state(self.data, True)
         self.data.speed_level = 4

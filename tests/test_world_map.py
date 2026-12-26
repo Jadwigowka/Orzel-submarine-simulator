@@ -1,8 +1,9 @@
+import math
 import unittest
 
 from game_core import GameData
-from world_map import (PORTS, _cell, _clear_leg, advance_position, distance_and_bearing, is_sea,
-                       port_position, sea_route, within_port_safe_zone)
+from world_map import (PORTS, _cell, _clear_leg, _port_route_checkpoints, advance_position, advance_rhumb_position, distance_and_bearing, is_sea,
+                       port_position, rhumb_bearing, rhumb_distance_nm, sea_route, within_port_safe_zone)
 
 
 class WorldMapTests(unittest.TestCase):
@@ -29,16 +30,95 @@ class WorldMapTests(unittest.TestCase):
             points = [start, *route]
             for segment_index, (first, second) in enumerate(zip(points, points[1:])):
                 self.assertTrue(_clear_leg(first, second), (destination, segment_index, first, second))
-                distance, bearing = distance_and_bearing(*first, *second)
-                steps = max(1, int(distance / 0.1))
+                distance = rhumb_distance_nm(*first, *second)
+                bearing = rhumb_bearing(*first, *second)
+                steps = max(1, math.ceil(distance / 0.1))
                 for step in range(1, steps + 1):
-                    latitude, longitude = advance_position(
+                    latitude, longitude = advance_rhumb_position(
                         *first, bearing, distance * step / steps
                     )
                     self.assertTrue(
                         is_sea(latitude, longitude),
                         (destination, segment_index, first, second, latitude, longitude),
                     )
+
+    def test_return_routes_from_scapa_flow_and_gdansk_stay_on_water(self):
+        for origin in ("Scapa Flow", "Gdańsk"):
+            with self.subTest(origin=origin):
+                start, goal = port_position(origin), port_position("Gdynia")
+                route = sea_route(start, goal)
+                self.assertIsNotNone(route, origin)
+                if origin == "Scapa Flow":
+                    self.assertLess(
+                        route.index((58.8200, -3.0600)),
+                        route.index((58.7000, -1.8000)),
+                    )
+                points = [start, *route]
+                for segment_index, (first, second) in enumerate(zip(points, points[1:])):
+                    self.assertTrue(_clear_leg(first, second), (origin, segment_index, first, second))
+                    distance = rhumb_distance_nm(*first, *second)
+                    bearing = rhumb_bearing(*first, *second)
+                    steps = max(1, math.ceil(distance / 0.05))
+                    for step in range(1, steps + 1):
+                        latitude, longitude = advance_rhumb_position(
+                            *first, bearing, distance * step / steps
+                        )
+                        self.assertTrue(
+                            is_sea(latitude, longitude),
+                            (origin, segment_index, first, second, latitude, longitude),
+                        )
+
+    def test_gdynia_and_gdansk_routes_follow_both_port_channels(self):
+        expected = (
+            (54.5362, 18.5317),
+            (54.5342, 18.6640),
+            (54.4517, 18.6950),
+            (54.4083, 18.6667),
+            (54.3900, 18.6800),
+            (54.3700, 18.6700),
+        )
+        checkpoints = _port_route_checkpoints(port_position("Gdynia"), port_position("Gdańsk"))
+        self.assertIsNotNone(checkpoints)
+        route_points = checkpoints[1:-1]
+        indices = [route_points.index(point) for point in expected]
+        self.assertEqual(indices, sorted(indices))
+
+    def test_scapa_and_gdynia_routes_follow_both_port_channels(self):
+        scapa_departure = (
+            (58.8200, -3.0600),
+            (58.7800, -3.0300),
+            (58.7500, -2.9500),
+            (58.7000, -2.8000),
+            (58.7000, -2.3000),
+            (58.7000, -1.8000),
+        )
+        gdynia_arrival = (
+            (54.5342, 18.6640),
+            (54.5362, 18.5317),
+        )
+        checkpoints = _port_route_checkpoints(port_position("Scapa Flow"), port_position("Gdynia"))
+        self.assertIsNotNone(checkpoints)
+        route_points = checkpoints[1:-1]
+        indices = [route_points.index(point) for point in (*scapa_departure, *gdynia_arrival)]
+        self.assertEqual(indices, sorted(indices))
+
+    def test_gdynia_scapa_route_uses_hel_and_drogden_waypoints(self):
+        hel_departure = (
+            (54.7200, 18.9000),
+            (54.8500, 18.8590),
+            (54.9000, 18.4000),
+        )
+        sund_northbound = (
+            (55.239583, 13.109375),
+            (55.39725, 12.87484),
+            (55.5167, 12.7167),
+            (56.0600, 12.6400),
+        )
+        checkpoints = _port_route_checkpoints(port_position("Gdynia"), port_position("Scapa Flow"))
+        self.assertIsNotNone(checkpoints)
+        route_points = checkpoints[1:-1]
+        indices = [route_points.index(point) for point in (*hel_departure, *sund_northbound)]
+        self.assertEqual(indices, sorted(indices))
 
     def test_distance_between_gdynia_and_hel_is_short(self):
         distance, bearing = distance_and_bearing(*PORTS["Gdynia"][:2], *PORTS["Hel"][:2])
@@ -66,6 +146,20 @@ class WorldMapTests(unittest.TestCase):
         latitude, longitude = advance_position(54.0, 18.0, 0.0, 60.0)
         self.assertGreater(latitude, 54.0)
         self.assertAlmostEqual(longitude, 18.0, places=2)
+
+    def test_rhumb_position_keeps_constant_bearing_and_is_step_independent(self):
+        start = (54.5, 18.5)
+        direct = advance_rhumb_position(*start, 90.0, 60.0)
+        halfway = advance_rhumb_position(*start, 90.0, 30.0)
+        stepped = advance_rhumb_position(*halfway, 90.0, 30.0)
+        self.assertAlmostEqual(rhumb_bearing(*start, *direct), 90.0, places=7)
+        self.assertAlmostEqual(stepped[0], direct[0], places=9)
+        self.assertAlmostEqual(stepped[1], direct[1], places=9)
+
+    def test_rhumb_position_moves_north_without_longitude_drift(self):
+        latitude, longitude = advance_rhumb_position(54.0, 18.0, 0.0, 60.0)
+        self.assertGreater(latitude, 54.0)
+        self.assertAlmostEqual(longitude, 18.0, places=9)
 
     def test_invalid_position_is_rejected(self):
         with self.assertRaises(ValueError):
