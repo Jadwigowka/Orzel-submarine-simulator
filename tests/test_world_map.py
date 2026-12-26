@@ -1,7 +1,7 @@
 import unittest
 
 from game_core import GameData
-from world_map import (PORTS, advance_position, distance_and_bearing, is_sea, port_position, sea_route,
+from world_map import (PORTS, _cell, advance_position, distance_and_bearing, is_sea, port_position, sea_route,
                        within_port_safe_zone)
 
 
