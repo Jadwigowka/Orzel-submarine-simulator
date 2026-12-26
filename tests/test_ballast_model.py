@@ -1,7 +1,9 @@
 import math
 import unittest
 
-from ballast_model import adjust_tank, end_depths, mean_ballast, target_depth, trim_degrees
+from ballast_model import (adjust_tank, adjust_tank_target, advance_tanks, end_depths,
+                            mean_ballast, mean_target_ballast, target_depth,
+                            target_trim_degrees, trim_degrees)
 from game_core import GameData
 
 
@@ -37,6 +39,31 @@ class BallastModelTests(unittest.TestCase):
         self.assertEqual(self.data.ballast_forward, 100.0)
         self.assertEqual(self.data.ballast_aft, 25.0)
 
+    def test_target_changes_before_actual_level(self):
+        adjust_tank_target(self.data, "forward", 40)
+        self.assertEqual(self.data.ballast_forward_target, 40.0)
+        self.assertEqual(self.data.ballast_forward, 0.0)
+
+    def test_tanks_fill_gradually_without_overshooting(self):
+        adjust_tank_target(self.data, "forward", 40)
+        advance_tanks(self.data, 20)
+        self.assertEqual(self.data.ballast_forward, 10.0)
+        advance_tanks(self.data, 1000)
+        self.assertEqual(self.data.ballast_forward, 40.0)
+
+    def test_tanks_drain_gradually(self):
+        self.data.ballast_aft = 60.0
+        self.data.ballast_aft_target = 0.0
+        advance_tanks(self.data, 20)
+        self.assertEqual(self.data.ballast_aft, 50.0)
+
+    def test_target_trim_is_separate_from_actual_trim(self):
+        self.data.ballast_forward_target = 80.0
+        self.data.ballast_aft_target = 30.0
+        self.assertEqual(trim_degrees(self.data), 0.0)
+        self.assertEqual(target_trim_degrees(self.data), -4.0)
+        self.assertEqual(mean_target_ballast(self.data), 55.0)
+
     def test_invalid_tank_is_rejected(self):
         with self.assertRaises(ValueError):
             adjust_tank(self.data, "center", 1)
@@ -44,6 +71,8 @@ class BallastModelTests(unittest.TestCase):
     def test_non_finite_values_are_rejected(self):
         with self.assertRaises(ValueError):
             adjust_tank(self.data, "forward", math.inf)
+        with self.assertRaises(ValueError):
+            advance_tanks(self.data, math.nan)
 
     def test_trim_end_depths_are_bounded(self):
         self.data.depth = 30.0
