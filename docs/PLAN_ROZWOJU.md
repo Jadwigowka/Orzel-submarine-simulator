@@ -77,13 +77,22 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [x] Audyt ruchu załogi i ręcznego przeładunku torped.
 - [x] Audyt modelu balastu, zalania przedziałów i pomp.
 - [x] Audyt sonaru, peryskopu, wykrywania i automatycznego rozwiązania torpedowego.
-- [ ] Dokończyć porównanie kampanii, portów, zaopatrzenia i GUI.
-- [ ] Sporządzić pełną listę różnic UBOAT–Orzeł i kolejność wdrożeń.
+- [x] Porównać kampanię, porty, zaopatrzenie i GUI na podstawie kodu `main`.
+- [x] Sporządzić listę różnic UBOAT–Orzeł, priorytety i zależności.
 
 **Wyniki audytu i zadania implementacyjne:**
 - [Z-40 / Issue #13 — zbiorniki balastowe i trym](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/13): obecnie balast jest jedną wartością globalną, a nie niezależnymi zbiornikami.
 - [Z-41 / Issue #14 — wspólny system rozkazów załogi](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/14): istnieje dedykowany cykl przeładunku torped, ale brak ogólnej kolejki zadań.
 - [Z-42 / Issue #15 — ręczne opracowanie danych strzałowych](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/15): obecne strzelanie korzysta z dokładnych danych kontaktu i automatycznie liczy idealny punkt przechwycenia.
+
+**Wyniki audytu kampanii i portów:**
+- Istnieją trzy stałe typy misji, zadania poboczne, nagrody pieniężne i dziennik patroli; brakuje nieliniowych rozkazów i dodatkowych zdarzeń w trakcie misji.
+- Istnieją pieniądze, lecz nie znaleziono reputacji dowódcy, uprawnień, trwałych ulepszeń okrętu ani badań technologicznych.
+- Oficerowie mają specjalizacje i doświadczenie, ale nie wykonują zadań sztabowych ani badawczych.
+- Kontrola portów zmienia się historycznie i jest widoczna na mapie, lecz nie ogranicza dostępności usług w bazie.
+- Przyciski ekranu bazy są statyczne i nie mają osobnej animacji hover.
+- [Z-43 / Issue #17 — rozkazy, reputacja, badania i ulepszenia](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/17).
+- [Z-44 / Issue #19 — kontrola portów i dostępność usług](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/19).
 
 **Zasada:** UBOAT jest wzorcem funkcjonalnym i jakościowym. Nie kopiujemy jego kodu ani assetów. Zachowujemy Python + Arcade 3.3.3, działające mechaniki Orła i obecny priorytet stabilizacji; multiplayer pozostaje na końcu.
 
@@ -123,10 +132,11 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 ### 5. Świat, kampania i zaopatrzenie
 - [ ] Dopracować ruch jednostek, konwoje, eskorty i patrole.
-- [ ] Rozbudować porty, bazy i interakcje dostępne po zacumowaniu.
+- [ ] Rozbudować porty, bazy i interakcje dostępne po zacumowaniu — uwzględnić kontrolę historyczną i dostęp do usług ([Issue #19](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/19)).
 - [ ] Dodać odzyskiwanie wyposażenia z wraków i przejętych statków: amunicji, części, paliwa i żywności.
 - [ ] Uwzględnić limity ładowności oraz ryzyko i czas postoju podczas operacji odzyskiwania.
 - [ ] Uporządkować zaopatrzenie, naprawy i uzupełnianie zapasów w portach.
+- [ ] Rozbudować rozkazy kampanii, reputację, rozwój okrętu i zadania oficerów ([Issue #17](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/17)).
 - [ ] Zweryfikować spójność czasu, pogody, widoczności i zapisu kampanii.
 
 **Cel:** świat kampanii reaguje na działania gracza, a wyprawy mają konsekwencje logistyczne.
@@ -136,6 +146,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [ ] Profilować renderowanie wnętrza — dotychczasowe cullingowe zmiany dotyczyły głównie sceny zewnętrznej.
 - [ ] Ograniczyć kosztowne operacje renderowania bez pogarszania widoczności i interakcji.
 - [ ] Dopracować efekty wody, mgły, deszczu, oświetlenia i uszkodzeń.
+- [ ] Dodać reakcje hover i animacje do przycisków bazy morskiej.
 - [ ] Sprawdzić stabilność i płynność na słabszym sprzęcie.
 - [ ] Dodać lub poprawić dźwięki urządzeń, alarmów, maszyn i załogi.
 
