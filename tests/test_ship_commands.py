@@ -92,6 +92,28 @@ class ShipCommandTests(unittest.TestCase):
             execute(self.data, "depth_step", -1)
         self.assertEqual(self.data.ballast_level, 0.0)
 
+    def test_forward_and_aft_ballast_are_independent(self):
+        execute(self.data, "ballast_forward_step", 20)
+        execute(self.data, "ballast_aft_step", 5)
+        self.assertEqual(self.data.ballast_forward, 20.0)
+        self.assertEqual(self.data.ballast_aft, 5.0)
+        self.assertLess(self.data.trim_degrees, 0.0)
+
+    def test_legacy_depth_step_preserves_trim(self):
+        self.data.ballast_forward = 30.0
+        self.data.ballast_aft = 10.0
+        old_trim = self.data.trim_degrees
+        execute(self.data, "depth_step", 1)
+        self.assertEqual(self.data.ballast_forward, 30.5)
+        self.assertEqual(self.data.ballast_aft, 10.5)
+        self.assertEqual(self.data.trim_degrees, old_trim)
+
+    def test_independent_ballast_is_clamped(self):
+        execute(self.data, "ballast_forward_step", 200)
+        execute(self.data, "ballast_aft_step", -200)
+        self.assertEqual(self.data.ballast_forward, 100.0)
+        self.assertEqual(self.data.ballast_aft, 0.0)
+
     def test_autopilot_requires_route_and_engines(self):
         self.assertFalse(execute(self.data, "autopilot_toggle")[0])
         self.data.campaign_state["navigation_route"] = [{"latitude": 55.0, "longitude": 19.0, "name": "A"}]
