@@ -3,7 +3,7 @@ import unittest
 from random import Random
 from unittest.mock import patch
 
-from world_map import PORTS
+from world_map import PORTS, is_sea
 from tests.gui_support import GuiTestCase
 import interior_layout as layout
 from torpedo_system import flood_torpedo_tubes
@@ -580,6 +580,12 @@ class ChartTests(GuiTestCase):
         self.view.speed_level = 4
         for _ in range(int(hours * 3600 / 2)):
             self.view._navigate(2.0)
+            self.assertTrue(
+                is_sea(self.data.world_latitude, self.data.world_longitude),
+                f"{port}: autopilot crossed land at "
+                f"({self.data.world_latitude:.5f}, {self.data.world_longitude:.5f}); "
+                f"route_index={self.data.campaign_state.get('navigation_route_index')}",
+            )
             if not self.data.autopilot:
                 break
         self.assertEqual(
