@@ -1960,6 +1960,9 @@ class GameView(arcade.View):
             self._sync_mouse()
             self._notify("Błąd widoku peryskopu — wrócono do wnętrza.")
             return
+        # Renderer 3D ustawia własny viewport i projekcję. Przywróć logiczne
+        # płótno 1280x720, zanim narysujemy HUD i teksty 2D.
+        use_logical_canvas(self.window)
         self.draw_periscope_overlay()
 
     def _draw_interior(self):
@@ -1973,6 +1976,9 @@ class GameView(arcade.View):
             self._sync_mouse()
             self._draw_exterior()
             return
+        # Kamera wnętrza 3D nadpisuje viewport; HUD musi wrócić do
+        # współrzędnych logicznych, inaczej na Full HD znika poza ekranem.
+        use_logical_canvas(self.window)
         self.draw_interior_hud()
 
     def _draw_exterior(self):
@@ -1991,6 +1997,9 @@ class GameView(arcade.View):
             self.labels.add(f"Wnętrze 3D niedostępne: {self.interior_error[:110]}", WIDTH // 2, 580,
                             (255, 190, 120, 255), 11, anchor_x="center")
 
+        # Renderer 3D używa pełnego framebufferu 1920x1080. Przywróć
+        # viewport kamery logicznej przed rysowaniem znaczników i HUD-u.
+        use_logical_canvas(self.window)
         world = self.data.campaign_state.get("world", {})
         weather = world.get("weather", "clear")
         if weather in ("rain", "storm") and self.data.depth <= 1.0:
