@@ -247,3 +247,30 @@ IPN potwierdza, że „Orzeł” był wyposażony w nowoczesną aparaturę hydro
 3. **Dodać do dokumentacji historyczne zachowanie trymu**, ale nie zgadywać rozkładu zbiorników. Najpierw pozyskać rysunek techniczny lub dokumentację stoczniową.
 4. **Nie przypisywać hydrofonowi niepotwierdzonego modelu.** W pierwszej kolejności poprawiać czytelność i logikę istniejącego stanowiska, bez fałszywych etykiet historycznych.
 
+
+
+### 9.7 Dokładne zestawienie historycznego układu z `damage_model.py`
+
+Bezpośredni odczyt `damage_model.py` z gałęzi `main` potwierdza sześć obecnych kluczy:
+- `stern_electric` — rufowy przedział silników elektrycznych,
+- `diesel_room` — maszynownia diesli,
+- `petty_battery` — przedział akumulatorowy podoficerski,
+- `control_room` — centrala,
+- `officer_battery` — przedział akumulatorowy oficerski,
+- `bow_torpedo` — dziobowy przedział torpedowy.
+
+W porównaniu z ośmioma przedziałami z publikacji muzealnej brakuje wprost:
+- przedziału urządzeń pomocniczych,
+- rufowego przedziału torpedowego/załogowego.
+
+Obecne `_ADJACENT` tworzy prosty łańcuch z kolejności `COMPARTMENT_KEYS`. `compartment_for_contact` przypisuje kierunki trafień tylko do czterech sekcji: dziobowej, rufowej elektrycznej, diesli i centrali. `advance_compartment_flooding` rozprowadza wodę między sąsiadami, a przekazana `pump_rate` jest odejmowana w każdej sekcji. To model uproszczony i nie odwzorowuje jeszcze ośmiu historycznych przedziałów ani lokalizacji pomp.
+
+**Ważne:** nie wolno po prostu dodać dwóch wpisów do krotki `COMPARTMENTS`. Zmieniłoby to indeksowanie/średnie, bilans globalnego zalania, rozkład przepływu i znaczenie starych zapisów. Przed implementacją trzeba przygotować:
+1. jawne mapowanie sześciu starych kluczy do ośmiu nowych;
+2. migrację `campaign_state["compartment_damage"]` bez utraty integralności, zalania i przecieków;
+3. historyczną kolejność i sąsiedztwo przedziałów;
+4. osobną mapę kierunku trafienia na przedział;
+5. lokalne pompy i grodzie jako osobny etap po migracji;
+6. testy starych zapisów, przepływu wody, uszkodzeń, napraw i obliczania agregatów.
+
+Do czasu przygotowania tego kontraktu obecny model sześciu sekcji pozostaje nietknięty.
