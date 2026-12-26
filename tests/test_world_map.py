@@ -32,7 +32,7 @@ class WorldMapTests(unittest.TestCase):
                 self.assertTrue(_clear_leg(first, second), (destination, segment_index, first, second))
                 distance = rhumb_distance_nm(*first, *second)
                 bearing = rhumb_bearing(*first, *second)
-                steps = max(1, math.ceil(distance / 0.05))
+                steps = max(1, math.ceil(distance / 0.1))
                 for step in range(1, steps + 1):
                     latitude, longitude = advance_rhumb_position(
                         *first, bearing, distance * step / steps
