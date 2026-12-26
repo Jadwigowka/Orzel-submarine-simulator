@@ -2390,47 +2390,108 @@ class GameView(arcade.View):
                         "TAB — ekwipunek   |   M — mapa   |   L — dziennik   |   F1 — pomoc   |   I — widok zewnętrzny")
                 add(hint, WIDTH // 2, 16, muted, 10, anchor_x="center", key="interior-hint")
         if interior.ladder_transition is not None:
-            # Pierwszoosobowa animacja rąk chwytających kolejne szczeble drabinki.
+            # Perspektywiczny widok drabinki: poruszające się szczeble i naprzemienne chwytanie.
             progress = float(interior.ladder_transition.get("progress", 0.0))
             phase = progress * math.tau * 4.0
-            left_lift = max(0.0, math.sin(phase)) * 52.0
-            right_lift = max(0.0, math.sin(phase + math.pi)) * 52.0
+            climb_direction = -1.0 if interior.ladder_transition.get("kind") == "climb_down" else 1.0
+            rung_offset = (progress * 150.0 * climb_direction) % 120.0
+            center_x = WIDTH * 0.50
+            rail_color = (28, 38, 40, 255)
+            rail_edge = (126, 132, 119, 235)
+            rung_dark = (41, 47, 43, 255)
+            rung_light = (172, 157, 119, 245)
+            arcade.draw_line(WIDTH * 0.345, -12, WIDTH * 0.445, HEIGHT * 0.88, rail_color, 18)
+            arcade.draw_line(WIDTH * 0.655, -12, WIDTH * 0.555, HEIGHT * 0.88, rail_color, 18)
+            arcade.draw_line(WIDTH * 0.345, -12, WIDTH * 0.445, HEIGHT * 0.88, rail_edge, 3)
+            arcade.draw_line(WIDTH * 0.655, -12, WIDTH * 0.555, HEIGHT * 0.88, rail_edge, 3)
+            for index in range(6):
+                rung_y = 40 + index * 112 + rung_offset
+                if 28 <= rung_y <= HEIGHT * 0.86:
+                    perspective = 0.48 + rung_y / HEIGHT * 0.40
+                    half_width = WIDTH * 0.115 * perspective
+                    arcade.draw_line(center_x - half_width, rung_y,
+                                     center_x + half_width, rung_y, rung_dark, 11)
+                    arcade.draw_line(center_x - half_width, rung_y + 2,
+                                     center_x + half_width, rung_y + 2, rung_light, 4)
+            left_lift = max(0.0, math.sin(phase)) * 72.0
+            right_lift = max(0.0, math.sin(phase + math.pi)) * 72.0
+            left_x, right_x = WIDTH * 0.435, WIDTH * 0.565
+            hand_y_left, hand_y_right = 132 + left_lift, 132 + right_lift
             sleeve = (35, 44, 49, 255)
+            cuff = (83, 91, 87, 255)
             glove = (112, 111, 95, 255)
-            arcade.draw_line(WIDTH * 0.30, -12, WIDTH * 0.43, 82 + left_lift, sleeve, 25)
-            arcade.draw_line(WIDTH * 0.70, -12, WIDTH * 0.57, 82 + right_lift, sleeve, 25)
-            arcade.draw_circle_filled(WIDTH * 0.43, 82 + left_lift, 17, glove)
-            arcade.draw_circle_filled(WIDTH * 0.57, 82 + right_lift, 17, glove)
-            arcade.draw_line(WIDTH * 0.46, 118, WIDTH * 0.54, 118, (116, 105, 78, 220), 5)
+            # Rękawy, mankiety i dłonie są rysowane osobno, aby chwyt był czytelny.
+            arcade.draw_line(WIDTH * 0.245, -18, left_x, hand_y_left - 15, sleeve, 34)
+            arcade.draw_line(WIDTH * 0.755, -18, right_x, hand_y_right - 15, sleeve, 34)
+            arcade.draw_line(left_x - 8, hand_y_left - 20, left_x + 8, hand_y_left - 20, cuff, 30)
+            arcade.draw_line(right_x - 8, hand_y_right - 20, right_x + 8, hand_y_right - 20, cuff, 30)
+            arcade.draw_circle_filled(left_x, hand_y_left, 17, glove)
+            arcade.draw_circle_filled(right_x, hand_y_right, 17, glove)
+            for offset in (-8, -2, 4, 10):
+                arcade.draw_line(left_x + offset, hand_y_left + 4,
+                                 left_x + offset + 2, hand_y_left + 12, (172, 169, 145, 230), 2)
+                arcade.draw_line(right_x + offset, hand_y_right + 4,
+                                 right_x + offset - 2, hand_y_right + 12, (172, 169, 145, 230), 2)
         equipment = weapon_state(data)
         if interior.mode == "deck" and equipment.get("weapon"):
-            px, py = WIDTH - 155, 108
-            recoil = equipment.get("shot_flash", 0.0) * 34.0
-            pistol = [(px - 64, py - 22 - recoil), (px + 22, py - 13 - recoil),
-                      (px + 62, py - 4 - recoil), (px + 58, py + 9 - recoil),
-                      (px - 12, py + 1 - recoil), (px - 28, py + 23 - recoil),
-                      (px - 54, py + 16 - recoil)]
-            arcade.draw_polygon_filled(pistol, (42, 49, 52, 245))
-            arcade.draw_polygon_outline(pistol, (180, 190, 185, 255), 2)
-            arcade.draw_line(px - 25, py - 10 - recoil, px - 14, py - 61 - recoil,
-                             (55, 62, 64, 255), 12)
-            arcade.draw_line(px - 25, py - 10 - recoil, px - 14, py - 61 - recoil,
-                             (145, 151, 145, 255), 2)
-            if equipment.get("shot_flash", 0.0) > 0:
-                arcade.draw_circle_filled(px + 72, py + 2, 15, (255, 205, 105, 150))
-                arcade.draw_circle_filled(px + 72, py + 2, 7, (255, 245, 190, 235))
-            # Celownik i krótki ślad pocisku łączą strzał z kierunkiem patrzenia.
             cx, cy = WIDTH / 2, HEIGHT / 2
-            arcade.draw_line(cx - 8, cy, cx - 3, cy, (235, 230, 205, 190), 1.5)
-            arcade.draw_line(cx + 3, cy, cx + 8, cy, (235, 230, 205, 190), 1.5)
-            arcade.draw_line(cx, cy - 8, cx, cy - 3, (235, 230, 205, 190), 1.5)
-            arcade.draw_line(cx, cy + 3, cx, cy + 8, (235, 230, 205, 190), 1.5)
-            if equipment.get("shot_flash", 0.0) > 0:
-                intensity = min(1.0, equipment["shot_flash"] / 0.12)
-                muzzle_x, muzzle_y = px + 72, py + 2
-                arcade.draw_line(muzzle_x, muzzle_y, cx, cy,
-                                 (255, 220, 145, int(215 * intensity)), 2.5)
-                arcade.draw_circle_filled(cx, cy, 3.5, (255, 245, 205, int(220 * intensity)))
+            movement_sway = math.sin(interior.walk_phase) * (5.0 if interior.is_moving else 1.2)
+            deck_sway = math.sin(interior.deck_roll_phase) * 2.2
+            recoil = equipment.get("shot_flash", 0.0)
+            kick = recoil * 92.0
+            px, py = WIDTH - 190 + movement_sway + deck_sway, 120 - kick
+            # Rękaw i dłoń podtrzymująca broń; widok broni jest częścią perspektywy gracza.
+            sleeve_points = [
+                (WIDTH - 52, -18), (WIDTH + 12, 4), (WIDTH + 8, 118),
+                (px + 83, py + 12), (px + 47, py - 28), (px + 8, py - 58),
+            ]
+            arcade.draw_polygon_filled(sleeve_points, (43, 51, 53, 255))
+            arcade.draw_polygon_outline(sleeve_points, (88, 98, 94, 210), 2)
+            hand_points = [
+                (px + 10, py + 14), (px + 38, py + 33), (px + 78, py + 21),
+                (px + 100, py - 9), (px + 86, py - 39), (px + 50, py - 49),
+                (px + 17, py - 31), (px - 2, py - 5),
+            ]
+            arcade.draw_polygon_filled(hand_points, (126, 112, 91, 255))
+            arcade.draw_polygon_outline(hand_points, (69, 65, 55, 230), 1.5)
+            # Chwyt pistoletu VIS: szkielet zamka, lufa, przyrządy celownicze i rękojeść.
+            slide_points = [
+                (px - 94, py + 100), (px - 69, py + 118), (px + 66, py + 42),
+                (px + 91, py + 22), (px + 83, py + 3), (px + 59, py + 8),
+                (px - 83, py + 82),
+            ]
+            arcade.draw_polygon_filled(slide_points, (36, 43, 45, 255))
+            arcade.draw_polygon_outline(slide_points, (181, 187, 176, 255), 2)
+            arcade.draw_line(px - 80, py + 91, px + 63, py + 18, (117, 129, 124, 255), 3)
+            arcade.draw_line(px - 92, py + 101, px - 105, py + 108, (28, 31, 32, 255), 5)
+            arcade.draw_line(px - 73, py + 111, px - 69, py + 126, (190, 194, 179, 255), 3)
+            # Szkielet spustu i kabłąk, wraz z fakturą okładzin rękojeści.
+            arcade.draw_line(px + 45, py + 26, px + 25, py - 2, (22, 27, 28, 255), 4)
+            arcade.draw_line(px + 25, py - 2, px + 49, py - 26, (145, 149, 139, 255), 2)
+            grip_points = [
+                (px + 54, py + 18), (px + 91, py + 1), (px + 125, py - 78),
+                (px + 106, py - 106), (px + 76, py - 96), (px + 39, py - 28),
+            ]
+            arcade.draw_polygon_filled(grip_points, (48, 54, 52, 255))
+            arcade.draw_polygon_outline(grip_points, (172, 178, 164, 255), 2)
+            for index in range(4):
+                gx = px + 79 + index * 7
+                gy = py - 42 - index * 12
+                arcade.draw_line(gx, gy, gx + 12, gy - 5, (104, 111, 101, 255), 1.5)
+            # Celownik pozostaje na środku widoku; po strzale odskakuje na moment w górę.
+            reticle_y = cy + min(12.0, kick * 0.22)
+            arcade.draw_line(cx - 9, reticle_y, cx - 3, reticle_y, (235, 230, 205, 205), 1.5)
+            arcade.draw_line(cx + 3, reticle_y, cx + 9, reticle_y, (235, 230, 205, 205), 1.5)
+            arcade.draw_line(cx, reticle_y - 9, cx, reticle_y - 3, (235, 230, 205, 205), 1.5)
+            arcade.draw_line(cx, reticle_y + 3, cx, reticle_y + 9, (235, 230, 205, 205), 1.5)
+            if recoil > 0:
+                intensity = min(1.0, recoil / 0.12)
+                muzzle_x, muzzle_y = px - 99, py + 104
+                arcade.draw_circle_filled(muzzle_x, muzzle_y, 17 * intensity, (255, 200, 105, int(175 * intensity)))
+                arcade.draw_circle_filled(muzzle_x, muzzle_y, 8 * intensity, (255, 247, 205, int(245 * intensity)))
+                arcade.draw_line(muzzle_x, muzzle_y, cx, reticle_y,
+                                 (255, 224, 155, int(175 * intensity)), 2)
+                arcade.draw_circle_filled(cx, reticle_y, 3.5, (255, 245, 205, int(220 * intensity)))
             draw_panel(WIDTH - 290, 18, 270, 56)
             add(f"VIS wz. 35   {equipment['magazine']}/8", WIDTH - 270, 45, gold, 12, bold=True)
             add("LPM / SPACE — STRZAŁ   |   R — PRZEŁADUJ", WIDTH - 270, 26, muted, 9)
