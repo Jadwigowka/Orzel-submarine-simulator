@@ -69,6 +69,21 @@ class WorldMapTests(unittest.TestCase):
         self.assertGreater(latitude, 54.0)
         self.assertAlmostEqual(longitude, 18.0, places=2)
 
+    def test_rhumb_position_keeps_constant_bearing_and_is_step_independent(self):
+        start = (54.5, 18.5)
+        direct = advance_rhumb_position(*start, 90.0, 60.0)
+        halfway = advance_rhumb_position(*start, 90.0, 30.0)
+        stepped = advance_rhumb_position(*halfway, 90.0, 30.0)
+        from world_map import rhumb_bearing
+        self.assertAlmostEqual(rhumb_bearing(*start, *direct), 90.0, places=7)
+        self.assertAlmostEqual(stepped[0], direct[0], places=9)
+        self.assertAlmostEqual(stepped[1], direct[1], places=9)
+
+    def test_rhumb_position_moves_north_without_longitude_drift(self):
+        latitude, longitude = advance_rhumb_position(54.0, 18.0, 0.0, 60.0)
+        self.assertGreater(latitude, 54.0)
+        self.assertAlmostEqual(longitude, 18.0, places=9)
+
     def test_invalid_position_is_rejected(self):
         with self.assertRaises(ValueError):
             advance_position(95.0, 18.0, 0.0, 1.0)
