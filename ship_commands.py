@@ -57,10 +57,20 @@ def _telegraph_step(data, step):
 
 
 def _depth_step(data, step):
-    # 1 punkt balastu odpowiada 2 m, więc 0,5 punktu daje dokładnie 1 m.
-    ballast_step = DEPTH_STEP_METERS / 2.0
-    data.ballast_level = max(0.0, min(100.0, data.ballast_level + ballast_step * int(step)))
+    # Zachowujemy stary rozkaz: równomierna zmiana obu zbiorników nie zmienia trymu.
+    ballast_step = DEPTH_STEP_METERS / 2.0 * int(step)
+    data.ballast_forward = max(0.0, min(100.0, data.ballast_forward + ballast_step))
+    data.ballast_aft = max(0.0, min(100.0, data.ballast_aft + ballast_step))
     return True, f"Zadane zanurzenie: {data.ballast_level * 2:.0f} m (krok {DEPTH_STEP_METERS:.0f} m)."
+
+
+def _ballast_tank_step(data, tank, step):
+    from ballast_model import adjust_tank
+    if isinstance(step, bool) or not isinstance(step, int):
+        return False, "Nastawa zbiornika musi być całkowitym krokiem."
+    value = adjust_tank(data, tank, float(step))
+    label = "dziobowym" if tank == "forward" else "rufowym"
+    return True, f"Balast zbiornika {label}: {value:.0f}%."
 
 
 def _sonar_toggle(data, _):
@@ -191,6 +201,8 @@ COMMANDS = {
     "telegraph": _telegraph,
     "telegraph_step": _telegraph_step,
     "depth_step": _depth_step,
+    "ballast_forward_step": lambda data, step: _ballast_tank_step(data, "forward", step),
+    "ballast_aft_step": lambda data, step: _ballast_tank_step(data, "aft", step),
     "autopilot_toggle": _autopilot_toggle,
     "sonar_toggle": _sonar_toggle,
     "sonar_ping": _sonar_ping,
@@ -219,7 +231,7 @@ COMMANDS = {
 
 # Które stanowisko może wydać który rozkaz. Dowódca może wydać każdy.
 STATION_COMMANDS = {
-    "navigation": {"telegraph", "telegraph_step", "depth_step", "autopilot_toggle", "reverse_toggle"},
+    "navigation": {"telegraph", "telegraph_step", "depth_step", "ballast_forward_step", "ballast_aft_step", "autopilot_toggle", "reverse_toggle"},
     "engines": {"engine_toggle", "propulsion_toggle", "telegraph", "telegraph_step", "reverse_toggle"},
     "sonar": {"sonar_toggle", "sonar_ping", "target_next"},
     "torpedoes": {"tubes_arm", "tubes_flood_forward", "torpedo_reload_forward", "torpedo_fire_forward", "target_next"},
