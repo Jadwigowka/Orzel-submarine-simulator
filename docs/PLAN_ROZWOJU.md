@@ -82,6 +82,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [x] Powiązać projekt systemu zadań z istniejącym Z-14 i potwierdzić, że Z-12 (ręczny przeładunek torped) pozostaje zakończony.
 - [ ] Zweryfikować mapowanie obecnego petty_battery na historyczny przedział pomocniczy lub przedni akumulatorowy oraz zaplanować brakujące przedziały pomocniczy, przedni akumulatorowy i rufowy torpedowy na podstawie czytelnego planu.
 - [x] Znaleźć dodatkową fotografię planu technicznego z zasobów prezentowanych przez Muzeum Marynarki Wojennej; odczytać ogólne etykiety zbiorników bez przypisywania im niezweryfikowanych pojemności.
+- [ ] Wysłać do Działu Historyczno-Naukowego MMW prośbę o skan planu w wysokiej rozdzielczości lub konsultację archiwalną.
 - [ ] Odczytać z planu w wysokiej rozdzielczości numery, położenie i przeznaczenie zbiorników.
 - [ ] Zweryfikować wtórne zestawienie pojemności balastów i zbiorników trymowych w dokumentacji pierwotnej.
 - [ ] Uzupełnić porównanie po analizie konkretnych materiałów z rozgrywki.
