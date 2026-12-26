@@ -68,6 +68,19 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [ ] Stosować przydział jednego właściciela AI na zadanie, osobne gałęzie i PR-y.
 
 **Poradnik:** [KOOPERACJA_AI.md](KOOPERACJA_AI.md).
+### 1b. Analiza UBOAT jako wzorca rozwoju Orła
+
+**STATUS: IN PROGRESS — rozpoczęto 26.12.2026.** Śledzenie zadania: [GitHub Issue #11](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/11).
+
+- [ ] Porównać organizację wnętrza, stanowiska, interakcje i animacje.
+- [ ] Przeanalizować procedury załogi: torpedy, działo, awarie i alarmy.
+- [ ] Porównać nawigację, peryskop, sonar, wykrywanie i walkę.
+- [ ] Przeanalizować kampanię, porty, zaopatrzenie i uszkodzenia.
+- [ ] Ocenić GUI, panele kontekstowe, animacje i informację zwrotną.
+- [ ] Sporządzić listę różnic UBOAT–Orzeł, priorytety wdrożenia i zależności.
+
+**Zasada:** UBOAT jest wzorcem funkcjonalnym i jakościowym. Nie kopiujemy jego kodu ani assetów. Zachowujemy Python + Arcade 3.3.3, działające mechaniki Orła i obecny priorytet stabilizacji; multiplayer pozostaje na końcu.
+
 ### 2. Wnętrze i interakcje
 - [ ] Poprawić jakość wizualną wnętrza bez zmiany działającego układu i sterowania.
 - [ ] Ulepszyć modele, materiały, oświetlenie i czytelność stanowisk.
