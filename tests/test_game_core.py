@@ -136,9 +136,11 @@ class NavigationTests(unittest.TestCase):
         set_engine_state(self.data, True)
         self.data.speed_level = 4
         self.data.heading_degrees = 0.0
-        with patch("game_core.current_max_speed", return_value=10.0), \\
-             patch("game_core._crew_skill", return_value=50.0), \\
-             patch("game_core.is_sea", return_value=True):
+        with (
+            patch("game_core.current_max_speed", return_value=10.0),
+            patch("game_core._crew_skill", return_value=50.0),
+            patch("game_core.is_sea", return_value=True),
+        ):
             advance_navigation(self.data, 2.0, throttle_input=1, turn_input=0.25)
         self.assertAlmostEqual(self.data.heading_degrees, 3.0, places=6)
 
