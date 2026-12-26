@@ -12,7 +12,7 @@ from game_core import compass_degrees
 from periscope import contact_type_known
 from world_map import (MAP_DIR, PORTS, distance_and_bearing, inverse_mercator, is_sea, local_to_world, mercator,
                        naval_bases_for_campaign, sea_route)
-from chart_geometry import aircraft_symbol_segments, visible_chart_contacts
+from chart_geometry import aircraft_symbol_segments, visible_chart_contacts, VERTEX, FRAGMENT
 
 LEFT, RIGHT, BOTTOM, TOP = 20, 1260, 104, 640
 MIN_SCALE, MAX_SCALE = float(RIGHT - LEFT), 1_200_000.0
