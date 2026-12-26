@@ -182,7 +182,7 @@ def ensure_campaign_data(data) -> None:
     default_maintenance = {
         "Silniki diesla": 100, "Silniki elektryczne": 100,
         "Akumulatory": 100, "Peryskop": 100, "Hydrofony": 100,
-        "Radiostacja": 100, "Wyrzutnie torped": 100,
+        "Radiostacja": 100, "Wyrzutnie torped": 100, "Hydraulika": 100,
     }
     maintenance = state.get("maintenance")
     if not isinstance(maintenance, dict):
