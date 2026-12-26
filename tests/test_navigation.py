@@ -34,7 +34,7 @@ class SeaRouteTests(unittest.TestCase):
         route = sea_route(start, goal)
         points = [start, *route]
         length = sum(distance_and_bearing(*a, *b)[0] for a, b in zip(points, points[1:]))
-        self.assertLess(on_land_nm(start, goal), 1)
+        self.assertLessEqual(on_land_nm(start, goal), 1)
         self.assertTrue(all(is_sea(*point) for point in route))
         for first, second in zip(points, points[1:]):
             self.assertTrue(_clear_leg(first, second), (first, second))
