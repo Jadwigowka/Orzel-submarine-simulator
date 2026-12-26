@@ -956,6 +956,7 @@ class SubmarineInteriorRenderer:
         dx = forward[0] * ahead - forward[1] * aside
         dz = forward[1] * ahead + forward[0] * aside
         input_length = math.hypot(dx, dz)
+        following_path = input_length <= 1e-6 and bool(self.path)
         wants_run = arcade.key.LSHIFT in pressed_keys or arcade.key.RSHIFT in pressed_keys
         movement_speed = layout.RUN_SPEED if wants_run else layout.WALK_SPEED
 
@@ -967,16 +968,16 @@ class SubmarineInteriorRenderer:
             target_velocity = (dx / input_length * movement_speed,
                                dz / input_length * movement_speed)
             self.move_velocity = list(layout.approach_velocity(
-                self.move_velocity, target_velocity, 18.0, delta_time
+                self.move_velocity, target_velocity, 80.0, delta_time
             ))
             self._move(self.move_velocity[0] * delta_time,
                        self.move_velocity[1] * delta_time)
-        elif self.path:
+        elif following_path:
             self.move_velocity = [0.0, 0.0]
             self._follow_path(movement_speed * delta_time)
         else:
             self.move_velocity = list(layout.approach_velocity(
-                self.move_velocity, (0.0, 0.0), 22.0, delta_time
+                self.move_velocity, (0.0, 0.0), 55.0, delta_time
             ))
             self._move(self.move_velocity[0] * delta_time,
                        self.move_velocity[1] * delta_time)
@@ -989,7 +990,10 @@ class SubmarineInteriorRenderer:
             # Jeden cykl kroku odpowiada około 1,65 m marszu. Animacja zależy
             # od realnego przesunięcia, więc nie chodzi się w miejscu przy ścianie.
             self.walk_phase = (self.walk_phase + travelled * math.tau / 1.65) % math.tau
-        if travelled <= 1e-5 and input_length > 1e-6:
+        if following_path:
+            # Automatyczne dojście kończy się dokładnie w punkcie stanowiska.
+            self.move_velocity = [0.0, 0.0]
+        elif travelled <= 1e-5 and input_length > 1e-6:
             # Nie kumuluj prędkości w ścianie; można od razu skręcić wzdłuż przeszkody.
             self.move_velocity = [0.0, 0.0]
         elif delta_time > 1e-6:
