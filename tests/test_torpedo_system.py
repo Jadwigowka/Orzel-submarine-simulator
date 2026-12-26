@@ -54,9 +54,9 @@ class TorpedoHandlingTests(unittest.TestCase):
         success, message = execute(self.data, "torpedo_reload_forward")
         self.assertFalse(success)
         self.assertIn("pełne", message.lower())
-        self.data.torpedos_in_magazine = 8
+        self.data.torpedos_in_magazine = 7
         state = ensure_torpedo_state(self.data)
-        state["bow_loaded"] = 4
+        state["bow_loaded"] = 3
         state["stern_loaded"] = 4
         success, message = execute(self.data, "torpedo_reload_forward")
         self.assertFalse(success)
