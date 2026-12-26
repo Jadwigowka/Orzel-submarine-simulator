@@ -78,6 +78,8 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [x] Potwierdzić konfigurację 8 wyrzutni wewnętrznych i 4 zewnętrznych obrotowych.
 - [x] Potwierdzić historyczną obsługę hydrofonów przez marynarzy-podsłuchowców.
 - [x] Znaleźć reprodukcję oryginalnego planu ogólnego „GENERAL ARRANGEMENT ORZEL-SEP Z25” w publikacji IPN.
+- [x] Audytować istniejącą procedurę przeładunku torped jako wzorzec przyszłego systemu zadań załogi i opisać kontrakt architektoniczny.
+- [ ] Zweryfikować podejrzenie odwróconego położenia przedziału bosmańskiego/akumulatorowego i oficerskiego w obecnym interior_layout.py oraz damage_model.py na podstawie czytelnego planu technicznego.
 - [x] Znaleźć dodatkową fotografię planu technicznego z zasobów prezentowanych przez Muzeum Marynarki Wojennej; odczytać ogólne etykiety zbiorników bez przypisywania im niezweryfikowanych pojemności.
 - [ ] Odczytać z planu w wysokiej rozdzielczości numery, położenie i przeznaczenie zbiorników.
 - [ ] Zweryfikować wtórne zestawienie pojemności balastów i zbiorników trymowych w dokumentacji pierwotnej.
