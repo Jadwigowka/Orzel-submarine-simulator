@@ -1791,7 +1791,9 @@ class GameView(arcade.View):
             target = float(waypoint["latitude"]), float(waypoint["longitude"])
             position = self.data.world_latitude, self.data.world_longitude
             distance, _ = distance_and_bearing(*position, *target)
-            if distance <= (1.0 if waypoint.get("via") else 0.18):
+            # Nie przełączaj punktu pośredniego z dużym wyprzedzeniem: skrót narożnika
+            # może przeciąć brzeg, mimo że oba zaplanowane odcinki są żeglowne.
+            if distance <= (0.12 if waypoint.get("via") else 0.18):
                 self._waypoint_reached(route, route_index)
                 return
             desired_heading = (rhumb_bearing(*position, *target) - 90.0) % 360.0
