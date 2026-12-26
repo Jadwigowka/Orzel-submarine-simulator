@@ -364,6 +364,31 @@ def _launcher(mesh, inner, outer, y, z):
 
 
 
+def _hatch_cover_vertices(center, angle):
+    """Okrągła pokrywa włazu obracana wokół zawiasu."""
+    mesh = Mesh()
+    cx, cy, cz = center
+    radius = 0.31
+    hinge_z = cz + radius
+    cosine, sine = math.cos(angle), math.sin(angle)
+
+    def hinge_point(x, y, z):
+        dz = z - hinge_z
+        return (x, y - dz * sine, hinge_z + dz * cosine)
+
+    middle = hinge_point(cx, cy, cz)
+    points = []
+    for index in range(24):
+        theta = math.tau * index / 24
+        points.append(hinge_point(cx + radius * math.cos(theta), cy,
+                                  cz + radius * math.sin(theta)))
+    for index in range(24):
+        mesh.tri(middle, points[index], points[(index + 1) % 24], (0.37, 0.42, 0.41))
+    mesh.cylinder(hinge_point(cx - radius, cy, hinge_z),
+                  hinge_point(cx + radius, cy, hinge_z), 0.025, (0.62, 0.52, 0.30), segments=12)
+    return mesh.data
+
+
 def _build_deck():
     """Model pokładu dostępny pieszo: poszycie, kiosk, relingi i działo."""
     v, mesh = [], Mesh()
