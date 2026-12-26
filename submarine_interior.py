@@ -473,6 +473,7 @@ class SubmarineInteriorRenderer:
             vertex_shader=VERTEX_SHADER, fragment_shader=FRAGMENT_SHADER
         )
         self.geometries = {}
+        self.geometry_signatures = {}
         has_aft_tubes = bool(getattr(game_data, "back_torpedo_launchers", 0))
         self.stations = tuple(
             station for station in layout.STATIONS
@@ -545,10 +546,9 @@ class SubmarineInteriorRenderer:
         )
 
     def _scene(self):
-        """Scena jest odświeżana również wtedy, gdy zmieni się stan zalania."""
+        """Scena odświeża się po zmianie zalania, nie gromadząc starych geometrii."""
         if self.mode == "deck":
-            cache_key = ("deck",)
-            damage_state = None
+            damage_state, signature = None, None
         else:
             damage_state = ensure_damage_state(self.game_data) if self.game_data is not None else None
             signature = tuple(
@@ -556,16 +556,18 @@ class SubmarineInteriorRenderer:
                  round(float(damage_state[key]["flooding"])))
                 for key, _label, _x0, _x1 in COMPARTMENTS
             ) if damage_state else ()
-            cache_key = (self.mode, signature)
-        if cache_key not in self.geometries:
+        if (self.mode not in self.geometries
+                or self.geometry_signatures.get(self.mode) != signature):
             vertices = (_build_deck() if self.mode == "deck" else _build_interior(
                 cutaway=self.mode == "cutaway",
                 front_launchers=getattr(self.game_data, "front_torpedo_launchers", 4) or 0,
                 back_launchers=getattr(self.game_data, "back_torpedo_launchers", 0) or 0,
                 damage_state=damage_state,
             ))
-            self.geometries[cache_key] = self._geometry(vertices)
-        return self.geometries[cache_key]
+            # Pod tym kluczem przechowujemy tylko aktualną geometrię danego trybu.
+            self.geometries[self.mode] = self._geometry(vertices)
+            self.geometry_signatures[self.mode] = signature
+        return self.geometries[self.mode]
 
     @staticmethod
     def _crew_model(facing=1, gait=0):
