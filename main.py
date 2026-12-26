@@ -1206,8 +1206,9 @@ class GameView(arcade.View):
 
     def _interior_key(self, symbol):
         interior = self.interior_renderer
-        if (interior.hatch_exit_pending or interior.hatch_exit_remaining > 0.0
-                or interior.hatch_entry_pending or interior.hatch_entry_remaining > 0.0):
+        if (interior.ladder_transition is not None or interior.hatch_exit_pending
+                or interior.hatch_exit_remaining > 0.0 or interior.hatch_entry_pending
+                or interior.hatch_entry_remaining > 0.0):
             return
         if interior.inventory_open:
             if symbol in (arcade.key.TAB, arcade.key.ESCAPE, arcade.key.F):
@@ -1256,6 +1257,8 @@ class GameView(arcade.View):
             interior.go_to("deck_hatch" if interior.mode == "deck" else "hatch")
         elif symbol == arcade.key.K:
             self._enter_tower()
+        elif symbol == arcade.key.SPACE and interior.mode == "deck" and weapon_state(self.data).get("weapon"):
+            self._command("fire_vis")
         elif symbol == arcade.key.R:
             if interior.mode == "deck" and weapon_state(self.data).get("weapon"):
                 self._command("reload_vis")
@@ -1316,7 +1319,15 @@ class GameView(arcade.View):
                 7.0,
             )
         elif request == "enter_submarine":
-            self._enter_interior()
+            # Przejście po drabince ustawiło już pozycję wewnątrz kiosku.
+            # Nie teleportuj gracza ponownie na drugi koniec drabinki.
+            self.interior_active = True
+            self.map_active = False
+            self.periscope_active = False
+            self.cursor_free = False
+            self.pressed_keys.clear()
+            self.interior_renderer.set_mode("first")
+            self.interior_renderer.level = 1
             self.interior_renderer._say("Wróciłeś do kiosku. Drabinka prowadzi do centrali.", 4.0)
 
     EXTERIOR_KEYS = {
@@ -2375,6 +2386,19 @@ class GameView(arcade.View):
                         "WASD — ruch   |   F — interakcja ze stanowiskiem   |   PPM — wybór stanowiska   |   "
                         "TAB — ekwipunek   |   M — mapa   |   L — dziennik   |   F1 — pomoc   |   I — widok zewnętrzny")
                 add(hint, WIDTH // 2, 16, muted, 10, anchor_x="center", key="interior-hint")
+        if interior.ladder_transition is not None:
+            # Pierwszoosobowa animacja rąk chwytających kolejne szczeble drabinki.
+            progress = float(interior.ladder_transition.get("progress", 0.0))
+            phase = progress * math.tau * 4.0
+            left_lift = max(0.0, math.sin(phase)) * 52.0
+            right_lift = max(0.0, math.sin(phase + math.pi)) * 52.0
+            sleeve = (35, 44, 49, 255)
+            glove = (112, 111, 95, 255)
+            arcade.draw_line(WIDTH * 0.30, -12, WIDTH * 0.43, 82 + left_lift, sleeve, 25)
+            arcade.draw_line(WIDTH * 0.70, -12, WIDTH * 0.57, 82 + right_lift, sleeve, 25)
+            arcade.draw_circle_filled(WIDTH * 0.43, 82 + left_lift, 17, glove)
+            arcade.draw_circle_filled(WIDTH * 0.57, 82 + right_lift, 17, glove)
+            arcade.draw_line(WIDTH * 0.46, 118, WIDTH * 0.54, 118, (116, 105, 78, 220), 5)
         equipment = weapon_state(data)
         if interior.mode == "deck" and equipment.get("weapon"):
             px, py = WIDTH - 155, 108
@@ -2392,6 +2416,18 @@ class GameView(arcade.View):
             if equipment.get("shot_flash", 0.0) > 0:
                 arcade.draw_circle_filled(px + 72, py + 2, 15, (255, 205, 105, 150))
                 arcade.draw_circle_filled(px + 72, py + 2, 7, (255, 245, 190, 235))
+            # Celownik i krótki ślad pocisku łączą strzał z kierunkiem patrzenia.
+            cx, cy = WIDTH / 2, HEIGHT / 2
+            arcade.draw_line(cx - 8, cy, cx - 3, cy, (235, 230, 205, 190), 1.5)
+            arcade.draw_line(cx + 3, cy, cx + 8, cy, (235, 230, 205, 190), 1.5)
+            arcade.draw_line(cx, cy - 8, cx, cy - 3, (235, 230, 205, 190), 1.5)
+            arcade.draw_line(cx, cy + 3, cx, cy + 8, (235, 230, 205, 190), 1.5)
+            if equipment.get("shot_flash", 0.0) > 0:
+                intensity = min(1.0, equipment["shot_flash"] / 0.12)
+                muzzle_x, muzzle_y = px + 72, py + 2
+                arcade.draw_line(muzzle_x, muzzle_y, cx, cy,
+                                 (255, 220, 145, int(215 * intensity)), 2.5)
+                arcade.draw_circle_filled(cx, cy, 3.5, (255, 245, 205, int(220 * intensity)))
             draw_panel(WIDTH - 290, 18, 270, 56)
             add(f"VIS wz. 35   {equipment['magazine']}/8", WIDTH - 270, 45, gold, 12, bold=True)
             add("LPM — STRZAŁ   |   R — PRZEŁADUJ", WIDTH - 270, 26, muted, 9)
