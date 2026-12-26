@@ -1418,8 +1418,8 @@ class GameView(arcade.View):
         elif self.periscope_active:
             self._use_rangefinder()
         elif interior and interior.inventory_open:
-            for left, command in ((395, "use_medkit"), (645, "use_repair_kit")):
-                if left <= x <= left + 240 and 200 <= y <= 236:
+            for command, left, bottom, width, height in self._inventory_buttons():
+                if left <= x <= left + width and bottom <= y <= bottom + height:
                     self._command(command)
         elif interior and interior.active_station:
             self._panel_click(x, y)
@@ -2251,22 +2251,68 @@ class GameView(arcade.View):
         if interior.inventory_open:
             self._draw_inventory()
 
+    def _inventory_geometry(self):
+        """Ekwipunek zakotwiczony przy szafie z wyposażeniem w scenie 3D."""
+        anchor = self.interior_renderer.project_station("weapons")
+        if anchor is None:
+            anchor = (WIDTH / 2, HEIGHT / 2)
+        panel_width = 560
+        row_count = len(inventory_items(self.data)) + 3
+        panel_height = max(320, min(470, 132 + row_count * 23))
+        left = WIDTH - panel_width - 22 if anchor[0] < WIDTH / 2 else 22
+        bottom = max(76, min(HEIGHT - panel_height - 82, anchor[1] - panel_height / 2))
+        return left, bottom, panel_width, panel_height, anchor
+
+    def _inventory_buttons(self):
+        left, bottom, panel_width, _height, _anchor = self._inventory_geometry()
+        width, height, gap = 240, 36, 16
+        start = left + (panel_width - (2 * width + gap)) / 2
+        return (
+            ("use_medkit", start, bottom + 18, width, height),
+            ("use_repair_kit", start + width + gap, bottom + 18, width, height),
+        )
+
     def _draw_inventory(self):
         add, text, muted, gold = self.overlay.add, UI_COLORS["text"], UI_COLORS["muted"], (255, 220, 145, 255)
-        draw_rounded_box(365, 185, 550, 385, (5, 20, 31, 245), 14)
-        add("MAGAZYN OKRĘTOWY", 395, 532, text, 18, bold=True)
+        left, bottom, panel_width, panel_height, anchor = self._inventory_geometry()
+        right, top = left + panel_width, bottom + panel_height
+        edge_x = right if anchor[0] < left else left
+        edge_y = max(bottom + 18, min(top - 18, anchor[1]))
+        arcade.draw_line(anchor[0], anchor[1], edge_x, edge_y, (90, 195, 190, 185), 2)
+        arcade.draw_circle_outline(anchor[0], anchor[1], 9 + math.sin(self.scene_time * 4.0) * 2,
+                                   (110, 225, 210, 210), 2)
+        draw_rounded_box(left, bottom, panel_width, panel_height, (5, 20, 31, 242), 14)
+        pulse = (math.sin(self.scene_time * 3.5) + 1.0) * 0.5
+        arcade.draw_lrbt_rectangle_outline(left, right, bottom, top,
+                                           (65, 155, 160, int(125 + pulse * 90)), 2)
+        add("WYPOSAŻENIE OKRĘTU", left + 18, top - 30, (115, 205, 198, 255), 10, bold=True)
+        add("MAGAZYN OKRĘTOWY", left + 18, top - 60, text, 18, bold=True)
         rows = [*inventory_items(self.data),
                 ("torpedy", f"{self.data.torpedos_in_magazine} / {self.data.max_torpedo_in_magazine}"),
                 ("naboje do działa", self.data.gun_ammo),
                 ("żywność (racje)", self.data.campaign_state.get("supplies", {}).get("food", 0))]
+        available_height = max(23, top - bottom - 132)
+        spacing = min(23, available_height / max(1, len(rows)))
         for index, (name, quantity) in enumerate(rows):
-            y = 502 - index * 25
-            add(str(name).upper(), 400, y, text, 12, key=("item", index))
-            add(str(quantity), 880, y, gold, 13, anchor_x="right", bold=True, key=("quantity", index))
-        for left, label in ((395, "1  UŻYJ APTECZKI"), (645, "2  UŻYJ ZESTAWU NAPR.")):
-            draw_rounded_box(left, 200, 240, 36, UI_COLORS["button"], 8)
-            add(label, left + 120, 212, text, 12, anchor_x="center", bold=True)
-        add("TAB / ESC — zamknij", 885, 535, muted, 11, anchor_x="right")
+            y = top - 98 - index * spacing
+            add(str(name).upper(), left + 20, y, text, 11, key=("inventory-item", index))
+            add(str(quantity), right - 20, y, gold, 12, anchor_x="right", bold=True,
+                key=("inventory-quantity", index))
+        for command, button_left, button_bottom, width, height in self._inventory_buttons():
+            hovered = (button_left <= self.ui_pointer[0] <= button_left + width
+                       and button_bottom <= self.ui_pointer[1] <= button_bottom + height)
+            draw_rounded_box(button_left, button_bottom, width, height,
+                             UI_COLORS["hover"] if hovered else UI_COLORS["button"], 8)
+            if hovered:
+                glow = (math.sin(self.scene_time * 7.0) + 1.0) * 0.5
+                arcade.draw_lrbt_rectangle_outline(button_left - 1, button_left + width + 1,
+                                                  button_bottom - 1, button_bottom + height + 1,
+                                                  (100, 225, 220, int(105 + glow * 140)), 2)
+            label = "1  UŻYJ APTECZKI" if command == "use_medkit" else "2  UŻYJ ZESTAWU NAPRAWCZEGO"
+            fitted, size = fit_text(label, 11, width - 18, bold=True)
+            add(fitted, button_left + width / 2, button_bottom + 11, text, size,
+                anchor_x="center", bold=True, key=("inventory-button", command))
+        add("TAB / ESC — zamknij", right - 18, top - 30, muted, 9, anchor_x="right")
 
     def _draw_alerts(self, y):
         """Ostrzeżenia bojowe widoczne w każdym widoku, także we wnętrzu."""
