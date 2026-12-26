@@ -1544,7 +1544,7 @@ class GameView(arcade.View):
         bright = (115, 225, 210, 245)
         arcade.draw_circle_outline(cx, cy, radius, muted, 2)
         arcade.draw_circle_outline(cx, cy, radius - 5, (65, 105, 115, 150), 1)
-        if station in ("navigation", "deck_gun"):
+        if station in ("navigation", "tower_helm", "deck_gun"):
             for degree in range(0, 360, 30):
                 angle = math.radians(degree)
                 inner, outer = radius - (12 if degree % 90 == 0 else 7), radius - 2
