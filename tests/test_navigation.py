@@ -21,6 +21,11 @@ def on_land_nm(start, goal):
 
 
 class SeaRouteTests(unittest.TestCase):
+    def test_nearest_coarse_sea_cells_exist_for_swinoujscie_and_lisbon(self):
+        for name in ("Świnoujście", "Lizbona"):
+            with self.subTest(port=name):
+                self.assertIsNotNone(_nearest_sea_cell(port_position(name)))
+
     def test_every_port_is_at_sea_and_reachable_from_gdynia(self):
         for name, (latitude, longitude, _country) in PORTS.items():
             with self.subTest(port=name):
