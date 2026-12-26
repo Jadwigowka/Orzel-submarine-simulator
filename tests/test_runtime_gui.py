@@ -463,7 +463,7 @@ class TimeControlTests(GuiTestCase):
         world["air_patrol_remaining"] = 0.0
         # Izoluj test alarmu od geograficznej osłony portu i losowości generatora.
         with patch("world_simulation.within_port_safe_zone", return_value=False), \
-             patch("world_simulation._next_rng", side_effect=lambda *_args: Random(1)):
+             patch("world_simulation._next_rng", side_effect=lambda *_args: Random(4)):
             self.view.on_update(1 / 30)
         self.assertGreater(world["air_alert"], 15)
         self.assertEqual(self.view.time_scale, 1)
