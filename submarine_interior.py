@@ -991,7 +991,7 @@ class SubmarineInteriorRenderer:
         """Ruchoma lufa działa: obrót w poziomie i podniesienie są widoczne w 3D."""
         bearing = float(getattr(self.game_data, "gun_bearing_degrees", 0.0))
         elevation = float(getattr(self.game_data, "gun_elevation_degrees", 15.0))
-        state = (round(bearing, 2), round(elevation, 2))
+        state = (round(bearing, 2), round(elevation, 2), self.deck_gun_recoil > 0.02)
         if self.deck_gun_geometry is None or state != self.deck_gun_state:
             mesh = Mesh()
             base_x, base_y, base_z = 8.70, 0.88, 0.0
@@ -1011,6 +1011,18 @@ class SubmarineInteriorRenderer:
                 end[2] + math.cos(pitch) * math.sin(yaw) * 0.08,
             )
             mesh.cylinder(end, muzzle, 0.16, DARK_STEEL, segments=20)
+            if self.deck_gun_recoil > 0.02:
+                flash_strength = min(1.0, self.deck_gun_recoil / 0.18)
+                flash_length = 0.22 + 0.20 * flash_strength
+                flash_end = (
+                    muzzle[0] + math.cos(pitch) * math.cos(yaw) * flash_length,
+                    muzzle[1] + math.sin(pitch) * flash_length,
+                    muzzle[2] + math.cos(pitch) * math.sin(yaw) * flash_length,
+                )
+                mesh.cylinder(muzzle, flash_end, 0.07 + 0.05 * flash_strength,
+                              (0.95, 0.66, 0.22), segments=16)
+                mesh.cylinder(muzzle, flash_end, 0.035 + 0.025 * flash_strength,
+                              (1.0, 0.91, 0.62), segments=12)
             self.deck_gun_geometry = self._geometry(mesh.data)
             self.deck_gun_state = state
         self.deck_gun_geometry.render(self.program)
