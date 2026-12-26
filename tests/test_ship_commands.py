@@ -43,6 +43,24 @@ class ShipCommandTests(unittest.TestCase):
         self.assertTrue(execute(self.data, "torpedo_fire")[0])
         self.assertEqual(self.data.torpedos_in_magazine, 19)
 
+    def test_aft_launcher_fires_only_into_rear_sector(self):
+        target = self.data.sonar_contacts[0]
+        target.update(x_nm=-3.0, y_nm=0.0, detected=True, confidence=100.0)
+        self.data.selected_target_id = target["id"]
+        execute(self.data, "tubes_arm")
+        success, message = execute(self.data, "torpedo_fire_aft")
+        self.assertTrue(success, message)
+        self.assertEqual(self.data.active_torpedoes[-1]["launcher"], "RUFA")
+
+    def test_aft_launcher_rejects_forward_target(self):
+        target = self.data.sonar_contacts[0]
+        target.update(x_nm=3.0, y_nm=0.0, detected=True, confidence=100.0)
+        self.data.selected_target_id = target["id"]
+        execute(self.data, "tubes_arm")
+        success, message = execute(self.data, "torpedo_fire_aft")
+        self.assertFalse(success)
+        self.assertIn("RUFOWYCH", message)
+
     def test_empty_magazine_cannot_be_armed(self):
         self.data.torpedos_in_magazine = 0
         self.assertFalse(execute(self.data, "tubes_arm")[0])
