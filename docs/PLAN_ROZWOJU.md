@@ -46,11 +46,15 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 ### 1. Testy runtime i stabilność rozgrywki
 
-<escape>**STATUS: IN PROGRESS — rozpoczęto 26.12.2026.**</escape> Śledzenie zadania: [GitHub Issue #9](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/9). Przegląd repozytorium i planu wykonany; ręczny test w uruchomionej grze nadal oczekuje na wykonanie i nie jest oznaczony jako zaliczony.
+<escape>**STATUS: IN PROGRESS — automatyczne testy GUI i nawigacji wdrożone; oczekuje wyłącznie ręczny test w zwykłym oknie gry.**</escape> Śledzenie zadania: [GitHub Issue #9](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/9). Przegląd repozytorium i planu wykonany; ręczny test w uruchomionej grze nadal oczekuje na wykonanie i nie jest oznaczony jako zaliczony.
 
 **Audyt automatyczny wykonany 26.12.2026:**
 - [x] Potwierdzono, że `tests/test_interior_layout.py` obejmuje kolizje wyposażenia, przejścia w grodziach, drożność korytarza, dostępność stanowisk, kiosk, włazy oraz trasowanie po pokładzie.
-- [x] PR #51 — pełne testy GUI przez Xvfb/Mesa oraz poprawki nawigacji; scalony do `main` w commit `9dae820fd8d4a95d0b01840502f9c752ea0eaf71`. Workflow `Python tests` i `Python checks` zakończyły się powodzeniem. Ręczny test w zwykłym oknie gry nadal oczekuje.
+- [x] PR #51 — pełne testy GUI przez Xvfb/Mesa oraz poprawki nawigacji; scalony do `main` w commit `9dae820fd8d4a95d0b01840502f9c752ea0eaf71`. Workflow `Python tests` i `Python checks` zakończyły się powodzeniem.
+- [x] PR #55 — model balastu i trym; scalony.
+- [x] PR #56 — poprawione zużycie hydrauliki; scalony.
+- [x] PR #57 — integracja przeładunku torped ze schedulerem; scalony w `f45642b3d9dbc24b427acb197d0d2a8f0afc24f0`.
+- [ ] Ręczny test w zwykłym oknie gry nadal oczekuje — [Issue #9](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/9) i [Issue #53](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/53).
 
 **Nadal wymaga ręcznego sprawdzenia w uruchomionej grze:**
 - [ ] Ręcznie sprawdzić przechodzenie między przedziałami, kolizje i interakcje.
@@ -63,15 +67,16 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 **Cel:** stabilna, możliwa do rozegrania kampania bez błędów blokujących.
 
 ### 1a. Dokumentacja i współpraca AI
-- [x] Przygotowano poradnik współpracy wielu AI w `docs/KOOPERACJA_AI.md`.
+- [x] Przygotowano i zaktualizowano poradnik `docs/KOOPERACJA_AI.md`.
 - [x] Podzielono role między koordynatora/architekta, mechaniki, wnętrze 3D i GUI, załogę, testy oraz dokumentację.
-- [x] Ponumerowano zadania od `Z-01` do `Z-39`, wraz z właścicielami i zależnościami.
-- [ ] Stosować przydział jednego właściciela AI na zadanie, osobne gałęzie i PR-y.
+- [x] Ponumerowano zadania Z-01–Z-48, wraz z właścicielami, zależnościami, statusami i osobnymi Issues.
+- [x] Ustalono kontrolę zgodności branchy z aktualnym `main` przed i po implementacji.
+- [x] Wydzielono integracje pomp, napraw i działa do osobnych Issues #58–#60.
 
 **Poradnik:** [KOOPERACJA_AI.md](KOOPERACJA_AI.md).
 ### 1b. Analiza UBOAT jako wzorca rozwoju Orła
 
-**STATUS: IN PROGRESS — rozpoczęto 26.12.2026.** Śledzenie zadania: [GitHub Issue #11](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/11).
+**STATUS: ANALIZA BAZOWA ZAKOŃCZONA 26.12.2026.** [Issue #11 zamknięte](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/11); raport: `ANALIZA_UBOAT.md`. Nierozstrzygnięte kwerendy historyczne i dalsze wdrożenia pozostają osobnymi punktami poniżej.
 
 - [x] Wykonać wstępne porównanie publicznych materiałów UBOAT z aktualnymi modułami Orła.
 - [x] Spisać istniejące mechaniki, luki i zależności techniczne.
@@ -127,7 +132,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 ### 2a. Model balastu i trymu — Z-40
 
-**STATUS: W TRAKCIE — fundament modelu w PR #40.** [Issue #13](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/13).
+**STATUS: IMPLEMENTACJA ZAKOŃCZONA — PR #55 i #56 scalone.** [Issue #13 zamknięte](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/13).
 
 - [x] Rozdzielić stan napełnienia zbiornika dziobowego i rufowego.
 - [x] Zachować średni poziom jako zgodny wstecznie interfejs dla dotychczasowego sterowania zanurzeniem.
@@ -154,7 +159,11 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [ ] Dodać przydzielanie marynarzy do obsługi działa pokładowego.
 - [ ] Marynarze powinni dojść do stanowiska działa, zająć pozycje i wykonywać czynności obsługowe.
 - [ ] Dopracować przydziały stanowisk, rozkazy i współpracę załogi podczas alarmów.
-- [ ] Zrealizować wspólny scheduler zadań z rezerwacją marynarzy i przestrzeni, kolejką priorytetów, przerwaniem alarmem i bezpiecznym wznowieniem — [Issue #14 / Z-41](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/14).
+- [x] Zrealizować fundament wspólnego schedulera: zadania, kwalifikacje, rezerwacje, kolejka, przerwanie/wznowienie i zapis/odtworzenie — PR #52.
+- [x] Zintegrować ręczny przeładunek torped ze schedulerem, zachowując fazy animacji i zapis kampanii — PR #57; [Issue #14 zamknięte jako zakończony etap bazowy](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/14).
+- [ ] Z-46: podłączyć pompy do schedulera — [Issue #58](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/58).
+- [ ] Z-47: podłączyć naprawy do schedulera — [Issue #59](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/59).
+- [ ] Z-48: podłączyć obsługę działa pokładowego do schedulera — [Issue #60](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/60).
 - [ ] Rozbudować reakcje załogi na awarie, pożary i zalania.
 
 **Cel:** załoga wykonuje widoczne czynności, a jej obecność ma znaczenie dla działania okrętu.
@@ -222,13 +231,15 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 ## Najbliższa kolejność
 
-1. Test runtime: kiosk, włazy, drabinki, kolizje i stanowiska.
-2. Ulepszenie wnętrza i interakcji.
-3. Widoczna obsługa torped i działa przez załogę.
-4. Dopracowanie walki oraz alarmów lotniczych.
-5. Zaopatrzenie i odzyskiwanie zasobów z wraków.
-6. Pomiar wydajności i dalsza optymalizacja.
-7. Rozbudowa zawartości — niski priorytet, dopiero po ustabilizowaniu podstawowej rozgrywki.\n8. Multiplayer na samym końcu, po ustabilizowaniu trybu jednoosobowego.
+1. Z-46 — integracja pomp ze schedulerem (Issue #58).
+2. Z-47 — integracja napraw ze schedulerem (Issue #59).
+3. Z-48 — integracja działa pokładowego ze schedulerem (Issue #60).
+4. Wykonać ręczny test zintegrowanego `main` w zwykłym oknie gry (Issues #9 i #53).
+5. Kontynuować poprawę wnętrza, GUI i interakcji na podstawie wyników testu.
+6. Dopracować walkę, alarmy lotnicze i kampanię.
+7. Pomiar wydajności i dalsza optymalizacja.
+8. Rozbudowa zawartości — niski priorytet.
+9. Multiplayer na samym końcu, po ustabilizowaniu trybu jednoosobowego.
 
 ## Kryterium gotowości do wydania
 
