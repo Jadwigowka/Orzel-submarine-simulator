@@ -106,7 +106,8 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [x] Rozdzielić zwykłe balastowanie, szybkie zanurzanie i awaryjne przedmuchiwanie na osobne tryby i komendy.
 - [x] Dodać zasób sprężonego powietrza zużywany podczas awaryjnego przedmuchu oraz jego uzupełnianie w porcie przy pracujących silnikach.
 - [x] Dodać interaktywne stanowisko balastowe z klikanymi przyciskami, nastawami dziobu/rufy oraz podglądem aktualnego i docelowego trymu.
-- [ ] Powiązać sterowanie z zasilaniem, hydrauliką, uszkodzeniami i przydziałem załogi.
+- [x] Dodać sprawność hydrauliki do stanu obsługi technicznej, jej zużycie podczas zwykłego balastowania oraz zatrzymanie normalnych operacji po awarii; przedmuch awaryjny pozostaje niezależnym obejściem.
+- [ ] Powiązać balast z zasilaniem okrętu, uszkodzeniami przedziałów i przydziałem marynarzy do obsługi.
 - [ ] Zweryfikować historyczne rozmieszczenie i pojemności zbiorników; do tego czasu parametry modelu pozostają jawną abstrakcją gry.
 
 **Ograniczenie:** obecny model procentowy i zakres kąta trymu ±8° są parametrami symulacji, nie zatwierdzonymi danymi historycznymi ORP „Orzeł”.
