@@ -1184,6 +1184,8 @@ class GameView(arcade.View):
             arcade.key.A: ("ballast_aft_step", -2),
             arcade.key.E: ("ballast_both_step", 2),
             arcade.key.Q: ("ballast_both_step", -2),
+            arcade.key.R: ("ballast_quick_dive", None),
+            arcade.key.B: ("ballast_emergency_blow", None),
             arcade.key.H: ("ballast_hold", None),
         },
         "engines": {
@@ -1532,6 +1534,7 @@ class GameView(arcade.View):
         "ballast": ((arcade.key.W, "W  + DZIOB"), (arcade.key.S, "S  - DZIOB"),
                      (arcade.key.D, "D  + RUFA"), (arcade.key.A, "A  - RUFA"),
                      (arcade.key.E, "E  + OBA"), (arcade.key.Q, "Q  - OBA"),
+                     (arcade.key.R, "R  SZYBKO"), (arcade.key.B, "B  PRZEDMUCH"),
                      (arcade.key.H, "H  STOP"), (arcade.key.F, "F  ODEJDŹ")),
         "engines": ((arcade.key.G, "G  START/STOP"), (arcade.key.V, "V  DIESEL/ELEKTR."), (arcade.key.W, "W  SZYBCIEJ"),
                     (arcade.key.S, "S  WOLNIEJ"), (arcade.key.Z, "Z  WSTECZNY"), (arcade.key.F, "F  ODEJDŹ")),
@@ -2294,6 +2297,8 @@ class GameView(arcade.View):
                 f"RUFA — {data.ballast_aft:.1f}% / CEL {data.ballast_aft_target:.1f}%",
                 f"TRYM {data.trim_degrees:+.1f}° / CEL {data.target_trim_degrees:+.1f}°   |   "
                 f"GŁĘBOKOŚĆ DZIOBU/RUFY {data.bow_depth_m:.1f}/{data.stern_depth_m:.1f} m",
+                f"POWIETRZE SPRĘŻONE {data.compressed_air_percent:.1f}%   |   "
+                f"TRYB: {'PRZEDMUCH AWARYJNY' if data.ballast_emergency_blow else 'SZYBKIE ZANURZENIE' if data.ballast_fast_dive else 'NORMALNY'}",
             )
         if station == "engines":
             maintenance = data.campaign_state.get("maintenance", {})
