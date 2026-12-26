@@ -5,6 +5,7 @@ import math
 import random
 
 from game_core import apply_damage
+from world_map import within_port_safe_zone
 
 
 WEATHER = {
@@ -226,7 +227,7 @@ def advance_world(data, delta_seconds):
 
     # Strefa portowa chroni również przed patrolami lotniczymi.
     # Gdy okręt wróci pod osłonę, alarm i już nadlatujące samoloty są odwoływane.
-    protected_by_port = math.hypot(data.position_x_nm, data.position_y_nm) <= PORT_SAFE_ZONE_NM
+    protected_by_port = within_port_safe_zone(data, PORT_SAFE_ZONE_NM)
     if protected_by_port:
         world["air_alert"] = 0.0
         world["aircraft_patrols"] = []
