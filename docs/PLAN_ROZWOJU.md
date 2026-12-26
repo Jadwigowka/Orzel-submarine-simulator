@@ -72,12 +72,20 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 **STATUS: IN PROGRESS — rozpoczęto 26.12.2026.** Śledzenie zadania: [GitHub Issue #11](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/11).
 
-- [ ] Porównać organizację wnętrza, stanowiska, interakcje i animacje.
-- [ ] Przeanalizować procedury załogi: torpedy, działo, awarie i alarmy.
-- [ ] Porównać nawigację, peryskop, sonar, wykrywanie i walkę.
-- [ ] Przeanalizować kampanię, porty, zaopatrzenie i uszkodzenia.
-- [ ] Ocenić GUI, panele kontekstowe, animacje i informację zwrotną.
-- [ ] Sporządzić listę różnic UBOAT–Orzeł, priorytety wdrożenia i zależności.
+- [x] Wykonać wstępne porównanie publicznych materiałów UBOAT z aktualnymi modułami Orła.
+- [x] Spisać istniejące mechaniki, luki i zależności techniczne.
+- [x] Potwierdzić historyczny podział kadłuba na 8 przedziałów wodoszczelnych.
+- [x] Potwierdzić konfigurację 8 wyrzutni wewnętrznych i 4 zewnętrznych obrotowych.
+- [x] Potwierdzić historyczną obsługę hydrofonów przez marynarzy-podsłuchowców.
+- [x] Znaleźć reprodukcję oryginalnego planu ogólnego „GENERAL ARRANGEMENT ORZEL-SEP Z25” w publikacji IPN.
+- [ ] Odczytać z planu w wysokiej rozdzielczości numery, położenie i przeznaczenie zbiorników.
+- [ ] Zweryfikować wtórne zestawienie pojemności balastów i zbiorników trymowych w dokumentacji pierwotnej.
+- [ ] Uzupełnić porównanie po analizie konkretnych materiałów z rozgrywki.
+- [ ] Uzgodnić priorytety wdrożenia i dodać zaakceptowane zadania do planu.
+
+**Raport roboczy:** [ANALIZA_UBOAT.md](ANALIZA_UBOAT.md).
+
+**Aktualizacja historyczna (26.12.2026):** potwierdzono 8 przedziałów wodoszczelnych oraz konfigurację 8 wyrzutni wewnętrznych + 4 zewnętrznych obrotowych. Nie potwierdzono jeszcze pełnego schematu zbiorników balastowych/trymowych ani modelu hydrolokatora. Szczegóły i źródła w raporcie.
 
 **Zasada:** UBOAT jest wzorcem funkcjonalnym i jakościowym. Nie kopiujemy jego kodu ani assetów. Zachowujemy Python + Arcade 3.3.3, działające mechaniki Orła i obecny priorytet stabilizacji; multiplayer pozostaje na końcu.
 
