@@ -96,6 +96,8 @@ FURNITURE = (
     # Kiosk
     Solid("kolumna peryskopu w kiosku", 1.22, 1.58, 0.72, 1.05, y1=TOWER_CEILING_Y, level=1, drawn=False),
     Solid("drabinka włazu", 0.30, 0.90, -1.05, -0.85, y1=TOWER_CEILING_Y, level=1, drawn=False),
+    Solid("pulpit sterowy kiosku", 0.86, 1.44, -0.56, -0.14,
+          y0=TOWER_FLOOR_Y, y1=TOWER_FLOOR_Y + 0.52, level=1, drawn=False),
 )
 
 
@@ -124,7 +126,7 @@ STATIONS = (
     Station("HYDROFONY", 3.10, 1.20, "sonar", (3.10, 0.65)),
     Station("DRABINKA DO KIOSKU", -0.40, 1.05, "ladder_up", (-0.40, 0.50)),
     Station("DRABINKA DO CENTRALI", -0.40, 0.85, "ladder_down", (-0.40, 0.30), 1),
-    Station("STEROWANIE W KIOSKU", 1.15, -0.35, "tower_helm", (1.00, -0.35), 1),
+    Station("STEROWANIE W KIOSKU", 1.15, -0.35, "tower_helm", (0.55, -0.35), 1),
     Station("PERYSKOP BOJOWY", 1.40, 0.72, "combat_periscope", (0.65, 0.65), 1),
     Station("WŁAZ WYJŚCIOWY", 0.60, -0.62, "hatch", (0.60, -0.10), 1),
     Station("WŁAZ DO OKRĘTU", 0.60, -1.38, "deck_hatch", (0.60, -1.20), 2),
