@@ -463,13 +463,16 @@ def advance_systems(data: GameData, delta_time: float) -> None:
             data.last_system_warning = "PRZEDMUCH ZAKOŃCZONY — ZBIORNIKI OPRÓŻNIONE"
         elif data.compressed_air_percent <= 1e-9:
             data.last_system_warning = "PRZEDMUCH PRZERWANY — BRAK SPRĘŻONEGO POWIETRZA"
-    ballast_changed = (
-        abs(data.ballast_forward - before_ballast[0]) > 1e-9
-        or abs(data.ballast_aft - before_ballast[1]) > 1e-9
+    ballast_moved = (
+        abs(data.ballast_forward - before_ballast[0])
+        + abs(data.ballast_aft - before_ballast[1])
     )
-    if ballast_changed and not emergency_blow_active and maintenance is not None:
+    if ballast_moved > 1e-9 and not emergency_blow_active and maintenance is not None:
+        # Zużycie zależy od faktycznie przepompowanej wody, nie od czasu klatki.
+        # 0,02 pp integralności na 1 pp ruchu każdego zbiornika daje 4 pp
+        # zużycia przy pełnym napełnieniu obu zbiorników.
         maintenance["Hydraulika"] = max(
-            0.0, hydraulic_integrity - delta_time * 0.00001
+            0.0, hydraulic_integrity - ballast_moved * 0.02
         )
     if (not submerged and data.current_port and engines_running
             and not data.ballast_fast_dive and not data.ballast_emergency_blow):
