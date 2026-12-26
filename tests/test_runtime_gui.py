@@ -195,7 +195,8 @@ class FirstPersonTests(GuiTestCase):
         self.assertIn("SPACJA  RUFOWA", buttons)
         target = self.data.sonar_contacts[0]
         target.update(x_nm=-3.0, y_nm=0.0, detected=True, confidence=100.0)
-        self.data.selected_target_id = target["id"]
+        self.view._panel_click(300, 280)
+        self.assertEqual(self.data.selected_target_id, target["id"])
         self.press(K.U, K.SPACE)
         self.assertEqual(self.data.active_torpedoes[-1]["launcher"], "RUFA")
         self.draw()
