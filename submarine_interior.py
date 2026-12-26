@@ -373,23 +373,16 @@ def _build_interior(cutaway=False, front_launchers=4, back_launchers=0, damage_s
                           0.045, color, segments=10)
     v.extend(mesh.data)
     if damage_state:
-        for key, label, x0, x1 in COMPARTMENTS:
+        from damage_geometry import damage_overlay_boxes
+        for key, _label, x0, x1 in COMPARTMENTS:
             section = damage_state.get(key, {})
-            water = max(0.0, min(1.0, float(section.get("flooding", 0.0)) / 100.0))
-            integrity = max(0.0, min(100.0, float(section.get("integrity", 100.0))))
-            if water > 0.01:
-                water_height = 0.02 + water * 0.92
-                _box(v, x0 + 0.12, floor + 0.015, -1.68,
-                     x1 - 0.12, floor + water_height, 1.68,
-                     (0.035, 0.15 + water * 0.05, 0.21 + water * 0.04))
-            if integrity < 70.0:
-                x = (x0 + x1) / 2.0
-                crack_y = floor + 0.90
-                for index in range(3):
-                    offset = (index - 1) * 0.18
-                    _box(v, x + offset - 0.07, crack_y - 0.12, 1.68,
-                         x + offset + 0.07, crack_y + 0.12, 1.72,
-                         (0.16, 0.055, 0.045))
+            overlays = damage_overlay_boxes(
+                x0, x1, floor,
+                section.get("integrity", 100.0),
+                section.get("flooding", 0.0),
+            )
+            for _kind, bounds, color in overlays:
+                _box(v, *bounds, color)
     return v
 
 
