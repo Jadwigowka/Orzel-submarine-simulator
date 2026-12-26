@@ -134,6 +134,40 @@ class ShipCommandTests(unittest.TestCase):
         execute(self.data, "ballast_both_step", 2)
         self.assertEqual(self.data.ballast_forward_target, 22.0)
         self.assertEqual(self.data.ballast_aft_target, 7.0)
+
+    def test_quick_dive_requires_surface_and_sets_fast_mode(self):
+        self.assertTrue(execute(self.data, "ballast_quick_dive")[0])
+        self.assertEqual(self.data.ballast_forward_target, 100.0)
+        self.assertEqual(self.data.ballast_aft_target, 100.0)
+        self.assertTrue(self.data.ballast_fast_dive)
+        self.data.depth = 10.0
+        self.assertFalse(execute(self.data, "ballast_quick_dive")[0])
+
+    def test_emergency_blow_requires_submerged_boat_and_air(self):
+        self.data.ballast_forward = 40.0
+        self.data.ballast_aft = 20.0
+        self.assertFalse(execute(self.data, "ballast_emergency_blow")[0])
+        self.data.depth = 30.0
+        self.assertTrue(execute(self.data, "ballast_emergency_blow")[0])
+        self.assertTrue(self.data.ballast_emergency_blow)
+        self.assertFalse(self.data.ballast_fast_dive)
+        self.assertEqual(self.data.ballast_forward_target, 0.0)
+        self.assertEqual(self.data.ballast_aft_target, 0.0)
+
+    def test_emergency_blow_rejects_empty_air_reserve(self):
+        self.data.depth = 30.0
+        self.data.ballast_forward = 40.0
+        self.data.compressed_air_percent = 0.0
+        self.assertFalse(execute(self.data, "ballast_emergency_blow")[0])
+
+    def test_ballast_hold_cancels_fast_operations(self):
+        self.data.ballast_forward = 20.0
+        self.data.ballast_aft = 30.0
+        self.data.ballast_fast_dive = True
+        self.data.ballast_emergency_blow = True
+        execute(self.data, "ballast_hold")
+        self.assertFalse(self.data.ballast_fast_dive)
+        self.assertFalse(self.data.ballast_emergency_blow)
     def test_autopilot_requires_route_and_engines(self):
         self.assertFalse(execute(self.data, "autopilot_toggle")[0])
         self.data.campaign_state["navigation_route"] = [{"latitude": 55.0, "longitude": 19.0, "name": "A"}]
