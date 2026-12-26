@@ -315,3 +315,37 @@ Broszura IPN opisuje marynarzy obsługujących hydrofony jako „podsłuchowców
 Źródło: IPN, broszura *ORP Orzeł*, strona 45 publikacji (opis patrolu i przypis o hydrofonach): https://edukacja.ipn.gov.pl/download/210/539507/ORPOrzelBROSZApoprawionaPL.pdf
 
 **Konsekwencja dla gry:** zadanie „obsługa hydrofonów” i przydział marynarza/podsłuchowca mają podstawę historyczną. Nadal nie należy tworzyć fikcyjnej nazwy modelu urządzenia ani udawać, że historyczny zestaw miał interfejs/parametry niemieckiego U-Boota.
+
+
+## 11. Dodatkowy odczyt fotografii planu i praktyki hydrofonicznej
+
+### 11.1 Fotografia planu udostępniona przez Gdynię
+
+Odnaleziono dodatkową fotografię planu technicznego ORP „Orzeł” opublikowaną przez Urząd Miasta Gdyni w materiale o powrocie planów do Muzeum Marynarki Wojennej:
+- artykuł: https://www.gdynia.pl/mieszkaniec/co-nowego,2774/plan-8222-orla-8221-powrocil-do-muzeum-marynarki-wojennej,459272
+- fotografia planu: https://www.gdynia.pl/g2/2016_11/114290_file.jpg
+- opis urzędu: plan ma format 188 × 68 cm; po konserwacji wrócił do Muzeum Marynarki Wojennej.
+- dodatkowy opis prasowy podaje skalę 1:50 i wskazuje, że plan zawiera polskie i niderlandzkie opisy: https://www.trojmiasto.pl/historia/Plany-ORP-Orzel-w-Muzeum-Marynarki-Wojennej-n107373.html
+
+Na dostępnej fotografii przekroju widać podpisy funkcjonalne dotyczące przestrzeni załogi i przedziałów torpedowych, pomieszczeń maszynowych oraz oznaczenia zbiorników, m.in. „FUEL OIL”, „FRESH WATER” i „BALLAST”. To ważne potwierdzenie, że rysunek rozróżnia różne funkcje zbiorników; nie jest to jednak wystarczająca podstawa do odtworzenia ich pełnej listy, numeracji, dokładnego położenia ani pojemności. Fotografia internetowa jest ograniczona rozdzielczością, a legenda i drobne oznaczenia pozostają nieczytelne.
+
+**Poziom pewności:** wysoki dla istnienia oryginalnego planu i ogólnego rozmieszczenia pomieszczeń; umiarkowany dla odczytu pojedynczych dużych etykiet na fotografii; niski dla numerów, pojemności i szczegółowej identyfikacji każdego zbiornika. Nie wpisywać danych liczbowych do kodu. Następny krok badawczy to uzyskanie skanu w wysokiej rozdzielczości lub konsultacja planu w Muzeum Marynarki Wojennej.
+
+### 11.2 Co można wyciągnąć z historycznej obsługi hydrofonów
+
+IPN opisuje marynarzy-podsłuchowców obsługujących hydrofony podczas patrolu w lutym 1940 r. (publikacja *ORP Orzeł*, strony 44–45): https://edukacja.ipn.gov.pl/download/210/539507/ORPOrzelBROSZApoprawionaPL.pdf#page=23. Uzupełniający artykuł WarHist przytacza relację Eryka Sopoćki z książki *Patrole Orła*: https://warhist.pl/ciekawostka/orp-orzel-i-jego-uszy-czyli-hydrofony/.
+
+Z relacji przytoczonej przez WarHist wynikają konkretne zachowania operacyjne: obsługa przekazywała namiar jako zakres (przykładowo 212–215°), opisywała liczbę i charakter śrub, a hałas własnego napędu zakłócał nasłuch. Zmniejszenie prędkości, a czasem zatrzymanie maszyn, poprawiało warunki słuchania. Jest to źródło wtórne cytujące wspomnienia, dlatego te szczegóły należy traktować jako wiarygodny kierunek projektowy, ale nie jako kompletną specyfikację urządzenia.
+
+**Wymagania projektowe dla przyszłego stanowiska hydrofonu (nie implementować w tej iteracji):**
+1. Zadanie obsługi przydziela marynarza do stanowiska; nie tworzyć osobnego systemu statystyk załogi.
+2. Meldunek powinien zawierać namiar lub przedział namiaru, opis sygnatury dźwiękowej i poziom pewności, nie automatycznie dokładną pozycję celu.
+3. Hałas własnych śrub i napędu powinien pogarszać jakość nasłuchu; ograniczenie prędkości lub zatrzymanie napędu powinno ją poprawiać.
+4. Raport hydrofonisty trafia do dowódcy/centrali jako meldunek załogi. Gracz powinien móc osobiście wejść w interakcję ze stanowiskiem.
+5. Nie przypisywać urządzeniu niepotwierdzonego modelu, producenta ani parametrów.
+
+To zadanie pozostaje po wdrożeniu wspólnego systemu zadań załogi oraz po priorytetach bieżących: oficerowie, kuchnia i zachowanie istniejącej procedury torpedowej. Nie zastępuje ani nie przepisuje już działającego przeładunku torped.
+
+### 11.3 Wniosek po tej iteracji
+
+Mamy już publiczną reprodukcję planu ogólnego IPN oraz dodatkową fotografię planu z zasobów prezentowanych przez Muzeum Marynarki Wojennej. Można rozpocząć projektowanie modelu przedziałów i kategorii zbiorników, ale nie ma jeszcze podstaw do zatwierdzenia pojemności. Hydrofon ma lepszy opis procedury użytkowania niż wcześniej: namiar, ocena sygnatury i wpływ hałasu własnego. Następny bezpieczny krok to uzyskanie skanu planu i przygotowanie specyfikacji systemu zadań załogi, bez ingerowania w obecny model uszkodzeń.
