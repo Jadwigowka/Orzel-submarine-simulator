@@ -139,6 +139,9 @@ class FirstPersonTests(GuiTestCase):
         self.event("on_mouse_release", *buttons["W  + DZIOB"], 1, 0)
         self.assertEqual(self.data.ballast_forward_target, 6.0)
         self.assertEqual(self.data.ballast_aft_target, 4.0)
+        self.press(K.X)
+        self.assertEqual(self.data.ballast_forward_target, self.data.ballast_forward)
+        self.assertEqual(self.data.ballast_aft_target, self.data.ballast_aft)
         self.draw()
         self.assertEqual(self.interior.active_station, "ballast")
 
