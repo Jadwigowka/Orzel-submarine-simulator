@@ -122,6 +122,27 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 **Cel:** wnętrze ma być głównym, funkcjonalnym miejscem rozgrywki.
 
+### 2a. Model balastu i trymu — Z-40
+
+**STATUS: W TRAKCIE — fundament modelu w PR #21.** [Issue #13](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/13).
+
+- [x] Rozdzielić stan napełnienia zbiornika dziobowego i rufowego.
+- [x] Zachować średni poziom jako zgodny wstecznie interfejs dla dotychczasowego sterowania zanurzeniem.
+- [x] Wyliczać uproszczony trym z różnicy napełnienia i udostępnić głębokość dziobu oraz rufy.
+- [x] Zapisywać oba poziomy i migrować stare zapisy z pojedynczym `ballast_level`.
+- [x] Dodać niezależne rozkazy zmiany poziomu obu zbiorników oraz testy regresji.
+- [x] Dodać czasowe napełnianie i opróżnianie; rzeczywisty poziom podąża za nastawą z ograniczoną szybkością i bez przekraczania celu.
+- [x] Rozdzielić zwykłe balastowanie, szybkie zanurzanie i awaryjne przedmuchiwanie na osobne tryby i komendy.
+- [x] Dodać zasób sprężonego powietrza zużywany podczas awaryjnego przedmuchu oraz jego uzupełnianie w porcie przy pracujących silnikach.
+- [x] Dodać interaktywne stanowisko balastowe z klikanymi przyciskami, nastawami dziobu/rufy oraz podglądem aktualnego i docelowego trymu.
+- [x] Dodać sprawność hydrauliki do stanu obsługi technicznej, jej zużycie podczas zwykłego balastowania oraz zatrzymanie normalnych operacji po awarii; przedmuch awaryjny pozostaje niezależnym obejściem.
+- [x] Uzależnić zwykłe sterowanie hydrauliką od akumulatorów lub pracujących diesli na powierzchni; awaryjny przedmuch pozostaje niezależny od zasilania elektrycznego.
+- [x] Powiązać uszkodzenie centrali nawigacyjnej z pogorszeniem stanu hydrauliki i możliwością naprawy przez system warsztatowy.
+- [ ] Dodać przydzielanie marynarzy do obsługi stanowiska balastowego.
+- [ ] Zweryfikować historyczne rozmieszczenie i pojemności zbiorników; do tego czasu parametry modelu pozostają jawną abstrakcją gry.
+
+**Ograniczenie:** obecny model procentowy i zakres kąta trymu ±8° są parametrami symulacji, nie zatwierdzonymi danymi historycznymi ORP „Orzeł”.
+
 ### 3. Załoga i obsługa urządzeń
 - [ ] Rozbudować ruch marynarzy po okręcie i omijanie przeszkód.
 - [ ] Dodać rolę kucharza, interaktywne stanowisko kuchni i zadanie przygotowania posiłku; wykorzystać istniejące campaign_state.supplies["food"] oraz działające zużycie racji, bez tworzenia drugiego magazynu żywności.
