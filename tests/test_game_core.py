@@ -208,6 +208,18 @@ class NavigationTests(unittest.TestCase):
         self.data.speed_level = 4
         advance_navigation(self.data, 60, throttle_input=1)
         self.assertAlmostEqual(self.data.position_x_nm, 20 / 60)
+
+    def test_reverse_gear_moves_astern(self):
+        set_engine_state(self.data, True)
+        self.data.reverse_gear = True
+        self.data.heading_degrees = 0.0
+        self.data.speed_level = 4
+
+        advance_navigation(self.data, 60, throttle_input=1)
+
+        self.assertLess(self.data.position_x_nm, 0.0)
+        self.assertAlmostEqual(self.data.position_y_nm, 0.0)
+        self.assertEqual(self.data.heading_degrees, 0.0)
         self.assertAlmostEqual(self.data.position_y_nm, 0.0)
 
     def test_turn_changes_heading(self):
