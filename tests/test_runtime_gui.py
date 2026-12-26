@@ -84,7 +84,7 @@ class FirstPersonTests(GuiTestCase):
         self.assertEqual(len(rooms), 6)
 
     def test_every_station_is_reachable_on_foot(self):
-        for key in ("torpedoes", "torpedoes_aft", "engines", "radio", "weapons", "sonar", "mines", "chart", "periscope", "navigation"):
+        for key in ("torpedoes", "torpedoes_aft", "engines", "radio", "weapons", "sonar", "mines", "chart", "periscope", "navigation", "ballast"):
             with self.subTest(station=key):
                 self.visit(key)
 
@@ -127,6 +127,48 @@ class FirstPersonTests(GuiTestCase):
         self.assertEqual(self.data.heading_degrees, turned)
         self.event("on_mouse_press", *buttons[K.F], 1, 0)
         self.assertIsNone(self.interior.active_station)
+
+    def test_ballast_station_controls_bow_and_stern_targets(self):
+        self.visit("ballast")
+        self.press(K.F, K.W, K.D, K.E)
+        self.assertEqual(self.data.ballast_forward_target, 4.0)
+        self.assertEqual(self.data.ballast_aft_target, 4.0)
+        buttons = {label: (left + width / 2, bottom + 5)
+                   for _symbol, label, left, bottom, width, _height in self.view._panel_buttons()}
+        self.event("on_mouse_press", *buttons["W  + DZIOB"], 1, 0)
+        self.event("on_mouse_release", *buttons["W  + DZIOB"], 1, 0)
+        self.assertEqual(self.data.ballast_forward_target, 6.0)
+        self.assertEqual(self.data.ballast_aft_target, 4.0)
+        self.press(K.H)
+        self.assertEqual(self.data.ballast_forward_target, self.data.ballast_forward)
+        self.assertEqual(self.data.ballast_aft_target, self.data.ballast_aft)
+        self.press(K.R)
+        self.assertTrue(self.data.ballast_fast_dive)
+        self.assertEqual(self.data.ballast_forward_target, 100.0)
+        self.data.depth = 30.0
+        self.data.ballast_forward = 40.0
+        self.data.ballast_aft = 20.0
+        self.press(K.B)
+        self.assertTrue(self.data.ballast_emergency_blow)
+        self.assertFalse(self.data.ballast_fast_dive)
+        self.press(K.H)
+        self.assertFalse(self.data.ballast_emergency_blow)
+        buttons = {label: (left + width / 2, bottom + 5)
+                   for _symbol, label, left, bottom, width, _height in self.view._panel_buttons()}
+        self.event("on_mouse_press", *buttons["R  SZYBKO"], 1, 0)
+        self.event("on_mouse_release", *buttons["R  SZYBKO"], 1, 0)
+        self.assertTrue(self.data.ballast_fast_dive)
+        self.data.depth = 30.0
+        self.data.ballast_forward = 40.0
+        self.data.ballast_aft = 20.0
+        buttons = {label: (left + width / 2, bottom + 5)
+                   for _symbol, label, left, bottom, width, _height in self.view._panel_buttons()}
+        self.event("on_mouse_press", *buttons["B  PRZEDMUCH"], 1, 0)
+        self.event("on_mouse_release", *buttons["B  PRZEDMUCH"], 1, 0)
+        self.assertTrue(self.data.ballast_emergency_blow)
+        self.assertFalse(self.data.ballast_fast_dive)
+        self.draw()
+        self.assertEqual(self.interior.active_station, "ballast")
 
     def test_sonar_and_torpedo_stations_control_the_real_systems(self):
         self.interior.place_at("sonar")
