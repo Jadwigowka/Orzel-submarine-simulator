@@ -31,12 +31,19 @@ class WorldMapTests(unittest.TestCase):
                     latitude, longitude = advance_position(
                         *first, bearing, distance * step / steps
                     )
-                    self.assertTrue(
-                        is_sea(latitude, longitude),
-                        f"{destination}: route leaves water near {latitude:.4f}, {longitude:.4f}; "
-                        f"route0={route[0] if route else None}; goal={goal}; "
-                        f"start_cell={_cell(*start)}; goal_cell={_cell(*goal)}",
-                    )
+                    if not is_sea(latitude, longitude):
+                        mask = "\\n".join(
+                            f"{lat:.3f} " + "".join(
+                                "." if is_sea(lat, lon) else "#"
+                                for lon in [18.50 + column * 0.005 for column in range(33)]
+                            )
+                            for lat in [54.58 - row * 0.005 for row in range(21)]
+                        )
+                        self.fail(
+                            f"{destination}: route leaves water near {latitude:.4f}, {longitude:.4f}; "
+                            f"route0={route[0] if route else None}; goal={goal}; "
+                            f"start_cell={_cell(*start)}; goal_cell={_cell(*goal)}\\n{mask}"
+                        )
 
     def test_distance_between_gdynia_and_hel_is_short(self):
         distance, bearing = distance_and_bearing(*PORTS["Gdynia"][:2], *PORTS["Hel"][:2])
