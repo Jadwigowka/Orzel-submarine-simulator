@@ -2123,64 +2123,127 @@ class GameView(arcade.View):
         self._draw_alerts(590)
         station = interior.nearby_station() if interior.mode in ("first", "deck") else None
         if interior.active_station:
+            left, bottom, panel_width, panel_height, anchor = self._station_panel_geometry()
+            right, top = left + panel_width, bottom + panel_height
+            # Łącznik prowadzi wzrok z urządzenia do jego aktywnego pulpitu.
+            anchor_edge_x = right if anchor[0] < left else left
+            anchor_edge_y = max(bottom + 18, min(top - 18, anchor[1]))
+            arcade.draw_line(anchor[0], anchor[1], anchor_edge_x, anchor_edge_y,
+                             (90, 195, 190, 185), 2)
+            arcade.draw_circle_outline(anchor[0], anchor[1], 10 + math.sin(self.scene_time * 4.0) * 2,
+                                       (110, 225, 210, 210), 2)
+            draw_rounded_box(left, bottom, panel_width, panel_height, (5, 20, 33, 238), 14)
+            pulse = (math.sin(self.scene_time * 3.5) + 1.0) * 0.5
+            arcade.draw_lrbt_rectangle_outline(left, right, bottom, top,
+                                               (65, 155, 160, int(125 + pulse * 90)), 2)
             title = next(item.name for item in interior.stations if item.key == interior.active_station)
-            # Pulpit zajmuje prawie cały ekran; scena 3D pozostaje przyciemniona w tle.
-            arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (0, 7, 13, 225))
-            draw_panel(34, 30, WIDTH - 68, HEIGHT - 60)
-            add("CENTRALA WALKI / STANOWISKO OKRĘTOWE", WIDTH // 2, 655, muted, 12,
-                anchor_x="center", key="panel-kicker")
-            add(title, WIDTH // 2, 615, gold, 25, anchor_x="center", bold=True, key="panel-title")
-            arcade.draw_line(90, 590, WIDTH - 90, 590, (80, 135, 145, 180), 1)
+            add("PULPIT W ŚWIECIE GRY", left + 18, top - 27, (115, 205, 198, 255), 10,
+                bold=True, key="panel-kicker")
+            add(title, left + 18, top - 58, gold, 20, bold=True, key="panel-title")
+            arcade.draw_line(left + 16, top - 77, right - 16, top - 77, (75, 125, 135, 180), 1)
             rows = self._panel_rows(interior.active_station)
-            for index, row in enumerate(rows):
-                fitted, size = fit_text(row, 15 if index == 0 else 13, 1080)
-                add(fitted, WIDTH // 2, 535 - index * 62, text if index == 0 else muted,
-                    size, anchor_x="center", key=("panel-row", index))
-            # Wykryte kontakty jako czytelna lista taktyczna.
+            for index, row in enumerate(rows[:3]):
+                fitted, size = fit_text(row, 13 if index == 0 else 11, panel_width - 36)
+                add(fitted, left + 18, top - 105 - index * 25,
+                    text if index == 0 else muted, size, key=("panel-row", index))
+
             if interior.active_station in ("torpedoes", "torpedoes_aft", "deck_gun", "sonar"):
-                contacts = [item for item in data.sonar_contacts if item.get("detected") and not item.get("sunk")]
-                add("WYKRYTE KONTAKTY", 105, 315, gold, 13, bold=True, key="panel-contacts-title")
+                contacts = [item for item in data.sonar_contacts
+                            if item.get("detected") and not item.get("sunk")]
+                add("KONTAKTY — KLIKNIJ, ABY WYBRAĆ CEL", left + 18, bottom + 208,
+                    gold, 10, bold=True, key="panel-contacts-title")
                 if not contacts:
-                    add("Brak wykrytych kontaktów", 105, 282, muted, 12, key="panel-no-contacts")
-                for index, contact in enumerate(contacts[:6]):
-                    line = self._contact_line(contact)
+                    add("Brak wykrytych kontaktów", left + 18, bottom + 181, muted, 10,
+                        key="panel-no-contacts")
+                for index, contact in enumerate(contacts[:3]):
                     selected = contact.get("id") == data.selected_target_id
-                    color = gold if selected else text
-                    add(("▶ " if selected else "   ") + line, 110, 280 - index * 32, color, 12,
+                    line = ("▶ " if selected else "  ") + self._contact_line(contact)
+                    row_y = bottom + 183 - index * 24
+                    row_hover = (left + 14 <= self.ui_pointer[0] <= right - 14
+                                 and row_y - 10 <= self.ui_pointer[1] <= row_y + 10)
+                    row_color = gold if selected else (190, 220, 218, 255) if row_hover else text
+                    if row_hover:
+                        draw_rounded_box(left + 12, row_y - 10, panel_width - 24, 21,
+                                         (20, 76, 83, 220), 5)
+                    add(line, left + 20, row_y - 4, row_color, 10,
                         key=("panel-contact", index))
-            add("ESC / F — opuść stanowisko", WIDTH - 100, 82, muted, 11, anchor_x="right",
-                key="panel-exit-hint")
-            for symbol, label, left, bottom, width, height in self._panel_buttons():
-                draw_rounded_box(left, bottom, width, height,
-                                 UI_COLORS["hover"] if symbol in self.pressed_keys else UI_COLORS["button"], 9)
-                add(label, left + width / 2, bottom + 17, text, 11, anchor_x="center", bold=True)
+
+            for symbol, label, button_left, button_bottom, width, height in self._panel_buttons():
+                hovered = (button_left <= self.ui_pointer[0] <= button_left + width
+                           and button_bottom <= self.ui_pointer[1] <= button_bottom + height)
+                active = symbol in self.pressed_keys
+                color = UI_COLORS["hover"] if hovered or active else UI_COLORS["button"]
+                draw_rounded_box(button_left, button_bottom, width, height, color, 7)
+                if hovered:
+                    glow = (math.sin(self.scene_time * 7.0) + 1.0) * 0.5
+                    arcade.draw_lrbt_rectangle_outline(
+                        button_left - 1, button_left + width + 1,
+                        button_bottom - 1, button_bottom + height + 1,
+                        (100, 225, 220, int(105 + glow * 140)), 2
+                    )
+                    sweep = (self.scene_time * 95.0) % max(1.0, width)
+                    arcade.draw_line(button_left + sweep, button_bottom + height - 2,
+                                     min(button_left + width, button_left + sweep + 18),
+                                     button_bottom + height - 2, (220, 250, 238, 220), 2)
+                fitted, font = fit_text(label, 9, width - 8, bold=True)
+                add(fitted, button_left + width / 2, button_bottom + 12,
+                    text, font, anchor_x="center", bold=True,
+                    key=("station-button", symbol))
+            add("ESC / F — odejdź od stanowiska", right - 16, top - 27, muted, 9,
+                anchor_x="right", key="panel-exit-hint")
         elif not interior.inventory_open:
-            # Celownik pokazuje, na co patrzy gracz.
-            arcade.draw_circle_filled(WIDTH // 2, HEIGHT // 2, 2.5, (240, 240, 225, 200) if station else (240, 240, 225, 90))
+            # Etykieta jest przypięta do rzeczywistego położenia urządzenia w scenie 3D.
+            arcade.draw_circle_filled(WIDTH // 2, HEIGHT // 2, 2.5,
+                                      (240, 240, 225, 200) if station else (240, 240, 225, 90))
             if station:
-                name = f"F — {station.name}"
+                anchor = interior.project_station(station.key) or (WIDTH / 2, HEIGHT / 2)
+                prompt_width, prompt_height = 390, 46
+                prompt_left = max(18, min(WIDTH - prompt_width - 18, anchor[0] - prompt_width / 2))
+                prompt_bottom = max(105, min(HEIGHT - prompt_height - 90, anchor[1] - 78))
+                pulse = (math.sin(self.scene_time * 4.5) + 1.0) * 0.5
+                arcade.draw_line(anchor[0], anchor[1], anchor[0], prompt_bottom + prompt_height,
+                                 (80, 175, 170, 170), 1.5)
+                draw_rounded_box(prompt_left, prompt_bottom, prompt_width, prompt_height,
+                                 (5, 20, 33, 225), 9)
+                arcade.draw_lrbt_rectangle_outline(
+                    prompt_left, prompt_left + prompt_width,
+                    prompt_bottom, prompt_bottom + prompt_height,
+                    (70, 165, 165, int(100 + pulse * 130)), 2
+                )
+                name = f"F  /  OBSŁUGA: {station.name}"
                 if station.key == "periscope":
                     state = data.interior_systems["periscope"]
-                    name = "F — PODNIEŚ PERYSKOP" if state != "PODNIESIONY" else "P — SPÓJRZ PRZEZ OKULAR   |   F — OPUŚĆ PERYSKOP"
+                    name = ("F  /  PODNIEŚ PERYSKOP" if state != "PODNIESIONY"
+                            else "P  /  WIDOK OPTYCZNY     F  /  SCHOWAJ")
                 elif station.key == "mines":
-                    name += f" (zapas: {data.campaign_state.get('mine_inventory', 0)})"
-                add(name, WIDTH // 2, 300, gold, 15, anchor_x="center", bold=True, key="prompt")
+                    name += f"  |  ZAPAS: {data.campaign_state.get('mine_inventory', 0)}"
+                fitted, size = fit_text(name, 12, prompt_width - 24, bold=True)
+                add(fitted, prompt_left + prompt_width / 2, prompt_bottom + 16,
+                    gold, size, anchor_x="center", bold=True, key="prompt")
             if self.cursor_free:
                 left, step = self.STATION_BAR
                 visible_stations = [item for item in interior.stations if item.level == interior.level]
                 for index, item in enumerate(visible_stations):
-                    draw_rounded_box(left + index * step, 18, step - 5, 44, UI_COLORS["button"], 8)
-                    add(self.BAR_LABELS[item.key], left + index * step + (step - 5) / 2, 34, text, 10,
+                    x0, y0, button_width, button_height = left + index * step, 18, step - 5, 44
+                    hovered = (x0 <= self.ui_pointer[0] <= x0 + button_width
+                               and y0 <= self.ui_pointer[1] <= y0 + button_height)
+                    draw_rounded_box(x0, y0, button_width, button_height,
+                                     UI_COLORS["hover"] if hovered else UI_COLORS["button"], 8)
+                    if hovered:
+                        pulse = (math.sin(self.scene_time * 7.0) + 1.0) * 0.5
+                        arcade.draw_lrbt_rectangle_outline(x0 - 1, x0 + button_width + 1,
+                                                          y0 - 1, y0 + button_height + 1,
+                                                          (90, 215, 210, int(100 + pulse * 130)), 2)
+                    add(self.BAR_LABELS[item.key], x0 + button_width / 2, y0 + 16, text, 9,
                         anchor_x="center", bold=True, key=("bar", index))
-                add("Kliknij stanowisko, aby do niego podejść   |   PPM — powrót do rozglądania", WIDTH // 2, 74, muted, 11,
-                    anchor_x="center", key="bar-hint")
+                add("KLIKNIJ STANOWISKO, ABY DO NIEGO PODEJŚĆ  |  PPM — ROZGLĄDANIE",
+                    WIDTH // 2, 74, muted, 10, anchor_x="center", key="bar-hint")
             else:
                 hint = ("WASD — ruch po pokładzie   |   SHIFT — bieg   |   F przy włazie — zejście   |   "
                         "F przy dziale — obsługa   |   I — widok zewnętrzny") if interior.mode == "deck" else (
-                        "WASD — ruch   |   F / LPM — obsługa   |   PPM — lista stanowisk   |   TAB — ekwipunek   |   "
-                        "M — mapa   |   L — dziennik   |   F1 — pomoc   |   I — widok zewnętrzny")
-                add(hint, WIDTH // 2, 16, muted, 11,
-                    anchor_x="center", key="interior-hint")
+                        "WASD — ruch   |   F — interakcja ze stanowiskiem   |   PPM — wybór stanowiska   |   "
+                        "TAB — ekwipunek   |   M — mapa   |   L — dziennik   |   F1 — pomoc   |   I — widok zewnętrzny")
+                add(hint, WIDTH // 2, 16, muted, 10, anchor_x="center", key="interior-hint")
         message = interior.message if interior.message_timer > 0 else self.notice if self.notice_timer > 0 else ""
         if message:
             fitted, size = fit_text(message, 14, 1100)
