@@ -1315,7 +1315,7 @@ class GameView(arcade.View):
             self.cursor_free = False
             self.pressed_keys.clear()
             self.interior_renderer._say(
-                "POKŁAD OKRĘTU — WASD: ruch, SHIFT: bieg, F przy włazie: powrót, F przy dziale: obsługa.",
+                "POKŁAD — WASD: ruch, O: dojście do włazu, F: wejście/zejście, VIS: LPM lub SPACE, R: przeładuj.",
                 7.0,
             )
         elif request == "enter_submarine":
@@ -2384,8 +2384,8 @@ class GameView(arcade.View):
                 add("KLIKNIJ STANOWISKO, ABY DO NIEGO PODEJŚĆ  |  PPM — ROZGLĄDANIE",
                     WIDTH // 2, 74, muted, 10, anchor_x="center", key="bar-hint")
             else:
-                hint = ("WASD — ruch po pokładzie   |   SHIFT — bieg   |   F przy włazie — zejście   |   "
-                        "F przy dziale — obsługa   |   I — widok zewnętrzny") if interior.mode == "deck" else (
+                hint = ("WASD — ruch   |   SHIFT — bieg   |   O — dojście do włazu   |   F — właz / działo   |   "
+                        "VIS: LPM / SPACE — strzał, R — przeładuj   |   I — widok zewnętrzny") if interior.mode == "deck" else (
                         "WASD — ruch   |   F — interakcja ze stanowiskiem   |   PPM — wybór stanowiska   |   "
                         "TAB — ekwipunek   |   M — mapa   |   L — dziennik   |   F1 — pomoc   |   I — widok zewnętrzny")
                 add(hint, WIDTH // 2, 16, muted, 10, anchor_x="center", key="interior-hint")
@@ -2433,7 +2433,7 @@ class GameView(arcade.View):
                 arcade.draw_circle_filled(cx, cy, 3.5, (255, 245, 205, int(220 * intensity)))
             draw_panel(WIDTH - 290, 18, 270, 56)
             add(f"VIS wz. 35   {equipment['magazine']}/8", WIDTH - 270, 45, gold, 12, bold=True)
-            add("LPM — STRZAŁ   |   R — PRZEŁADUJ", WIDTH - 270, 26, muted, 9)
+            add("LPM / SPACE — STRZAŁ   |   R — PRZEŁADUJ", WIDTH - 270, 26, muted, 9)
         message = interior.message if interior.message_timer > 0 else self.notice if self.notice_timer > 0 else ""
         if message:
             fitted, size = fit_text(message, 14, 1100)
