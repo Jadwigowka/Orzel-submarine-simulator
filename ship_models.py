@@ -173,7 +173,7 @@ def submarine(boat_type="Orzeł"):
     fx = -0.68 * size
     m.quad((fx, 1.22, 0), (fx - .30, 1.22, .02), (fx - .30, 1.31, .02), (fx, 1.31, 0), WHITE)
     m.quad((fx, 1.13, 0), (fx - .30, 1.13, .02), (fx - .30, 1.22, .02), (fx, 1.22, 0), (0.80, 0.08, 0.12))
-    m.gun(1.35, top, size=0.95)
+    # Działo pokładowe jest osobnym modelem, aby lufa mogła obracać się i podnosić.
     # Lina antenowa, relingi i pachoły.
     m.cylinder((4.2, .40, 0), (0.55, .95, 0), .006, BLACK, segments=4)
     m.cylinder((-3.9, .32, 0), (-0.5, .95, 0), .006, BLACK, segments=4)
@@ -196,6 +196,26 @@ def submarine(boat_type="Orzeł"):
         for n in range(3):
             m.data[i + n] *= scale
     return m.data
+
+
+def deck_gun():
+    """Ruchome działo pokładowe w lokalnym układzie +X (dziób)."""
+    mesh = Mesh()
+    mesh.cylinder((0.0, 0.0, 0.0), (0.0, 0.12, 0.0), 0.11, GREY, segments=16)
+    mesh.box(-0.10, 0.12, 0.10, 0.26, -0.10, 0.10, GREY, 0.02)
+    mesh.cylinder((0.0, 0.20, 0.0), (0.55, 0.26, 0.0), 0.025, DARK, segments=10)
+    mesh.cylinder((0.52, 0.255, 0.0), (0.56, 0.26, 0.0), 0.038, LIGHT, segments=12)
+    return mesh.data
+
+
+def deck_gun_flash():
+    """Krótki, przestrzenny błysk wylotowy działa."""
+    mesh = Mesh()
+    mesh.cylinder((0.54, 0.26, 0.0), (0.88, 0.26, 0.0), 0.085,
+                  (0.95, 0.66, 0.22), segments=16)
+    mesh.cylinder((0.55, 0.26, 0.0), (0.75, 0.26, 0.0), 0.045,
+                  (1.0, 0.91, 0.62), segments=16)
+    return mesh.data
 
 
 def _ship_hull(mesh, length, beam, draught, freeboard, color):
