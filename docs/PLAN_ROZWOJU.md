@@ -95,6 +95,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [Z-43 / Issue #17 — rozkazy, reputacja, badania i ulepszenia](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/17).
 - [Z-44 / Issue #19 — kontrola portów i dostępność usług](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/19).
 - [Z-45 / Issue #21 — historyczny model ośmiu przedziałów wodoszczelnych](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/21): migracja modelu sześciu sekcji wymaga osobnego projektu i testów starych zapisów.
+- [Issue #22 — atomowe przygotowanie patrolu](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/22): błąd inicjalizacji kontaktów nie może pozostawiać pobranego żołdu ani zmienionego morale.
 
 **Zasada:** UBOAT jest wzorcem funkcjonalnym i jakościowym. Nie kopiujemy jego kodu ani assetów. Zachowujemy Python + Arcade 3.3.3, działające mechaniki Orła i obecny priorytet stabilizacji; multiplayer pozostaje na końcu.
 
@@ -137,6 +138,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [ ] Uwzględnić limity ładowności oraz ryzyko i czas postoju podczas operacji odzyskiwania.
 - [ ] Uporządkować zaopatrzenie, naprawy i uzupełnianie zapasów w portach.
 - [ ] Rozbudować rozkazy kampanii, reputację, rozwój okrętu i zadania oficerów ([Issue #17](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/17)).
+- [ ] Zabezpieczyć rozpoczęcie patrolu jako operację atomową — [Issue #22](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/22).
 - [ ] Zweryfikować spójność czasu, pogody, widoczności i zapisu kampanii.
 
 **Cel:** świat kampanii reaguje na działania gracza, a wyprawy mają konsekwencje logistyczne.
