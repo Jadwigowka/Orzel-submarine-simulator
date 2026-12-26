@@ -13,7 +13,8 @@ import interior_layout as layout
 from interior_projection import project_world_point
 import ship_commands
 from ship_models import Mesh
-from crew_movement import (advance_crew_walkers, create_torpedo_reload_task,\n                           advance_torpedo_reload_task)
+from crew_movement import (advance_crew_walkers, create_torpedo_reload_task,
+                           advance_torpedo_reload_task)
 from ship_inventory import ensure_inventory
 from damage_model import COMPARTMENTS, ensure_damage_state
 
@@ -510,7 +511,8 @@ class SubmarineInteriorRenderer:
         self.request = None
         if game_data is not None:
             ensure_inventory(game_data)
-        self.crew_walkers = []\n        self.torpedo_reload_task = None
+        self.crew_walkers = []
+        self.torpedo_reload_task = None
         crew = list(getattr(game_data, "crew", {}).values()) if game_data is not None else []
         crew = [member for member in crew if isinstance(member, dict)]
         for index, member in enumerate(crew[:8]):
