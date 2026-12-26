@@ -490,8 +490,8 @@ def _fine_route_in_corridor(start, goal, corridor):
     return route
 
 
-def sea_route(start, goal):
-    """Punkty trasy omijającej ląd (bez startu, z celem); None, gdy drogi nie ma."""
+def _sea_route_leg(start, goal):
+    """Punkty bezpiecznej trasy dla jednego odcinka między bramami wodnymi."""
     if _cell(*start) is None or _cell(*goal) is None:
         return [goal]
     if _clear_leg(start, goal):
@@ -503,7 +503,7 @@ def sea_route(start, goal):
     for margin in (1, 2, 3, 4, 5, 6, 7):
         corridor = set()
         anchors = list(coarse_path)
-        anchors.extend(cell for cell in (_cell(*start), _cell(*goal), *_STRAITS.keys()) if cell is not None)
+        anchors.extend(cell for cell in (_cell(*start), _cell(*goal)) if cell is not None)
         for row, column in anchors:
             for dr in range(-margin, margin + 1):
                 for dc in range(-margin, margin + 1):
@@ -514,6 +514,35 @@ def sea_route(start, goal):
         if route is not None:
             return route
     return None
+
+
+def sea_route(start, goal):
+    """Trasa morska z użyciem jawnych bram wąskich cieśnin, jeśli leżą na drodze."""
+    sund = (56.06, 12.64)
+    dover = (51.00, 1.50)
+    gates = []
+    if start[1] > 8.0 and goal[1] < 0.0:
+        gates.append(sund)
+        if goal[0] < 52.0:
+            gates.append(dover)
+    elif goal[1] > 8.0 and start[1] < 0.0:
+        if start[0] < 52.0:
+            gates.append(dover)
+        gates.append(sund)
+
+    route = []
+    current = start
+    for gate in gates:
+        leg = _sea_route_leg(current, gate)
+        if leg is None:
+            return None
+        route.extend(leg)
+        current = gate
+    final_leg = _sea_route_leg(current, goal)
+    if final_leg is None:
+        return None
+    route.extend(final_leg)
+    return route
 
 
 def local_to_world(data, x_nm, y_nm):
