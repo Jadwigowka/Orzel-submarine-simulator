@@ -173,6 +173,8 @@ Numery są stałymi identyfikatorami. W PR-ze, commitach i raportach należy pod
 
 **Kolejność:** Z-46 → Z-47 → Z-48. Każde zadanie ma osobny branch i PR. Branch powstaje z aktualnego `main`; przed scaleniem wymagane są zielone testy/CI, review diffu i porównanie `main...branch` z `behind_by=0`. Nie prowadzić dwóch integracji modyfikujących te same pliki równolegle.
 
+**Status Z-46 / Issue #58:** Pracownik 1 prowadzi implementację na `feat/crew-task-scheduler-pump-integration`. Symulacja i wnętrze korzystają ze wspólnej instancji `CrewTaskScheduler`; wydajność pracy marynarza jest dodawana per przedział w jednym wywołaniu modelu zalewania. Bazowa wydajność pomp pozostaje zgodna ze starszymi kampaniami. Zmiany oczekują na testy CI i przegląd.
+
 **Stan gałęzi testowej:** `test/manual-all-changes-v2` jest zsynchronizowana z `main` na commicie `65ee1efdeae65a39237bd6cf1ebc69e0ad93f3c4` (0 ahead / 0 behind). Ręczny test runtime nadal nie został wykonany.
 
 ## 4. Jak AI mają współpracować
