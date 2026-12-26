@@ -1177,6 +1177,14 @@ class GameView(arcade.View):
             arcade.key.P: ("autopilot_toggle", None),
             arcade.key.KEY_0: ("telegraph", 0),
         },
+        "ballast": {
+            arcade.key.W: ("ballast_forward_step", 2),
+            arcade.key.S: ("ballast_forward_step", -2),
+            arcade.key.D: ("ballast_aft_step", 2),
+            arcade.key.A: ("ballast_aft_step", -2),
+            arcade.key.E: ("ballast_both_step", 2),
+            arcade.key.Q: ("ballast_both_step", -2),
+        },
         "engines": {
             arcade.key.G: ("engine_toggle", None), arcade.key.V: ("propulsion_toggle", None),
             arcade.key.W: ("telegraph_step", 1), arcade.key.S: ("telegraph_step", -1),
@@ -1510,7 +1518,7 @@ class GameView(arcade.View):
     BAR_LABELS = {"navigation": "STER", "periscope": "PERYSKOP", "engines": "SILNIKI", "radio": "RADIO",
                   "torpedoes": "DZIOBOWE", "torpedoes_aft": "RUFOWE",
                   "mines": "MINY", "weapons": "MAGAZYN", "chart": "MAPA",
-                  "sonar": "HYDROFONY", "ladder_up": "KIOSK", "ladder_down": "CENTRALA", "hatch": "WŁAZ",
+                  "sonar": "HYDROFONY", "ballast": "BALAST", "ladder_up": "KIOSK", "ladder_down": "CENTRALA", "hatch": "WŁAZ",
                   "deck_hatch": "ZEJŚCIE", "deck_gun": "DZIAŁO", "tower_helm": "STER KIOSKU", "combat_periscope": "PERYSKOP BOJOWY"}
     PANEL_BUTTONS = {
         "navigation": ((arcade.key.A, "A  LEWO"), (arcade.key.D, "D  PRAWO"), (arcade.key.W, "W  SZYBCIEJ"),
@@ -1520,6 +1528,10 @@ class GameView(arcade.View):
         "tower_helm": ((arcade.key.A, "A  LEWO"), (arcade.key.D, "D  PRAWO"), (arcade.key.W, "W  SZYBCIEJ"),
                        (arcade.key.S, "S  WOLNIEJ"), (arcade.key.Q, "Q  WYNURZ"), (arcade.key.E, "E  ZANURZ"),
                        (arcade.key.Z, "Z  WSTECZNY"), (arcade.key.P, "P  AUTO"), (arcade.key.F, "F  ODEJDŹ")),
+        "ballast": ((arcade.key.W, "W  + DZIOB"), (arcade.key.S, "S  - DZIOB"),
+                     (arcade.key.D, "D  + RUFA"), (arcade.key.A, "A  - RUFA"),
+                     (arcade.key.E, "E  + OBA"), (arcade.key.Q, "Q  - OBA"),
+                     (arcade.key.F, "F  ODEJDŹ")),
         "engines": ((arcade.key.G, "G  START/STOP"), (arcade.key.V, "V  DIESEL/ELEKTR."), (arcade.key.W, "W  SZYBCIEJ"),
                     (arcade.key.S, "S  WOLNIEJ"), (arcade.key.Z, "Z  WSTECZNY"), (arcade.key.F, "F  ODEJDŹ")),
         "sonar": ((arcade.key.H, "H  NASŁUCH"), (arcade.key.J, "J  IMPULS"), (arcade.key.T, "T  NASTĘPNY CEL"),
@@ -1609,6 +1621,19 @@ class GameView(arcade.View):
             arcade.draw_line(cx, cy, tip_x, tip_y, bright, 3)
             arcade.draw_circle_filled(cx, cy, 4, (230, 205, 145, 255))
             arcade.draw_text(value, cx, cy - radius - 15, bright, 9, anchor_x="center")
+        elif station == "ballast":
+            for offset, label, actual, target in (
+                (-18, "D", data.ballast_forward, data.ballast_forward_target),
+                (18, "R", data.ballast_aft, data.ballast_aft_target),
+            ):
+                x = cx + offset
+                arcade.draw_lrbt_rectangle_filled(x - 7, x + 7, cy - 22, cy + 22, (35, 65, 72, 230))
+                fill_top = cy - 22 + 44 * actual / 100.0
+                arcade.draw_lrbt_rectangle_filled(x - 6, x + 6, cy - 22, fill_top, bright)
+                target_y = cy - 22 + 44 * target / 100.0
+                arcade.draw_line(x - 10, target_y, x + 10, target_y, (255, 190, 105, 255), 2)
+                arcade.draw_text(label, x, cy - 39, muted, 9, anchor_x="center")
+            arcade.draw_text(f"{data.trim_degrees:+.1f}°", cx, cy + 27, bright, 10, anchor_x="center")
         elif station == "engines":
             for degree in range(-130, 131, 26):
                 angle = math.radians(degree)
@@ -2262,6 +2287,13 @@ class GameView(arcade.View):
                     f"rufa {data.ballast_aft:.0f}/{data.ballast_aft_target:.0f}%)   |   "
                     f"BIEG: {direction}   |   SILNIKI: {systems['engines']}   |   "
                     f"AUTOPILOT: {'WŁĄCZONY' if data.autopilot else 'WYŁĄCZONY'}")
+        if station == "ballast":
+            return (
+                f"DZIOB — {data.ballast_forward:.1f}% / CEL {data.ballast_forward_target:.1f}%",
+                f"RUFA — {data.ballast_aft:.1f}% / CEL {data.ballast_aft_target:.1f}%",
+                f"TRYM {data.trim_degrees:+.1f}° / CEL {data.target_trim_degrees:+.1f}°   |   "
+                f"GŁĘBOKOŚĆ DZIOBU/RUFY {data.bow_depth_m:.1f}/{data.stern_depth_m:.1f} m",
+            )
         if station == "engines":
             maintenance = data.campaign_state.get("maintenance", {})
             temperature = data.campaign_state.get("world", {}).get("engine_temperature", 25.0)
