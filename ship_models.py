@@ -198,25 +198,35 @@ def submarine(boat_type="Orzeł"):
     return m.data
 
 
-def deck_gun():
-    """Ruchome działo pokładowe; wymiary odpowiadają skali modelu zewnętrznego."""
+def deck_gun_base():
+    """Nieruchomy cokół działa pokładowego."""
     mesh = Mesh()
-    # Podstawa i łożysko: 0.57 m wysokości modelowej nad pokładem.
     mesh.cylinder((0.0, 0.0, 0.0), (0.0, 0.123, 0.0), 0.156, GREY, segments=18)
     mesh.cylinder((0.0, 0.123, 0.0), (0.0, 0.171, 0.0), 0.102, DARK, segments=18)
     mesh.box(-0.055, 0.065, 0.13, 0.21, -0.10, 0.10, GREY, 0.015)
-    # Lufa jest pozioma w geometrii bazowej; elewację ustawia kamera/stan działa.
-    mesh.cylinder((0.0, 0.171, 0.0), (0.523, 0.171, 0.0), 0.042, DARK, segments=12)
-    mesh.cylinder((0.505, 0.171, 0.0), (0.535, 0.171, 0.0), 0.048, LIGHT, segments=14)
     return mesh.data
+
+
+def deck_gun_barrel():
+    """Obracana i podnoszona lufa działa; początek geometrii to oś łożyska."""
+    mesh = Mesh()
+    mesh.box(-0.075, 0.10, -0.055, 0.055, -0.09, 0.09, GREY, 0.015)
+    mesh.cylinder((0.0, 0.0, 0.0), (0.523, 0.0, 0.0), 0.042, DARK, segments=12)
+    mesh.cylinder((0.505, 0.0, 0.0), (0.535, 0.0, 0.0), 0.048, LIGHT, segments=14)
+    return mesh.data
+
+
+def deck_gun():
+    """Pełna geometria dla testów i narzędzi; renderer używa oddzielnych części."""
+    return deck_gun_base() + deck_gun_barrel()
 
 
 def deck_gun_flash():
     """Krótki, przestrzenny błysk wylotowy działa."""
     mesh = Mesh()
-    mesh.cylinder((0.53, 0.171, 0.0), (0.70, 0.171, 0.0), 0.040,
+    mesh.cylinder((0.53, 0.0, 0.0), (0.70, 0.0, 0.0), 0.040,
                   (0.95, 0.66, 0.22), segments=16)
-    mesh.cylinder((0.53, 0.171, 0.0), (0.62, 0.171, 0.0), 0.023,
+    mesh.cylinder((0.53, 0.0, 0.0), (0.62, 0.0, 0.0), 0.023,
                   (1.0, 0.91, 0.62), segments=16)
     return mesh.data
 
