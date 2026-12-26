@@ -97,7 +97,7 @@ Numery są stałymi identyfikatorami. W PR-ze, commitach i raportach należy pod
 | ID | Zadanie | Właściciel | Współpraca |
 |---|---|---|---|
 | Z-11 | Usprawnienie nawigacji marynarzy i omijania przeszkód | AI-4 | AI-5 przygotowuje testy ruchu |
-| Z-12 | Fizyczne przeładowywanie torped przez marynarzy | AI-4 | AI-2 udostępnia bezpieczną operację przeładowania; AI-3 pokazuje postęp |
+| Z-12 | Fizyczne przeładowywanie torped przez marynarzy — ZAKOŃCZONE, integracja schedulera PR #57 | AI-4 | AI-2 udostępnia bezpieczną operację przeładowania; AI-3 pokazuje postęp |
 | Z-13 | Obsada i czynności załogi przy dziale pokładowym | AI-4 | AI-2 definiuje stany działa; AI-3 GUI |
 | Z-14 | Przydziały stanowisk i rozkazy załogi | AI-4 | AI-2 określa wpływ obsady na mechaniki |
 | Z-15 | Reakcje załogi na awarie, pożary i zalania | AI-4 | AI-2 udostępnia zdarzenia; AI-5 testuje |
@@ -145,6 +145,35 @@ Numery są stałymi identyfikatorami. W PR-ze, commitach i raportach należy pod
 | Z-37 | Kilku graczy na jednym okręcie | AI-1 | AI-2, AI-3 i AI-4 |
 | Z-38 | Kilka okrętów na wspólnej mapie | AI-1 | AI-2 |
 | Z-39 | Rozłączenia, ponowne dołączanie i zapis sesji | AI-1 | AI-2, AI-5 |
+
+### 3a. Aktualny stan i nowe zadania (26.12.2026)
+
+**Scalone i zamknięte:**
+- [x] Z-40 — dwa zbiorniki balastowe, trym, procedury zanurzania/przedmuchu i zapis kampanii; PR #55.
+- [x] Z-40.1 — zużycie hydrauliki zależne od rzeczywistego ruchu zbiorników; PR #56.
+- [x] Fundament Z-41 — `CrewTaskScheduler`, kwalifikacje, rezerwacje, kolejka, przerwanie/wznowienie i zapis; PR #52.
+- [x] Z-41.1 — integracja ręcznego przeładunku torped z schedulerem; PR #57.
+- [x] Z-12 — fizyczny przeładunek torped przez marynarzy; wcześniejsza implementacja i integracja #57.
+- [x] Analiza bazowa UBOAT — raport `docs/ANALIZA_UBOAT.md`; Issue #11 zamknięte. Dalsze kwerendy historyczne pozostają w planie.
+
+**Nadal otwarte:**
+- Z-01 / Issue #9 — ręczny test runtime w zwykłym oknie gry.
+- QA / Issue #53 — pełny test zintegrowanej wersji.
+- Z-42 / Issue #15 — ręczny TDC i niepewność danych kontaktu.
+- Z-43 / Issue #17 — rozwój kampanii.
+- Z-44 / Issue #19 — porty i usługi zależne od kontroli historycznej.
+- Z-45 / Issue #21 — osiem historycznych przedziałów wodoszczelnych.
+
+**Nowe, rozdzielone integracje schedulera:**
+| ID | Zadanie | Właściciel | Zależności | Śledzenie |
+|---|---|---|---|---|
+| Z-46 | Integracja pomp z systemem zadań załogi | AI-2 | Z-41, Z-40 | [Issue #58](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/58) |
+| Z-47 | Integracja napraw okrętu z systemem zadań załogi | AI-2 | Z-41, model uszkodzeń | [Issue #59](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/59) |
+| Z-48 | Integracja obsługi działa pokładowego z systemem zadań załogi | AI-4 | Z-41, istniejące GUI i model działa | [Issue #60](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/60) |
+
+**Kolejność:** Z-46 → Z-47 → Z-48. Każde zadanie ma osobny branch i PR. Branch powstaje z aktualnego `main`; przed scaleniem wymagane są zielone testy/CI, review diffu i porównanie `main...branch` z `behind_by=0`. Nie prowadzić dwóch integracji modyfikujących te same pliki równolegle.
+
+**Stan gałęzi testowej:** `test/manual-all-changes-v2` jest zsynchronizowana z `main` na commicie `f45642b3d9dbc24b427acb197d0d2a8f0afc24f0` (0 ahead / 0 behind). Ręczny test runtime nadal nie został wykonany.
 
 ## 4. Jak AI mają współpracować
 
