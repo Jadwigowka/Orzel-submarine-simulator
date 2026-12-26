@@ -78,6 +78,13 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [x] Potwierdzić konfigurację 8 wyrzutni wewnętrznych i 4 zewnętrznych obrotowych.
 - [x] Potwierdzić historyczną obsługę hydrofonów przez marynarzy-podsłuchowców.
 - [x] Znaleźć reprodukcję oryginalnego planu ogólnego „GENERAL ARRANGEMENT ORZEL-SEP Z25” w publikacji IPN.
+- [x] Audytować istniejącą procedurę przeładunku torped jako wzorzec przyszłego systemu zadań załogi i opisać kontrakt architektoniczny.
+- [x] Powiązać projekt systemu zadań z istniejącym Z-14 i potwierdzić, że Z-12 (ręczny przeładunek torped) pozostaje zakończony.
+- [x] Porównać konfigurację torped w kodzie z historycznymi 12 wyrzutniami/20 torpedami; ustalić brak czterech wyrzutni zewnętrznych i uzbrojenia per wyrzutnia.
+- [ ] Rozszerzyć istniejące Z-17 o 12 niezależnych wyrzutni (8 wewnętrznych + 4 zewnętrzne), 12 torped załadowanych i 8 zapasowych oraz migrację starych zapisów.
+- [ ] Zweryfikować mapowanie obecnego petty_battery na historyczny przedział pomocniczy lub przedni akumulatorowy oraz zaplanować brakujące przedziały pomocniczy, przedni akumulatorowy i rufowy torpedowy na podstawie czytelnego planu.
+- [x] Znaleźć dodatkową fotografię planu technicznego z zasobów prezentowanych przez Muzeum Marynarki Wojennej; odczytać ogólne etykiety zbiorników bez przypisywania im niezweryfikowanych pojemności.
+- [ ] Wysłać do Działu Historyczno-Naukowego MMW prośbę o skan planu w wysokiej rozdzielczości lub konsultację archiwalną.
 - [ ] Odczytać z planu w wysokiej rozdzielczości numery, położenie i przeznaczenie zbiorników.
 - [ ] Zweryfikować wtórne zestawienie pojemności balastów i zbiorników trymowych w dokumentacji pierwotnej.
 - [ ] Uzupełnić porównanie po analizie konkretnych materiałów z rozgrywki.
@@ -103,6 +110,8 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 ### 3. Załoga i obsługa urządzeń
 - [ ] Rozbudować ruch marynarzy po okręcie i omijanie przeszkód.
+- [ ] Dodać rolę kucharza, interaktywne stanowisko kuchni, racje żywnościowe w magazynie i zadanie przygotowania posiłku przez przydzielonego marynarza.
+- [ ] Rozwinąć obowiązki oficerów i przydzielanie im aktywnych zadań z wykorzystaniem istniejących ról, specjalizacji i umiejętności.
 - [x] Dodać fizyczną obsługę ręcznego przeładowania torped: przydzielony marynarz idzie do magazynu, podnosi torpedę i przenosi ją do wyrzutni; stan amunicji zmienia się dopiero po zakończeniu animacji.
 - [ ] Dodać przydzielanie marynarzy do obsługi działa pokładowego.
 - [ ] Marynarze powinni dojść do stanowiska działa, zająć pozycje i wykonywać czynności obsługowe.

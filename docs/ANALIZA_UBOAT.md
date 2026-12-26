@@ -315,3 +315,208 @@ Broszura IPN opisuje marynarzy obsługujących hydrofony jako „podsłuchowców
 Źródło: IPN, broszura *ORP Orzeł*, strona 45 publikacji (opis patrolu i przypis o hydrofonach): https://edukacja.ipn.gov.pl/download/210/539507/ORPOrzelBROSZApoprawionaPL.pdf
 
 **Konsekwencja dla gry:** zadanie „obsługa hydrofonów” i przydział marynarza/podsłuchowca mają podstawę historyczną. Nadal nie należy tworzyć fikcyjnej nazwy modelu urządzenia ani udawać, że historyczny zestaw miał interfejs/parametry niemieckiego U-Boota.
+
+
+## 11. Dodatkowy odczyt fotografii planu i praktyki hydrofonicznej
+
+### 11.1 Fotografia planu udostępniona przez Gdynię
+
+Odnaleziono dodatkową fotografię planu technicznego ORP „Orzeł” opublikowaną przez Urząd Miasta Gdyni w materiale o powrocie planów do Muzeum Marynarki Wojennej:
+- artykuł: https://www.gdynia.pl/mieszkaniec/co-nowego,2774/plan-8222-orla-8221-powrocil-do-muzeum-marynarki-wojennej,459272
+- fotografia planu: https://www.gdynia.pl/g2/2016_11/114290_file.jpg
+- opis urzędu: plan ma format 188 × 68 cm; po konserwacji wrócił do Muzeum Marynarki Wojennej.
+- dodatkowy opis prasowy podaje skalę 1:50 i wskazuje, że plan zawiera polskie i niderlandzkie opisy: https://www.trojmiasto.pl/historia/Plany-ORP-Orzel-w-Muzeum-Marynarki-Wojennej-n107373.html
+
+Na dostępnej fotografii przekroju widać podpisy funkcjonalne dotyczące przestrzeni załogi i przedziałów torpedowych, pomieszczeń maszynowych oraz oznaczenia zbiorników, m.in. „FUEL OIL”, „FRESH WATER” i „BALLAST”. To ważne potwierdzenie, że rysunek rozróżnia różne funkcje zbiorników; nie jest to jednak wystarczająca podstawa do odtworzenia ich pełnej listy, numeracji, dokładnego położenia ani pojemności. Fotografia internetowa jest ograniczona rozdzielczością, a legenda i drobne oznaczenia pozostają nieczytelne.
+
+**Poziom pewności:** wysoki dla istnienia oryginalnego planu i ogólnego rozmieszczenia pomieszczeń; umiarkowany dla odczytu pojedynczych dużych etykiet na fotografii; niski dla numerów, pojemności i szczegółowej identyfikacji każdego zbiornika. Nie wpisywać danych liczbowych do kodu. Następny krok badawczy to uzyskanie skanu w wysokiej rozdzielczości lub konsultacja planu w Muzeum Marynarki Wojennej.
+
+**Realna droga do uzyskania lepszego materiału:** Muzeum Marynarki Wojennej publikuje procedurę udostępniania archiwaliów. Kwerendy, prośby o kopie i konsultacje należy kierować mailowo do kierownika Działu Historyczno-Naukowego; według opublikowanej procedury piątek jest dniem realizacji takich zapytań. Oficjalna strona kontaktowa wskazuje kierownika działu i telefon 58 620 13 81, wew. 35. Wniosek powinien dotyczyć cyfrowej fotografii/skanu planu w rozdzielczości pozwalającej odczytać metryczkę, legendę, numery zbiorników i przekroje, ewentualnie krótkiej konsultacji merytorycznej. Źródła: https://muzeummw.pl/archiwum/ oraz https://muzeummw.pl/kontakt/.
+
+### 11.2 Co można wyciągnąć z historycznej obsługi hydrofonów
+
+IPN opisuje marynarzy-podsłuchowców obsługujących hydrofony podczas patrolu w lutym 1940 r. (publikacja *ORP Orzeł*, strony 44–45): https://edukacja.ipn.gov.pl/download/210/539507/ORPOrzelBROSZApoprawionaPL.pdf#page=23. Uzupełniający artykuł WarHist przytacza relację Eryka Sopoćki z książki *Patrole Orła*: https://warhist.pl/ciekawostka/orp-orzel-i-jego-uszy-czyli-hydrofony/.
+
+Z relacji przytoczonej przez WarHist wynikają konkretne zachowania operacyjne: obsługa przekazywała namiar jako zakres (przykładowo 212–215°), opisywała liczbę i charakter śrub, a hałas własnego napędu zakłócał nasłuch. Zmniejszenie prędkości, a czasem zatrzymanie maszyn, poprawiało warunki słuchania. Jest to źródło wtórne cytujące wspomnienia, dlatego te szczegóły należy traktować jako wiarygodny kierunek projektowy, ale nie jako kompletną specyfikację urządzenia.
+
+**Wymagania projektowe dla przyszłego stanowiska hydrofonu (nie implementować w tej iteracji):**
+1. Zadanie obsługi przydziela marynarza do stanowiska; nie tworzyć osobnego systemu statystyk załogi.
+2. Meldunek powinien zawierać namiar lub przedział namiaru, opis sygnatury dźwiękowej i poziom pewności, nie automatycznie dokładną pozycję celu.
+3. Hałas własnych śrub i napędu powinien pogarszać jakość nasłuchu; ograniczenie prędkości lub zatrzymanie napędu powinno ją poprawiać.
+4. Raport hydrofonisty trafia do dowódcy/centrali jako meldunek załogi. Gracz powinien móc osobiście wejść w interakcję ze stanowiskiem.
+5. Nie przypisywać urządzeniu niepotwierdzonego modelu, producenta ani parametrów.
+
+To zadanie pozostaje po wdrożeniu wspólnego systemu zadań załogi oraz po priorytetach bieżących: oficerowie, kuchnia i zachowanie istniejącej procedury torpedowej. Nie zastępuje ani nie przepisuje już działającego przeładunku torped.
+
+### 11.3 Wniosek po tej iteracji
+
+Mamy już publiczną reprodukcję planu ogólnego IPN oraz dodatkową fotografię planu z zasobów prezentowanych przez Muzeum Marynarki Wojennej. Można rozpocząć projektowanie modelu przedziałów i kategorii zbiorników, ale nie ma jeszcze podstaw do zatwierdzenia pojemności. Hydrofon ma lepszy opis procedury użytkowania niż wcześniej: namiar, ocena sygnatury i wpływ hałasu własnego. Następny bezpieczny krok to uzyskanie skanu planu i przygotowanie specyfikacji systemu zadań załogi, bez ingerowania w obecny model uszkodzeń.
+
+
+## 12. Audyt obecnej obsługi zadań załogi i kontrakt przyszłego systemu
+
+### 12.1 Co już działa
+
+Bezpośredni przegląd crew_movement.py, submarine_interior.py, ship_commands.py, main.py oraz tests/test_crew_movement.py pokazuje, że istnieje już wąski, działający wzorzec zadania:
+- create_torpedo_reload_task wybiera najbliższego dostępnego w danym przebiegu marynarza i tworzy fazy to_storage → pickup → carry → insert → complete;
+- submarine_interior.py rezerwuje wskazanego marynarza, wyłącza go z rutynowego chodzenia i aktualizuje animację;
+- po ukończeniu wnętrze wysyła żądanie torpedo_reload_complete:<side>;
+- main.py dopiero wtedy wywołuje execute() i zatwierdza przeładowanie w modelu torped;
+- testy sprawdzają wybór marynarza, brak dostępnej załogi, rezerwację, fazy animacji oraz dojście do wyrzutni.
+
+To dobry wzorzec atomowego zatwierdzania zasobu: sama animacja transportu nie dodaje torpedy do wyrzutni; stan zmienia się po zakończeniu zadania i walidacji komendy.
+
+### 12.2 Ograniczenia obecnej implementacji
+
+1. Zadanie jest specjalnie napisane tylko dla torped, nie ma wspólnego typu zadania ani wspólnego cyklu życia.
+2. W danej chwili wnętrze przechowuje pojedyncze torpedo_reload_task; drugi przeładunek jest odrzucany, nawet jeśli dotyczyłby innej grupy wyrzutni.
+3. Pracownik jest identyfikowany przez indeks walker_index, a nie trwałe ID marynarza. Lista widocznych postaci jest tworzona z pierwszych ośmiu wpisów załogi.
+4. Wybór pracownika uwzględnia odległość od magazynu, ale nie rolę, specjalizację, zmęczenie, zdrowie, wachtę ani dostępność do innego zadania.
+5. Rutynowy ruch NPC jest zasadniczo ruchem wzdłuż korytarza; nie jest ogólnym planowaniem tras do stanowisk w różnych przedziałach.
+6. Stan zadania jest przechowywany w obiekcie widoku wnętrza, a nie w niezależnym modelu symulacji. Dla krótkiej animacji przeładunku jest to wystarczające; nie powinno być fundamentem wielominutowych rozkazów i zadań kampanii.
+7. ship_commands.py ma już wspólny dispatcher execute() oraz STATION_COMMANDS, więc stanowiska i klawiatura mogą wydawać te same komendy. Nowy system zadań powinien korzystać z tej warstwy, a nie tworzyć alternatywne ścieżki sterowania.
+
+### 12.3 Proponowany kontrakt systemu zadań (projekt, bez zmian kodu)
+
+**Rozdzielenie odpowiedzialności:**
+- crew_tasks.py — definicje zadań, walidacja, przydział pracowników, rezerwacje i przejścia stanów;
+- crew_movement.py — ruch postaci po trasie i animacja chodzenia/niesienia przedmiotów, bez podejmowania decyzji o zasobach;
+- interior_layout.py — autorytatywne punkty stanowisk, przejścia i drogi; NPC korzystają z tych samych ograniczeń przestrzennych co gracz;
+- ship_commands.py — wspólny punkt wydawania komend z klawiatury, stanowisk i przyszłych źródeł sterowania;
+- main.py/model kampanii — zatwierdzanie skutków zadania po jego prawidłowym zakończeniu;
+- submarine_interior.py — wyłącznie prezentacja: animacja pracownika, narzędzi, postępu i komunikatów.
+
+**Minimalny rekord zadania:** task_id, task_type, worker_ids, target_station, phase, progress, reserved_resources, created_at/kolejność, interrupt_reason. Pracownicy muszą być identyfikowani przez stabilne ID z GameData.crew, nie przez indeks listy modeli.
+
+**Stany:** queued → assigned → moving → working → completed; dodatkowo paused, cancelled i failed. Każde przejście ma warunki wejścia/wyjścia. Nie wolno ponownie zatwierdzić skutku zadania po completed.
+
+**Zasady przydziału i rezerwacji:**
+- jeden marynarz nie może być równocześnie przydzielony do dwóch zadań wymagających ruchu/pracy;
+- stanowisko i zasób (np. torpeda w magazynie, narzędzia, składniki kuchenne) muszą być rezerwowane przed rozpoczęciem;
+- rezerwacja jest zwalniana po ukończeniu, anulowaniu lub błędzie;
+- dobór uwzględnia wymagane kwalifikacje, zdrowie, zmęczenie, wachtę, odległość i priorytet rozkazu;
+- zadania wieloosobowe (np. obsługa działa) wymagają listy pracowników i określonej minimalnej obsady.
+
+**Zasady ruchu i przerwania:**
+- trasa musi uwzględniać rzeczywiste przejścia, zamknięte grodzie, zalanie i niedostępne stanowiska;
+- alarm, zalanie, pożar, uszkodzenie drogi lub rozkaz wyższego priorytetu może przerwać zadanie;
+- przerwane zadanie nie może zużyć zasobów ani pozostawić zajętego stanowiska bez właściciela;
+- wznowienie musi sprawdzić, czy cel i zasoby nadal istnieją.
+
+**Zasady zatwierdzania skutków:**
+- efekty w świecie gry zatwierdzane są dopiero po zakończeniu wymaganej pracy;
+- animacja nie może sama zmieniać magazynu, amunicji, napraw ani stanu urządzenia;
+- komenda końcowa ponownie waliduje warunki przez istniejący model/dispatcher;
+- zapis kampanii musi zachować aktywne zadania albo bezpiecznie je anulować przy wczytaniu — decyzję trzeba ustalić przed implementacją.
+
+### 12.4 Kolejność wdrażania zgodna z priorytetami projektu
+
+1. Najpierw przygotować testowalny model zadania i rezerwacji, bez zmiany działającego przeładunku torped.
+2. Podłączyć obecny przeładunek do nowego interfejsu jako pierwszy adapter; zachować dokładnie obecne fazy i zatwierdzanie torpedy na końcu.
+3. Dodać zadanie kucharza/kuchni i oficerów dopiero po uzgodnieniu ich konkretnych czynności i wpływu na kampanię.
+4. Dopiero później wykorzystać ten sam system do działa pokładowego, napraw, pomp, alarmów i hydrofonu.
+5. Nie dodawać jeszcze równoległych zadań do działającej gry bez testów kolizji, rezerwacji i zapisu/odczytu.
+
+### 12.5 Minimalny zestaw testów przed wdrożeniem
+
+- brak pracownika o wymaganej roli lub kwalifikacji;
+- ten sam pracownik nie zostaje przydzielony do dwóch zadań;
+- dwa zadania nie rezerwują tej samej wyrzutni/stanowiska/torpedy;
+- anulowanie i przerwanie zwalnia wszystkie rezerwacje;
+- zamknięta grodź lub zalany przedział blokuje trasę;
+- pracownik może wznowić zadanie po zmianie trasy;
+- zadanie nie zatwierdza zasobu dwukrotnie po ponownym wywołaniu aktualizacji;
+- zapis/odczyt zachowuje lub bezpiecznie anuluje aktywne zadanie;
+- dotychczasowe testy przeładunku torped pozostają zielone i zachowanie w grze nie zmienia się.
+
+**Decyzja architektoniczna:** nie przepisywać teraz crew_movement.py ani obsługi torped. Najpierw wydzielić model zadań i rezerwacji, a obecny przeładunek potraktować jako sprawdzony przypadek referencyjny. To ogranicza ryzyko regresji i tworzy wspólną podstawę dla kuchni, oficerów, działa i obsługi awarii.
+
+
+### 12.6 Możliwa niezgodność kolejności i brakujących przedziałów
+
+Zestawienie źródeł wskazuje na możliwą niezgodność, ale nie jest to prosta zamiana dwóch etykiet:
+
+- publikacja Muzeum Historycznego w Lubinie podaje kolejność od dziobu: przedział torpedowy, przedni akumulatorowy (pomieszczenie bosmańskie), tylny akumulatorowy (pomieszczenie oficerskie), centrala, urządzenia pomocnicze, diesle, silniki elektryczne, rufowy torpedowy;
+- interior_layout.py jawnie opisuje osie jako „+X to dziób”; wyrzutnie dziobowe są przy x=13.10, rufowe przy x=-13.10;
+- obecny układ od rufy do dziobu to: silniki elektryczne, diesle, petty_battery, centrala, officer_battery, dziobowy przedział torpedowy;
+- w obecnym układzie nie ma osobnego przedziału urządzeń pomocniczych ani rufowego przedziału torpedowego;
+- officer_battery leży po dziobowej stronie centrali, co może odpowiadać historycznemu tylnemu przedziałowi akumulatorowemu oficerskiemu, ale między nim a dziobowym przedziałem torpedowym brakuje osobnego przedniego przedziału akumulatorowego bosmańskiego;
+- petty_battery leży między maszynownią diesli a centralą, czyli w miejscu, w którym historyczny wykaz wymienia przedział urządzeń pomocniczych.
+
+Możliwe wyjaśnienia: obecny model umieścił przedni przedział akumulatorowy w złym miejscu; nazwa petty_battery została przypisana do przestrzeni, która powinna być przedziałem urządzeń pomocniczych; albo uproszczony układ gry nie odwzorowuje dokładnie granic historycznych. Bez czytelnego planu nie da się rozstrzygnąć, które wyjaśnienie jest poprawne.
+
+**Nie zamieniać automatycznie petty_battery i officer_battery.** Przed przebudową należy odczytać z planu granice i funkcje przedziałów, a następnie ustalić mapowanie obecnych zapisów kampanii. Trzeba również rozstrzygnąć, jak dodać brakujący przedział urządzeń pomocniczych, rufowy przedział torpedowy i przedni akumulatorowy bez zmiany znaczenia starych kluczy.
+
+Źródła:
+- Muzeum Historyczne w Lubinie, *ORP „Orzeł” nie powrócił*, strony 10–11: https://www.bibliotekamiedziowa.pl/Content/7193/08_MH_2023_ORZEL_NIE_POWROCIL_1.pdf
+- interior_layout.py: opis osi +X jako dziobu oraz lista ROOMS i położenie wyrzutni.
+- damage_model.py: definicja COMPARTMENTS i przedziały współrzędnych sekcji.
+
+
+### 12.7 Audyt oficerów i kuchni — dwa priorytety projektu
+
+**Oficerowie — stan obecny:**
+- campaign_management.py definiuje sześć ról oficerskich: I oficer, nawigacyjny, mechanik, broni, łączności i wachtowy.
+- Rekrutacja, zmiana roli i przydział wachty już istnieją; rekord członka załogi zawiera m.in. specialty, experience, skill, morale, fatigue i health.
+- Nie ma jednak wspólnego systemu przydzielania oficerom aktywnych zadań, rezerwowania stanowisk ani nadzorowania wykonania czynności przez marynarzy.
+
+**Wniosek:** nie tworzyć nowego systemu statystyk oficerów. Najpierw połączyć istniejące role/specjalizacje z systemem zadań: oficer powinien móc wydawać rozkaz, przydzielać ludzi, nadzorować stanowisko i wpływać na skuteczność przez istniejące umiejętności. Konkretne obowiązki trzeba przypisać do ról przed implementacją.
+
+**Kuchnia — stan obecny:**
+- interior_layout.py zawiera obiekt Solid("kuchnia", ...) w przestrzeni obecnie opisanej jako przedział podoficerski.
+- W STATIONS nie ma stanowiska kuchni, więc obecnie kuchnia nie jest interaktywnym stanowiskiem.
+- SAILOR_ROLES nie zawiera roli kucharza.
+- ship_inventory.py nie zawiera żywności/racji w DEFAULT_INVENTORY; brak też komendy przygotowania posiłku w ship_commands.py.
+- Załoga ma już parametry fatigue i morale, które można wykorzystać jako skutki posiłków bez dodawania nowego równoległego systemu potrzeb.
+
+**Wymagania dla przyszłej kuchni:**
+1. Dodać prawdziwe stanowisko kuchni do STATIONS i komendę przez istniejący ship_commands.execute().
+2. Dodać racje/żywność do magazynu z migracją starszych zapisów i testami zużycia.
+3. Wyznaczyć kucharza lub marynarza z odpowiednią rolą; przydział ma korzystać z systemu zadań i rezerwacji.
+4. Przygotowanie posiłku ma być zadaniem z etapami dojścia, pracy i zakończenia; zapas żywności zmienia się tylko raz po prawidłowym zakończeniu.
+5. Posiłek może wpływać na morale/zmęczenie, ale wartości i częstotliwość trzeba dobrać tak, by nie zamienić symulacji w mikrozarządzanie.
+6. Nie przesuwać kuchni ani nie przebudowywać jej przedziału, dopóki nie zostanie rozstrzygnięte historyczne mapowanie pomieszczeń.
+
+**Kolejność:** architektura zadań i rezerwacji → integracja obecnego przeładunku jako adaptera → kuchnia i oficerowie → pozostałe stanowiska (działo, naprawy, pompy, hydrofon). To odpowiada priorytetom projektu i nie narusza działającej procedury torpedowej.
+
+
+### 12.8 Powiązanie z istniejącym podziałem zadań projektu
+
+Audyt dokumentu docs/KOOPERACJA_AI.md wykazał, że wspólny system przydziałów i rozkazów załogi jest już objęty zadaniem **Z-14 — Przydziały stanowisk i rozkazy załogi** (AI-4, współpraca AI-2). Nie należy tworzyć drugiego, równoległego zadania o tym samym zakresie.
+
+- **Z-12 — Fizyczne przeładowywanie torped przez marynarzy** jest już wykonane. Nie otwierać go ponownie tylko po to, by przepisać architekturę. Jego działająca procedura ma być testem regresji i wzorcem integracyjnym.
+- **Z-14** powinno objąć wspólny model zadań, stabilne identyfikatory pracowników, przydziały, rezerwacje i rozkazy. AI-2 odpowiada za skutki w modelu symulacji, AI-4 za ruch i czynności NPC, AI-3 za interakcje i GUI, AI-5 za testy.
+- **Kuchnia** nie ma obecnie osobnego zadania w tabeli Z-01–Z-39. Najpierw należy uzgodnić, czy będzie podzadaniem Z-14, czy osobnym numerowanym zadaniem. Nie dopisywać nowego numeru bez decyzji właściciela projektu.
+- **Oficerowie** powinni być rozwinięci przez istniejące Z-14 oraz istniejące role i przydziały wacht, a nie przez duplikowanie systemu rekrutacji i statystyk.
+
+To utrzymuje jeden system rozkazów i zgodność z zasadą jednego właściciela zadania.
+
+
+### 12.9 Rzeczywista zgodność systemu torped z historycznym ORP „Orzeł”
+
+Dodatkowy przegląd ShipSpec, torpedo_system.py, ship_commands.py i submarine_interior.py ujawnia lukę ważną dla dalszego rozwoju torped:
+
+- SHIPS["orzel"] i SHIPS["sep"] ustawiają 4 wyrzutnie dziobowe, 4 rufowe, łącznie 8 wyrzutni oraz pojemność torpedową 20 sztuk.
+- ensure_torpedo_state inicjalizuje wszystkie 8 wewnętrznych wyrzutni jako załadowane. tube_status oblicza więc 12 torped w zapasie.
+- Źródło historyczne opisuje 8 stałych wyrzutni wewnętrznych + 4 zewnętrzne obrotowe (po dwie przed i za kioskiem), łącznie 12 wyrzutni i 20 torped: 12 w wyrzutniach, 8 zapasowych.
+- torpedo_system.py rozróżnia tylko grupę dziobową i rufową; nie ma typu wyrzutni zewnętrznej ani stanu pojedynczego aparatu obrotowego.
+- ship_commands.py przechowuje stan uzbrojenia globalnie w interior_systems["torpedoes"] jako UZBROJONE/ZABEZPIECZONE. Nie istnieje osobna flaga armed dla każdej wyrzutni.
+- Załadunek i zalanie są liczone zbiorczo dla dziobu i rufy (bow_loaded/bow_flooded, stern_loaded/stern_flooded), a nie jako 12 niezależnych rekordów wyrzutni.
+- Widok wnętrza i STATIONS pokazują wyłącznie grupę dziobową i rufową; zewnętrzne wyrzutnie obrotowe nie mają stanowisk ani modelu obsługi.
+
+**Wniosek:** obecny PR #5 dostarczył działającą ręczną procedurę dla ośmiu wyrzutni wewnętrznych, ale nie odtwarza jeszcze historycznej konfiguracji 12 wyrzutni ORP „Orzeł”. W obecnym stanie startowym gra ma 8 załadowanych + 12 zapasowych, podczas gdy źródło historyczne podaje 12 załadowanych + 8 zapasowych. Uzbrojenie jest ponadto globalne, a nie per wyrzutnia.
+
+**Wymagany zakres przyszłego Z-17 (nie implementować w tej iteracji):**
+1. Reprezentować każdą wyrzutnię osobno ze stabilnym ID i typem: wewnętrzna dziobowa, wewnętrzna rufowa, zewnętrzna dziobowa lub zewnętrzna rufowa.
+2. Dla każdej wyrzutni przechowywać osobno: załadowanie, zalanie/wyrównanie ciśnienia, uzbrojenie i gotowość do strzału; jedna załadowana torpeda oznacza maksymalnie jedną torpedę w danej wyrzutni.
+3. Dodać cztery zewnętrzne aparaty obrotowe w historycznych grupach: dwa przed kioskiem i dwa za kioskiem. Szczegóły obrotu, blokad i sekwencji obsługi zatwierdzić dopiero po odczycie planu i dokumentacji.
+4. Zachować łączny zapas 20 torped dla ORP „Orzeł” i „Sęp”: 12 w wyrzutniach, 8 w magazynie, jeśli źródła dla wybranego okresu kampanii nie wskazują innej konfiguracji.
+5. Zachować ręczne ładowanie i zalewanie; wystrzał ma konsumować konkretną wyrzutnię, a nie tylko zmniejszać licznik grupy.
+6. Przygotować migrację starych zapisów: dawne liczniki dziobu/rufy mapować na osiem wyrzutni wewnętrznych; dawny globalny stan uzbrojenia rozdzielić na wyrzutnie spełniające warunki załadowania i zalania. Nie zmieniać znaczenia istniejących zapisów bez testów.
+7. Dodać testy dla wszystkich 12 wyrzutni, zapasu 20/8, niezależnego stanu, równoczesnych strzałów, braku zapasu i migracji zapisów.
+
+Źródło Fundacji „Odnaleźć Orła” wspomina również o aparacie strzału dyskretnego, który miał ograniczać zdradzanie pozycji przez pęcherze powietrza podczas strzału podwodnego: https://santiodnalezcorla.pl/specyfikacja-techniczna-i-uzbrojenie-orp-orzel/. To osobna właściwość do dalszej weryfikacji, nie należy jej utożsamiać z zewnętrznymi wyrzutniami obrotowymi ani z nowymi zewnętrznymi zasobnikami torpedowymi UBOAT.
+
+Uwaga o aktualnym modelu: licznik zalanych wyrzutni ogranicza liczbę możliwych strzałów w danej grupie, ale nie wskazuje konkretnej rury. Globalny stan UZBROJONE nie rozróżnia indywidualnych wyrzutni. Przyszły model powinien zachować tę ochronę przed strzałem z suchej/pustej wyrzutni, a jednocześnie przejść na identyfikatory poszczególnych aparatów.
+
+To rozszerzenie należy do istniejącego **Z-17 — Czytelny stan magazynu, wyrzutni i procedur torpedowych**, a nie do ukończonego Z-12 (fizyczne przeładowywanie torped przez marynarzy). Z-12 pozostaje zakończone; obecna procedura manualnego przeładunku ma być zachowana jako baza.
