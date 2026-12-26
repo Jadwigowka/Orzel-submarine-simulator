@@ -1477,7 +1477,6 @@ class GameView(arcade.View):
         inner_left, gap = left + 16, 7
         available = panel_width - 32
         result = []
-        columns = min(5, len(buttons))
         for index, (symbol, label) in enumerate(buttons):
             row, column = divmod(index, 5)
             row_count = min(5, len(buttons) - row * 5)
