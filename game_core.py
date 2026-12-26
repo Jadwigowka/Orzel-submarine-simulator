@@ -105,7 +105,14 @@ class GameData:
         self.hull_integrity = 100.0
         self.flooding_percent = 0.0
         self.crew_morale = 100.0
-        self.ballast_level = 0.0
+        # Uproszczone poziomy zbiorników dziobowego i rufowego; układ historyczny nieustalony.
+        self.ballast_forward = 0.0
+        self.ballast_aft = 0.0
+        self.ballast_forward_target = 0.0
+        self.ballast_aft_target = 0.0
+        self.ballast_fast_dive = False
+        self.ballast_emergency_blow = False
+        self.compressed_air_percent = 100.0
         self.electric_motor = False
         self.last_system_warning = ""
         self.sonar_mode = "OFF"
@@ -119,6 +126,41 @@ class GameData:
         # Zdarzenia dla warstwy graficznej; nie są zapisywane.
         self.combat_events: list[dict] = []
 
+    @property
+    def ballast_level(self) -> float:
+        """Średnia nastawa obu zbiorników — zgodność ze starym API."""
+        return (self.ballast_forward_target + self.ballast_aft_target) / 2.0
+
+    @ballast_level.setter
+    def ballast_level(self, value: float) -> None:
+        """Starsze rozkazy ustawiają nastawę obu zbiorników równomiernie."""
+        level = float(value)
+        if not math.isfinite(level):
+            raise ValueError("Poziom balastu musi być liczbą skończoną")
+        level = max(0.0, min(100.0, level))
+        self.ballast_forward_target = level
+        self.ballast_aft_target = level
+
+    @property
+    def trim_degrees(self) -> float:
+        """Umowny kąt trymu; dodatni oznacza cięższą rufę."""
+        from ballast_model import trim_degrees
+        return trim_degrees(self)
+
+    @property
+    def target_trim_degrees(self) -> float:
+        from ballast_model import target_trim_degrees
+        return target_trim_degrees(self)
+
+    @property
+    def bow_depth_m(self) -> float:
+        from ballast_model import end_depths
+        return end_depths(self)[0]
+
+    @property
+    def stern_depth_m(self) -> float:
+        from ballast_model import end_depths
+        return end_depths(self)[1]
 
     def set_boat(self, key: str) -> None:
         try:
@@ -313,6 +355,18 @@ def apply_damage(data: GameData, hull: float = 0.0, flooding: float = 0.0,
     data.hull_integrity = _clamp_percent(data.hull_integrity - hull)
     data.flooding_percent = _clamp_percent(data.flooding_percent + flooding)
     apply_compartment_hit(data, hull, flooding, compartment, damage_state)
+    if compartment == "control_room" and (hull > 0 or flooding > 0):
+        campaign = getattr(data, "campaign_state", {})
+        maintenance = campaign.setdefault("maintenance", {}) if isinstance(campaign, dict) else {}
+        if isinstance(maintenance, dict):
+            try:
+                hydraulic = float(maintenance.get("Hydraulika", 100.0))
+            except (TypeError, ValueError):
+                hydraulic = 0.0
+            hydraulic_damage = hull * 0.5 + flooding * 0.25
+            maintenance["Hydraulika"] = max(0.0, min(100.0, hydraulic) - hydraulic_damage)
+            if maintenance["Hydraulika"] <= 0.0:
+                data.last_system_warning = "AWARIA HYDRAULIKI — ZWYKŁE STEROWANIE BALASTEM NIEDOSTĘPNE"
     if data.flooding_percent >= 100:
         data.last_system_warning = "KRYTYCZNE ZALANIE"
     elif data.hull_integrity <= 25:
@@ -357,11 +411,73 @@ def advance_systems(data: GameData, delta_time: float) -> None:
     pump_rate = 0.05 if data.battery_percent > 0 else 0.01
     from damage_model import advance_compartment_flooding
     advance_compartment_flooding(data, delta_time, pump_rate if data.flooding_percent > 0 else 0.0)
-    data.ballast_level = _clamp_percent(data.ballast_level)
-    # Balast wyznacza głębokość docelową (1% = 2 m); ciężkie zalanie ściąga w dół.
-    target_depth = min(MAX_DEPTH_M, data.ballast_level * 2.0 + max(0.0, data.flooding_percent - 50.0) * 2.0)
-    step = delta_time * 1.2
+    from ballast_model import advance_tanks, normalize_tanks, target_depth as calculate_target_depth
+    normalize_tanks(data)
+    campaign = getattr(data, "campaign_state", None)
+    if isinstance(campaign, dict):
+        maintenance = campaign.setdefault("maintenance", {})
+        if not isinstance(maintenance, dict):
+            maintenance = {}
+            campaign["maintenance"] = maintenance
+        maintenance.setdefault("Hydraulika", 100.0)
+    else:
+        maintenance = None
+    try:
+        hydraulic_integrity = float(maintenance.get("Hydraulika", 100.0)) if maintenance else 100.0
+    except (TypeError, ValueError):
+        hydraulic_integrity = 0.0
+    diesel_hydraulic_power = (
+        not submerged and engines_running and not data.electric_motor and data.fuel_percent > 0.0
+    )
+    hydraulic_power_available = data.battery_percent > 0.0 or diesel_hydraulic_power
+    if (hydraulic_integrity <= 0.0 or not hydraulic_power_available) and not data.ballast_emergency_blow:
+        data.ballast_forward_target = data.ballast_forward
+        data.ballast_aft_target = data.ballast_aft
+        data.ballast_fast_dive = False
+        data.last_system_warning = (
+            "AWARIA HYDRAULIKI — ZWYKŁE STEROWANIE BALASTEM NIEDOSTĘPNE"
+            if hydraulic_integrity <= 0.0 else
+            "BRAK ZASILANIA HYDRAULIKI — BALASTOWANIE ZATRZYMANE"
+        )
+    before_ballast = (data.ballast_forward, data.ballast_aft)
+    emergency_blow_active = data.ballast_emergency_blow
+    advance_tanks(data, delta_time)
+    if emergency_blow_active and not data.ballast_emergency_blow:
+        if data.ballast_forward + data.ballast_aft <= 1e-9:
+            data.last_system_warning = "PRZEDMUCH ZAKOŃCZONY — ZBIORNIKI OPRÓŻNIONE"
+        elif data.compressed_air_percent <= 1e-9:
+            data.last_system_warning = "PRZEDMUCH PRZERWANY — BRAK SPRĘŻONEGO POWIETRZA"
+    ballast_changed = (
+        abs(data.ballast_forward - before_ballast[0]) > 1e-9
+        or abs(data.ballast_aft - before_ballast[1]) > 1e-9
+    )
+    if ballast_changed and not emergency_blow_active and maintenance is not None:
+        maintenance["Hydraulika"] = max(
+            0.0, hydraulic_integrity - delta_time * 0.00001
+        )
+    if (not submerged and data.current_port and engines_running
+            and not data.ballast_fast_dive and not data.ballast_emergency_blow):
+        data.compressed_air_percent = _clamp_percent(
+            data.compressed_air_percent + delta_time * 0.02
+        )
+    # Średni rzeczywisty poziom balastu steruje zanurzeniem; różnica daje trym.
+    target_depth = min(
+        MAX_DEPTH_M,
+        calculate_target_depth(data) + max(0.0, data.flooding_percent - 50.0) * 2.0,
+    )
+    if data.ballast_emergency_blow:
+        depth_rate = 3.0
+    elif data.ballast_fast_dive:
+        depth_rate = 2.4
+    else:
+        depth_rate = 1.2
+    step = delta_time * depth_rate
     data.depth = max(0.0, min(MAX_DEPTH_M, data.depth + max(-step, min(step, target_depth - data.depth))))
+    if data.depth <= 1.0 and data.ballast_emergency_blow:
+        data.ballast_emergency_blow = False
+        data.ballast_forward_target = data.ballast_forward
+        data.ballast_aft_target = data.ballast_aft
+        data.last_system_warning = "OKRĘT NA POWIERZCHNI — PRZEDMUCH ZAKOŃCZONY"
     if data.depth > SAFE_DEPTH_M:
         apply_damage(data, hull=(data.depth - SAFE_DEPTH_M) * 0.01 * delta_time)
         data.last_system_warning = "PRZEKROCZONO BEZPIECZNĄ GŁĘBOKOŚĆ"
@@ -424,7 +540,8 @@ def teleport_near_nearest_enemy(data: GameData, distance_m: float = 75.0) -> tup
     data.position_x_nm, data.position_y_nm = new_x, new_y
     data.current_port = None
     data.depth = 0.0
-    data.ballast_level = 0.0
+    from ballast_model import reset_tanks
+    reset_tanks(data)
     data.speed_level = 0
     data.autopilot = False
     data.waypoint_x_nm = None
