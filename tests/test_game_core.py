@@ -343,6 +343,19 @@ class SubmarineSystemsTests(unittest.TestCase):
         self.assertAlmostEqual(self.data.depth, 97.0)
         self.assertAlmostEqual(self.data.compressed_air_percent, 98.0)
 
+    def test_emergency_blow_warns_when_compressed_air_is_exhausted(self):
+        self.data.campaign_state = {"maintenance": {"Hydraulika": 100.0}}
+        self.data.depth = 100.0
+        self.data.ballast_forward = 10.0
+        self.data.ballast_aft = 10.0
+        self.data.compressed_air_percent = 0.5
+        self.data.ballast_emergency_blow = True
+        advance_systems(self.data, 10.0)
+        self.assertEqual(self.data.compressed_air_percent, 0.0)
+        self.assertFalse(self.data.ballast_emergency_blow)
+        self.assertIn("BRAK SPRĘŻONEGO POWIETRZA", self.data.last_system_warning)
+        self.assertGreater(self.data.ballast_forward, 0.0)
+
     def test_control_room_damage_degrades_ballast_hydraulics(self):
         self.data.campaign_state = {"maintenance": {"Hydraulika": 100.0}}
         apply_damage(self.data, hull=20.0, flooding=10.0, compartment="control_room")
