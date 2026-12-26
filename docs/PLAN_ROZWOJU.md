@@ -119,6 +119,34 @@
 - Długie kampanie i wydarzenia losowe.
 - Udokumentowane API modów i wsparcie rozszerzeń.
 
+## Stan prac — 26.12.2026
+
+**Gałąź:** `fix/audyt-stabilizacja`  
+**PR:** [#3 — Audyt i stabilizacja](https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/3), otwarty i niescalony.  
+**Ostatni potwierdzony commit:** `d66ab22f7fdab099985c098dd6669e7d9352e324`.
+
+### Ostatnio wykonane
+- [x] Samoloty patrolowe mają model 3D i własny symbol na mapie taktycznej z kursem.
+- [x] Mapa taktyczna pokazuje tylko kontakty wykryte lub przyjazne; pomija zatopione jednostki.
+- [x] Ochrona portowa wykorzystuje globalne współrzędne wszystkich portów. Scapa Flow jest chronione również wtedy, gdy lokalny początek akwenu leży gdzie indziej.
+- [x] Eskorty i lotnictwo stosują tę samą geograficzną regułę ochrony portowej.
+- [x] Wnętrze otrzymało testowalną geometrię zalania: objętość wody, powierzchnię i refleksy; ślady przebicia są rysowane po obu burtach.
+- [x] HUD pokazuje bieg wsteczny oraz ograniczoną prędkość astern.
+- [x] Dodano testy symboli samolotów, widoczności kontaktów, geometrii uszkodzeń, cofania i ochrony portów.
+
+### Automatyczna kontrola jakości
+- **284 testy uruchomione, 38 pominiętych** z powodu braku środowiska graficznego.
+- Pozostałe testy zakończyły się sukcesem.
+- Kontrola składni i kompilacja plików Python zakończyły się sukcesem.
+- Ostatni commit gałęzi został porównany z pobranym SHA: gałąź jest aktualna.
+- Testy CI nie potwierdzają działania grafiki OpenGL, przechwytywania myszy ani animacji w rzeczywistym oknie.
+
+### Nadal niezweryfikowane w runtime
+- Wejście do kiosku, przechodzenie po drabince i wyjście na pokład.
+- Rzeczywiste dopasowanie modelu samolotu do położenia patrolu i jego widoczność z kamery.
+- Wygląd zalania oraz pęknięć kadłuba w widoku pierwszoosobowym.
+- Ruch wsteczny, sterowanie w kiosku i animacje na komputerze docelowym.
+
 ## Najbliższa kolejność prac
 
 1. Naprawić wszystkie błędy i potwierdzić stabilne uruchamianie gry.
