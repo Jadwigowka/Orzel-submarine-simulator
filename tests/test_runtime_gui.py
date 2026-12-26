@@ -632,6 +632,10 @@ class ChartTests(GuiTestCase):
     def test_autopilot_reaches_scapa_flow(self):
         self.sail("Scapa Flow", 60)
 
+    def test_autopilot_returns_from_scapa_flow_to_gdynia(self):
+        self.view._moor("Scapa Flow")
+        self.sail("Gdynia", 60)
+
     def test_entering_another_port_by_hand_makes_it_current(self):
         self.data.world_latitude, self.data.world_longitude = PORTS["Hel"][:2]
         self.data.position_x_nm, self.data.position_y_nm = 9.4, 5.3
