@@ -1146,7 +1146,7 @@ class GameView(arcade.View):
     def _enter_periscope(self):
         station = self.interior_renderer.nearby_station()
         if station is None or station.key not in ("periscope", "combat_periscope"):
-            self._notify("Podejdź do peryskopu w centrali nawigacyjnej.")
+            self._notify("Podejdź do peryskopu bojowego w kiosku albo do kolumny w centrali.")
         elif self.data.interior_systems.get("periscope") != "PODNIESIONY":
             self._notify("Najpierw podnieś peryskop klawiszem F.")
         elif not can_use_periscope(self.data):
@@ -1205,7 +1205,8 @@ class GameView(arcade.View):
 
     def _interior_key(self, symbol):
         interior = self.interior_renderer
-        if interior.hatch_exit_remaining > 0.0:
+        if (interior.hatch_exit_pending or interior.hatch_exit_remaining > 0.0
+                or interior.hatch_entry_pending or interior.hatch_entry_remaining > 0.0):
             return
         if interior.inventory_open:
             if symbol in (arcade.key.TAB, arcade.key.ESCAPE, arcade.key.F):
