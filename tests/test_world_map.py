@@ -2,7 +2,7 @@ import math
 import unittest
 
 from game_core import GameData
-from world_map import (PORTS, _cell, _clear_leg, advance_position, advance_rhumb_position, distance_and_bearing, is_sea,
+from world_map import (PORTS, _cell, _clear_leg, _port_route_checkpoints, advance_position, advance_rhumb_position, distance_and_bearing, is_sea,
                        port_position, rhumb_bearing, rhumb_distance_nm, sea_route, within_port_safe_zone)
 
 
@@ -77,9 +77,10 @@ class WorldMapTests(unittest.TestCase):
             (54.3900, 18.6800),
             (54.3700, 18.6700),
         )
-        route = sea_route(port_position("Gdynia"), port_position("Gdańsk"))
-        self.assertIsNotNone(route)
-        indices = [route.index(point) for point in expected]
+        checkpoints = _port_route_checkpoints(port_position("Gdynia"), port_position("Gdańsk"))
+        self.assertIsNotNone(checkpoints)
+        route_points = checkpoints[1:-1]
+        indices = [route_points.index(point) for point in expected]
         self.assertEqual(indices, sorted(indices))
 
     def test_scapa_and_gdynia_routes_follow_both_port_channels(self):
@@ -95,9 +96,10 @@ class WorldMapTests(unittest.TestCase):
             (54.5342, 18.6640),
             (54.5362, 18.5317),
         )
-        route = sea_route(port_position("Scapa Flow"), port_position("Gdynia"))
-        self.assertIsNotNone(route)
-        indices = [route.index(point) for point in (*scapa_departure, *gdynia_arrival)]
+        checkpoints = _port_route_checkpoints(port_position("Scapa Flow"), port_position("Gdynia"))
+        self.assertIsNotNone(checkpoints)
+        route_points = checkpoints[1:-1]
+        indices = [route_points.index(point) for point in (*scapa_departure, *gdynia_arrival)]
         self.assertEqual(indices, sorted(indices))
 
     def test_gdynia_scapa_route_uses_hel_and_drogden_waypoints(self):
@@ -112,9 +114,10 @@ class WorldMapTests(unittest.TestCase):
             (55.5167, 12.7167),
             (56.0600, 12.6400),
         )
-        route = sea_route(port_position("Gdynia"), port_position("Scapa Flow"))
-        self.assertIsNotNone(route)
-        indices = [route.index(point) for point in (*hel_departure, *sund_northbound)]
+        checkpoints = _port_route_checkpoints(port_position("Gdynia"), port_position("Scapa Flow"))
+        self.assertIsNotNone(checkpoints)
+        route_points = checkpoints[1:-1]
+        indices = [route_points.index(point) for point in (*hel_departure, *sund_northbound)]
         self.assertEqual(indices, sorted(indices))
 
     def test_distance_between_gdynia_and_hel_is_short(self):
