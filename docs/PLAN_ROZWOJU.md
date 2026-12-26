@@ -72,17 +72,24 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 **STATUS: IN PROGRESS — rozpoczęto 26.12.2026.** Śledzenie zadania: [GitHub Issue #11](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/11).
 
-- [ ] Porównać organizację wnętrza, stanowiska, interakcje i animacje.
-- [ ] Przeanalizować procedury załogi: torpedy, działo, awarie i alarmy.
-- [ ] Porównać nawigację, peryskop, sonar, wykrywanie i walkę.
-- [ ] Przeanalizować kampanię, porty, zaopatrzenie i uszkodzenia.
-- [ ] Ocenić GUI, panele kontekstowe, animacje i informację zwrotną.
-- [ ] Sporządzić listę różnic UBOAT–Orzeł, priorytety wdrożenia i zależności.
+**Audyt kodu wykonany:**
+- [x] Wstępne porównanie wnętrza, stanowisk i interakcji.
+- [x] Audyt ruchu załogi i ręcznego przeładunku torped.
+- [x] Audyt modelu balastu, zalania przedziałów i pomp.
+- [x] Audyt sonaru, peryskopu, wykrywania i automatycznego rozwiązania torpedowego.
+- [ ] Dokończyć porównanie kampanii, portów, zaopatrzenia i GUI.
+- [ ] Sporządzić pełną listę różnic UBOAT–Orzeł i kolejność wdrożeń.
+
+**Wyniki audytu i zadania implementacyjne:**
+- [Z-40 / Issue #13 — zbiorniki balastowe i trym](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/13): obecnie balast jest jedną wartością globalną, a nie niezależnymi zbiornikami.
+- [Z-41 / Issue #14 — wspólny system rozkazów załogi](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/14): istnieje dedykowany cykl przeładunku torped, ale brak ogólnej kolejki zadań.
+- [Z-42 / Issue #15 — ręczne opracowanie danych strzałowych](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/15): obecne strzelanie korzysta z dokładnych danych kontaktu i automatycznie liczy idealny punkt przechwycenia.
 
 **Zasada:** UBOAT jest wzorcem funkcjonalnym i jakościowym. Nie kopiujemy jego kodu ani assetów. Zachowujemy Python + Arcade 3.3.3, działające mechaniki Orła i obecny priorytet stabilizacji; multiplayer pozostaje na końcu.
 
 ### 2. Wnętrze i interakcje
 - [ ] Poprawić jakość wizualną wnętrza bez zmiany działającego układu i sterowania.
+- [ ] Po uzgodnieniu modelu danych dodać stanowisko balastu z niezależnym sterowaniem zbiornikami — [Issue #13](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/13).
 - [ ] Ulepszyć modele, materiały, oświetlenie i czytelność stanowisk.
 - [ ] Dopracować kolizje wyposażenia oraz przejścia między przedziałami.
 - [ ] Dodać wyraźne, kontekstowe interakcje z urządzeniami.
@@ -95,6 +102,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 ### 3. Załoga i obsługa urządzeń
 - [ ] Rozbudować ruch marynarzy po okręcie i omijanie przeszkód.
+- [ ] Zaprojektować wspólną kolejkę rozkazów, rezerwację marynarzy i możliwość przerywania zadań — [Issue #14](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/14).
 - [x] Dodać fizyczną obsługę ręcznego przeładowania torped: przydzielony marynarz idzie do magazynu, podnosi torpedę i przenosi ją do wyrzutni; stan amunicji zmienia się dopiero po zakończeniu animacji.
 - [ ] Dodać przydzielanie marynarzy do obsługi działa pokładowego.
 - [ ] Marynarze powinni dojść do stanowiska działa, zająć pozycje i wykonywać czynności obsługowe.
@@ -104,6 +112,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 **Cel:** załoga wykonuje widoczne czynności, a jej obecność ma znaczenie dla działania okrętu.
 
 ### 4. Uzbrojenie i walka
+- [ ] Dodać ręczne opracowanie danych celu i stanowisko TDC, zachowując tryb uproszczony — [Issue #15](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/15).
 - [ ] Dopracować obsługę działa pokładowego: celowanie, ładowanie, obsadę i interfejs stanowiska.
 - [ ] Uzupełnić procedury obsługi torped o animacje i czytelny stan magazynu oraz wyrzutni.
 - [ ] Dopracować wykrywanie, identyfikację kontaktów i prezentację informacji taktycznych.
