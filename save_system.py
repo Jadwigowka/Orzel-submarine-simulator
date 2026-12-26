@@ -149,6 +149,9 @@ def to_dict(data: GameData) -> dict[str, Any]:
         "ballast_aft": float(data.ballast_aft),
         "ballast_forward_target": float(data.ballast_forward_target),
         "ballast_aft_target": float(data.ballast_aft_target),
+        "ballast_fast_dive": bool(data.ballast_fast_dive),
+        "ballast_emergency_blow": bool(data.ballast_emergency_blow),
+        "compressed_air_percent": float(data.compressed_air_percent),
         "electric_motor": bool(data.electric_motor),
         "sonar_mode": data.sonar_mode,
         "sonar_contacts": data.sonar_contacts,
@@ -313,6 +316,17 @@ def from_dict(payload: Any) -> GameData:
         data.ballast_forward = legacy_level
         data.ballast_aft = legacy_level
         data.ballast_level = legacy_level
+    for field in ("ballast_fast_dive", "ballast_emergency_blow"):
+        value = payload.get(field, False)
+        if not isinstance(value, bool):
+            raise SaveError(f"Pole {field} musi być wartością logiczną.")
+        setattr(data, field, value)
+    air = _finite_number(payload.get("compressed_air_percent", 100.0), "compressed_air_percent")
+    if not 0 <= air <= 100:
+        raise SaveError("Pole compressed_air_percent musi mieścić się w zakresie 0–100.")
+    data.compressed_air_percent = air
+    if data.ballast_fast_dive and data.ballast_emergency_blow:
+        raise SaveError("Nie można jednocześnie wykonywać szybkiego zanurzenia i awaryjnego przedmuchu.")
     electric_motor = payload.get("electric_motor", False)
     if not isinstance(electric_motor, bool):
         raise SaveError("Nieprawidłowy tryb napędu.")
