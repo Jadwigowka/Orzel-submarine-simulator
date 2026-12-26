@@ -54,6 +54,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [ ] PR #51 — uruchomienie testów GUI przez Xvfb i Mesa: ponownie uruchomić pełny zestaw po scaleniu PR #45; nie oznaczać testów graficznych jako zaliczonych, dopóki workflow Xvfb nie przejdzie.
 
 **Nadal wymaga ręcznego sprawdzenia w uruchomionej grze:**
+- [x] Przygotowano checklistę ręcznego testu w docs/TEST_RUNTIME_CHECKLIST.md; sama walidacja w rzeczywistym oknie pozostaje do wykonania.
 - [ ] Ręcznie sprawdzić przechodzenie między przedziałami, kolizje i interakcje.
 - [ ] Zweryfikować wejście do kiosku, sterowanie z jego wnętrza oraz wyjście na pokład.
 - [ ] Sprawdzić włazy i drabinki w różnych stanach okrętu.
