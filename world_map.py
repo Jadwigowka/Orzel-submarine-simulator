@@ -467,7 +467,7 @@ def sea_route(start, goal, _use_port_gates=True):
         second_leg = sea_route(gates[0], gates[1], False)
         third_leg = sea_route(gates[1], goal, False)
         if first_leg and second_leg and third_leg:
-            return first_leg[:-1] + second_leg[:-1] + third_leg
+            return first_leg + second_leg + third_leg
     if _cell(*start) is None or _cell(*goal) is None:
         return [goal]  # poza obszarem danych: odcinek bezpośredni
     if _clear_leg(start, goal):
