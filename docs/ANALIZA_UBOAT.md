@@ -349,3 +349,82 @@ To zadanie pozostaje po wdrożeniu wspólnego systemu zadań załogi oraz po pri
 ### 11.3 Wniosek po tej iteracji
 
 Mamy już publiczną reprodukcję planu ogólnego IPN oraz dodatkową fotografię planu z zasobów prezentowanych przez Muzeum Marynarki Wojennej. Można rozpocząć projektowanie modelu przedziałów i kategorii zbiorników, ale nie ma jeszcze podstaw do zatwierdzenia pojemności. Hydrofon ma lepszy opis procedury użytkowania niż wcześniej: namiar, ocena sygnatury i wpływ hałasu własnego. Następny bezpieczny krok to uzyskanie skanu planu i przygotowanie specyfikacji systemu zadań załogi, bez ingerowania w obecny model uszkodzeń.
+
+
+## 12. Audyt obecnej obsługi zadań załogi i kontrakt przyszłego systemu
+
+### 12.1 Co już działa
+
+Bezpośredni przegląd crew_movement.py, submarine_interior.py, ship_commands.py, main.py oraz tests/test_crew_movement.py pokazuje, że istnieje już wąski, działający wzorzec zadania:
+- create_torpedo_reload_task wybiera najbliższego dostępnego w danym przebiegu marynarza i tworzy fazy to_storage → pickup → carry → insert → complete;
+- submarine_interior.py rezerwuje wskazanego marynarza, wyłącza go z rutynowego chodzenia i aktualizuje animację;
+- po ukończeniu wnętrze wysyła żądanie torpedo_reload_complete:<side>;
+- main.py dopiero wtedy wywołuje execute() i zatwierdza przeładowanie w modelu torped;
+- testy sprawdzają wybór marynarza, brak dostępnej załogi, rezerwację, fazy animacji oraz dojście do wyrzutni.
+
+To dobry wzorzec atomowego zatwierdzania zasobu: sama animacja transportu nie dodaje torpedy do wyrzutni; stan zmienia się po zakończeniu zadania i walidacji komendy.
+
+### 12.2 Ograniczenia obecnej implementacji
+
+1. Zadanie jest specjalnie napisane tylko dla torped, nie ma wspólnego typu zadania ani wspólnego cyklu życia.
+2. W danej chwili wnętrze przechowuje pojedyncze torpedo_reload_task; drugi przeładunek jest odrzucany, nawet jeśli dotyczyłby innej grupy wyrzutni.
+3. Pracownik jest identyfikowany przez indeks walker_index, a nie trwałe ID marynarza. Lista widocznych postaci jest tworzona z pierwszych ośmiu wpisów załogi.
+4. Wybór pracownika uwzględnia odległość od magazynu, ale nie rolę, specjalizację, zmęczenie, zdrowie, wachtę ani dostępność do innego zadania.
+5. Rutynowy ruch NPC jest zasadniczo ruchem wzdłuż korytarza; nie jest ogólnym planowaniem tras do stanowisk w różnych przedziałach.
+6. Stan zadania jest przechowywany w obiekcie widoku wnętrza, a nie w niezależnym modelu symulacji. Dla krótkiej animacji przeładunku jest to wystarczające; nie powinno być fundamentem wielominutowych rozkazów i zadań kampanii.
+7. ship_commands.py ma już wspólny dispatcher execute() oraz STATION_COMMANDS, więc stanowiska i klawiatura mogą wydawać te same komendy. Nowy system zadań powinien korzystać z tej warstwy, a nie tworzyć alternatywne ścieżki sterowania.
+
+### 12.3 Proponowany kontrakt systemu zadań (projekt, bez zmian kodu)
+
+**Rozdzielenie odpowiedzialności:**
+- crew_tasks.py — definicje zadań, walidacja, przydział pracowników, rezerwacje i przejścia stanów;
+- crew_movement.py — ruch postaci po trasie i animacja chodzenia/niesienia przedmiotów, bez podejmowania decyzji o zasobach;
+- interior_layout.py — autorytatywne punkty stanowisk, przejścia i drogi; NPC korzystają z tych samych ograniczeń przestrzennych co gracz;
+- ship_commands.py — wspólny punkt wydawania komend z klawiatury, stanowisk i przyszłych źródeł sterowania;
+- main.py/model kampanii — zatwierdzanie skutków zadania po jego prawidłowym zakończeniu;
+- submarine_interior.py — wyłącznie prezentacja: animacja pracownika, narzędzi, postępu i komunikatów.
+
+**Minimalny rekord zadania:** task_id, task_type, worker_ids, target_station, phase, progress, reserved_resources, created_at/kolejność, interrupt_reason. Pracownicy muszą być identyfikowani przez stabilne ID z GameData.crew, nie przez indeks listy modeli.
+
+**Stany:** queued → assigned → moving → working → completed; dodatkowo paused, cancelled i failed. Każde przejście ma warunki wejścia/wyjścia. Nie wolno ponownie zatwierdzić skutku zadania po completed.
+
+**Zasady przydziału i rezerwacji:**
+- jeden marynarz nie może być równocześnie przydzielony do dwóch zadań wymagających ruchu/pracy;
+- stanowisko i zasób (np. torpeda w magazynie, narzędzia, składniki kuchenne) muszą być rezerwowane przed rozpoczęciem;
+- rezerwacja jest zwalniana po ukończeniu, anulowaniu lub błędzie;
+- dobór uwzględnia wymagane kwalifikacje, zdrowie, zmęczenie, wachtę, odległość i priorytet rozkazu;
+- zadania wieloosobowe (np. obsługa działa) wymagają listy pracowników i określonej minimalnej obsady.
+
+**Zasady ruchu i przerwania:**
+- trasa musi uwzględniać rzeczywiste przejścia, zamknięte grodzie, zalanie i niedostępne stanowiska;
+- alarm, zalanie, pożar, uszkodzenie drogi lub rozkaz wyższego priorytetu może przerwać zadanie;
+- przerwane zadanie nie może zużyć zasobów ani pozostawić zajętego stanowiska bez właściciela;
+- wznowienie musi sprawdzić, czy cel i zasoby nadal istnieją.
+
+**Zasady zatwierdzania skutków:**
+- efekty w świecie gry zatwierdzane są dopiero po zakończeniu wymaganej pracy;
+- animacja nie może sama zmieniać magazynu, amunicji, napraw ani stanu urządzenia;
+- komenda końcowa ponownie waliduje warunki przez istniejący model/dispatcher;
+- zapis kampanii musi zachować aktywne zadania albo bezpiecznie je anulować przy wczytaniu — decyzję trzeba ustalić przed implementacją.
+
+### 12.4 Kolejność wdrażania zgodna z priorytetami projektu
+
+1. Najpierw przygotować testowalny model zadania i rezerwacji, bez zmiany działającego przeładunku torped.
+2. Podłączyć obecny przeładunek do nowego interfejsu jako pierwszy adapter; zachować dokładnie obecne fazy i zatwierdzanie torpedy na końcu.
+3. Dodać zadanie kucharza/kuchni i oficerów dopiero po uzgodnieniu ich konkretnych czynności i wpływu na kampanię.
+4. Dopiero później wykorzystać ten sam system do działa pokładowego, napraw, pomp, alarmów i hydrofonu.
+5. Nie dodawać jeszcze równoległych zadań do działającej gry bez testów kolizji, rezerwacji i zapisu/odczytu.
+
+### 12.5 Minimalny zestaw testów przed wdrożeniem
+
+- brak pracownika o wymaganej roli lub kwalifikacji;
+- ten sam pracownik nie zostaje przydzielony do dwóch zadań;
+- dwa zadania nie rezerwują tej samej wyrzutni/stanowiska/torpedy;
+- anulowanie i przerwanie zwalnia wszystkie rezerwacje;
+- zamknięta grodź lub zalany przedział blokuje trasę;
+- pracownik może wznowić zadanie po zmianie trasy;
+- zadanie nie zatwierdza zasobu dwukrotnie po ponownym wywołaniu aktualizacji;
+- zapis/odczyt zachowuje lub bezpiecznie anuluje aktywne zadanie;
+- dotychczasowe testy przeładunku torped pozostają zielone i zachowanie w grze nie zmienia się.
+
+**Decyzja architektoniczna:** nie przepisywać teraz crew_movement.py ani obsługi torped. Najpierw wydzielić model zadań i rezerwacji, a obecny przeładunek potraktować jako sprawdzony przypadek referencyjny. To ogranicza ryzyko regresji i tworzy wspólną podstawę dla kuchni, oficerów, działa i obsługi awarii.
