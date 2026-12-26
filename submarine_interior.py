@@ -882,7 +882,7 @@ class SubmarineInteriorRenderer:
             # Na pokładzie kamera schodzi pod poziom pokładu; po przejściu
             # włazu trafia do osobnego układu współrzędnych kiosku.
             self._begin_ladder_transition(
-                "first", 1, (0.60, 0.42, -1.20),
+                "first", 1, (0.60, 0.05, -1.20),
                 duration=1.55, request="enter_submarine", close_hatch=True, kind="hatch_entry",
                 handoff_position=(hatch.stand[0], layout.eye_y(1), hatch.stand[1]),
             )
