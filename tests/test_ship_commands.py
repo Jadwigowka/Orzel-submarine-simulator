@@ -39,6 +39,10 @@ class ShipCommandTests(unittest.TestCase):
         self.assertFalse(success)
         self.assertIn("ZABEZPIECZONE", message)
         self.assertEqual(self.data.torpedos_in_magazine, 20)
+        success, message = execute(self.data, "tubes_arm")
+        self.assertFalse(success)
+        self.assertIn("zalej", message.lower())
+        execute(self.data, "tubes_flood_forward")
         execute(self.data, "tubes_arm")
         self.assertTrue(execute(self.data, "torpedo_fire")[0])
         self.assertEqual(self.data.torpedos_in_magazine, 19)
@@ -47,6 +51,7 @@ class ShipCommandTests(unittest.TestCase):
         self.data.selected_target_id = None
         for contact in self.data.sonar_contacts:
             contact["detected"] = False
+        execute(self.data, "tubes_flood_forward")
         execute(self.data, "tubes_arm")
         success, message = execute(self.data, "torpedo_fire_forward")
         self.assertTrue(success, message)
@@ -59,6 +64,7 @@ class ShipCommandTests(unittest.TestCase):
         target = self.data.sonar_contacts[0]
         target.update(x_nm=-3.0, y_nm=0.0, detected=True, confidence=100.0)
         self.data.selected_target_id = target["id"]
+        execute(self.data, "tubes_flood_aft")
         execute(self.data, "tubes_arm")
         success, message = execute(self.data, "torpedo_fire_aft")
         self.assertTrue(success, message)
