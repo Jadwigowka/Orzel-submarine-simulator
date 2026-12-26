@@ -1,6 +1,6 @@
 import unittest
 
-from submarine_interior import project_world_point
+from interior_projection import project_world_point
 
 
 class WorldProjectionTests(unittest.TestCase):
