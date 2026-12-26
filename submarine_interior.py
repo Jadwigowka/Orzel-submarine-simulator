@@ -989,7 +989,7 @@ class SubmarineInteriorRenderer:
         if self.is_moving:
             # Jeden cykl kroku odpowiada około 1,65 m marszu. Animacja zależy
             # od realnego przesunięcia, więc nie chodzi się w miejscu przy ścianie.
-            self.walk_phase = (self.walk_phase + travelled * math.tau / 1.65) % math.tau
+            self.walk_phase = (self.walk_phase + travelled * math.tau / 2.50) % math.tau
         if following_path:
             # Automatyczne dojście kończy się dokładnie w punkcie stanowiska.
             self.move_velocity = [0.0, 0.0]
