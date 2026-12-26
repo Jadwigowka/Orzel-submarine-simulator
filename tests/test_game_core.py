@@ -60,7 +60,11 @@ class EnemyTeleportCheatTests(unittest.TestCase):
 
 class DeckGunModelTests(unittest.TestCase):
     def test_dynamic_gun_and_muzzle_flash_meshes_are_valid(self):
-        for mesh in (ship_models.deck_gun(), ship_models.deck_gun_flash()):
+        for mesh in (
+            ship_models.deck_gun_base(),
+            ship_models.deck_gun_barrel(),
+            ship_models.deck_gun_flash(),
+        ):
             with self.subTest(vertices=len(mesh)):
                 self.assertTrue(mesh)
                 self.assertEqual(len(mesh) % 9, 0)
