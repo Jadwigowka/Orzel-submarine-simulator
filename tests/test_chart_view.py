@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from chart_geometry import aircraft_symbol_segments, visible_chart_contacts
+from chart_geometry import aircraft_symbol_segments, visible_chart_contacts, VERTEX, FRAGMENT
 from ship_models import aircraft
 
 
@@ -27,6 +27,12 @@ class TacticalMapAircraftTests(unittest.TestCase):
         self.assertEqual(aircraft_symbol_segments(0.0, 0.0, 90.0, 0.0), ())
         self.assertEqual(aircraft_symbol_segments(float("nan"), 0.0, 90.0), ())
 
+
+    def test_map_shader_sources_are_available_to_renderer(self):
+        self.assertIn("#version 330", VERTEX)
+        self.assertIn("uniform vec2 center", VERTEX)
+        self.assertIn("#version 330", FRAGMENT)
+        self.assertIn("uniform vec4 tint", FRAGMENT)
 
     def test_map_only_shows_detected_or_friendly_contacts(self):
         contacts = [
