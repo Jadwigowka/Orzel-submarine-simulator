@@ -2025,7 +2025,7 @@ class GameView(arcade.View):
                 if solution:
                     relative = (solution[0] - data.heading_degrees + 180.0) % 360.0 - 180.0
                     aim += f"   |   KURS TORPEDY {compass_degrees(solution[0]):03.0f}°   |   WZGLĘDEM OKRĘTU {relative:+.0f}°"
-                    aim += "   |   SEKTOR OK" if (abs(relative) >= 110 if aft else abs(relative) <= 70) else "   |   CEL POZA SEKTROREM"
+                    aim += "   |   SEKTOR OK" if (abs(relative) >= 110 if aft else abs(relative) <= 70) else "   |   CEL POZA SEKTOREM"
             armed = systems.get("torpedoes", "ZABEZPIECZONE")
             return (
                 f"WYRZUTNIE {launcher_name}: {launcher_count}   |   STAN: {armed}   |   TORPEDY: "
