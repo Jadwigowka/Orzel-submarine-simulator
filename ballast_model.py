@@ -12,6 +12,9 @@ TANK_MAX = 100.0
 MAX_TRIM_DEGREES = 8.0
 METERS_PER_PERCENT = 2.0
 BALLAST_RATE_PERCENT_PER_SECOND = 0.5
+QUICK_DIVE_RATE_MULTIPLIER = 4.0
+EMERGENCY_BLOW_RATE_PERCENT_PER_SECOND = 4.0
+AIR_PERCENT_PER_TANK_PERCENT = 0.25
 
 
 def _clamp(value: float, low: float = TANK_MIN, high: float = TANK_MAX) -> float:
@@ -64,13 +67,41 @@ def adjust_tank_target(data, tank: str, delta_percent: float) -> float:
 
 
 def advance_tanks(data, delta_time: float) -> None:
-    """Przesuwa aktualne poziomy do nastaw bez przekraczania celu."""
+    """Przesuwa zbiorniki do nastaw; szybkie operacje zużywają osobny zasób."""
     delta = float(delta_time)
     if not math.isfinite(delta) or delta < 0:
         raise ValueError("Czas balastowania musi być skończony i nieujemny")
     if delta == 0:
         return
-    max_change = BALLAST_RATE_PERCENT_PER_SECOND * delta
+
+    if bool(getattr(data, "ballast_emergency_blow", False)):
+        # Przedmuch zużywa sprężone powietrze proporcjonalnie do usuniętej wody.
+        max_change = EMERGENCY_BLOW_RATE_PERCENT_PER_SECOND * delta
+        air = _clamp(getattr(data, "compressed_air_percent", 0.0))
+        requested = sum(min(max_change, _clamp(getattr(data, f"ballast_{side}")))
+                        for side in ("forward", "aft"))
+        air_needed = requested * AIR_PERCENT_PER_TANK_PERCENT
+        scale = min(1.0, air / air_needed) if air_needed > 0 else 1.0
+        drained = 0.0
+        for side in ("forward", "aft"):
+            actual_name = f"ballast_{side}"
+            actual = _clamp(getattr(data, actual_name))
+            amount = min(max_change, actual) * scale
+            setattr(data, actual_name, _clamp(actual - amount))
+            drained += amount
+            setattr(data, f"ballast_{side}_target", 0.0)
+        data.compressed_air_percent = _clamp(
+            air - drained * AIR_PERCENT_PER_TANK_PERCENT
+        )
+        if (data.ballast_forward <= 1e-9 and data.ballast_aft <= 1e-9
+                or data.compressed_air_percent <= 1e-9):
+            data.ballast_emergency_blow = False
+        return
+
+    multiplier = QUICK_DIVE_RATE_MULTIPLIER if bool(
+        getattr(data, "ballast_fast_dive", False)
+    ) else 1.0
+    max_change = BALLAST_RATE_PERCENT_PER_SECOND * multiplier * delta
     for side in ("forward", "aft"):
         actual_name = f"ballast_{side}"
         target_name = f"ballast_{side}_target"
@@ -79,6 +110,10 @@ def advance_tanks(data, delta_time: float) -> None:
         difference = target - actual
         change = max(-max_change, min(max_change, difference))
         setattr(data, actual_name, _clamp(actual + change))
+    if (bool(getattr(data, "ballast_fast_dive", False))
+            and data.ballast_forward >= data.ballast_forward_target - 1e-9
+            and data.ballast_aft >= data.ballast_aft_target - 1e-9):
+        data.ballast_fast_dive = False
 
 
 def mean_ballast(data) -> float:
