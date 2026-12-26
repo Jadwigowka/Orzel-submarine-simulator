@@ -521,7 +521,17 @@ def sea_route(start, goal):
             reach = reach + 1 if reach < 12 else reach + 4
         if index + 1 < len(points) - 1 and _clear_leg(points[index], points[-1]):
             following = len(points) - 1
-        route.append(points[following])
+        if _clear_leg(points[index], points[following]):
+            route.append(points[following])
+        else:
+            # Nie akceptuj kosztownego skrótu przez mierzeję z siatki makro.
+            # Zastąp zablokowany krótki odcinek lokalnym A* po dokładnej masce wody.
+            fine_leg = _fine_sea_route(points[index], points[following], padding=24)
+            if fine_leg is None:
+                fine_leg = _fine_sea_route(points[index], points[following], padding=48)
+            if fine_leg is None:
+                return None
+            route.extend(fine_leg)
         index = following
     return route
 
