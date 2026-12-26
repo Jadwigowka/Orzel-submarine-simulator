@@ -240,18 +240,13 @@ def is_sea(latitude, longitude):
 def _clear_leg(start, end):
     """Czy odcinek (na mapie Merkatora) biegnie w całości przez morze."""
     (x1, y1), (x2, y2) = mercator(*start), mercator(*end)
-    cells, cols = _sea(), SEA_GRID[5]
     samples = max(2, int(max(abs(start[0] - end[0]) / SEA_GRID[2], abs(start[1] - end[1]) / SEA_GRID[3]) * FINE * 2))
-    index = 0
-    while index <= samples:
+    for index in range(samples + 1):
         point = inverse_mercator(x1 + (x2 - x1) * index / samples, y1 + (y2 - y1) * index / samples)
-        cell = _cell(*point)
-        if cell is not None and cells[cell[0] * cols + cell[1]] != 1:
-            if not is_sea(*point):
-                return False
-            index += 1
-        else:
-            index += FINE // 2  # otwarte morze: wystarczy rzadsze próbkowanie
+        # Komórka makro oznaczona jako otwarte morze może zawierać małą wyspę.
+        # Sprawdzamy więc maskę dokładną na całej długości odcinka, bez skrótów.
+        if _cell(*point) is not None and not is_sea(*point):
+            return False
     return True
 
 
