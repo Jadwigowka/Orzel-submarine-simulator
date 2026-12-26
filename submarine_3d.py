@@ -180,7 +180,8 @@ class Submarine3DRenderer:
         self.models = {
             name: self._geometry(data, "3f 3f 3f", ["in_position", "in_color", "in_normal"])
             for name, data in (
-                ("boat", ship_models.submarine(boat_type)), ("MERCHANT", ship_models.merchant()),
+                ("boat", ship_models.submarine(boat_type)), ("AIRCRAFT", ship_models.aircraft()),
+                ("MERCHANT", ship_models.merchant()),
                 ("ESCORT", ship_models.escort()), ("torpedo", ship_models.torpedo()),
                 ("wake", ship_models.wake()), ("buoy", ship_models.buoy()),
                 ("splash", ship_models.splash()), ("puff", ship_models.puff()),
@@ -280,7 +281,7 @@ class Submarine3DRenderer:
                         size=(radius + age * radius * 2,) * 3, tint=(shade, shade, shade, 0.45 * (1 - age)))
 
     def draw(self, depth_m=0.0, position=(0.0, 0.0), heading=0.0, contacts=(), torpedoes=(), moving=True,
-             periscope=False, periscope_yaw=0.0, periscope_pitch=0.0, periscope_fov=18.0,
+             aircraft=(), periscope=False, periscope_yaw=0.0, periscope_pitch=0.0, periscope_fov=18.0,
              weather="clear", daylight=1.0, visibility_nm=18.0, sea_state=1, deck_camera=None):
         """position w Mm na mapie, heading w stopniach świata mapy."""
         x, z = self.to_scene(*position)
@@ -393,7 +394,16 @@ class Submarine3DRenderer:
                 if depth_m < 2 and moving and not periscope:
                     self._model("wake", x, 0.0, z, angle)
                 for contact in contacts:
+                    if not (contact.get("detected") or contact.get("friendly")
+                            or str(contact.get("faction", "")).upper() in {"ALLIED", "FRIENDLY"}):
+                        continue
                     self._draw_contact(contact, (x, z))
+                if not periscope or eye[1] >= 0.0:
+                    for plane in aircraft:
+                        ax, az = self.to_scene(plane.get("x_nm", 0.0), plane.get("y_nm", 0.0))
+                        altitude = max(3.0, min(18.0, float(plane.get("altitude", 8.0))))
+                        course = -math.radians(float(plane.get("course", 0.0)))
+                        self._model("AIRCRAFT", ax, altitude, az, course, size=(0.72, 0.72, 0.72))
                 for torpedo in torpedoes:
                     tx, tz = self.to_scene(torpedo["x_nm"], torpedo["y_nm"])
                     self._model("torpedo", tx, 0.0, tz, -math.radians(torpedo["course"]))
