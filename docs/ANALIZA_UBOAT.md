@@ -682,7 +682,7 @@ Raport z 21 października 1939 r. w „Naszych Sygnałach” opisuje również o
 
 **Stan kodu:** advance_navigation() oblicza pozycję geograficzną bezpośrednio z kursu, prędkości i czasu, po czym zapisuje dokładne współrzędne. W tej funkcji nie ma dryfu prądów, błędu zliczenia ani rozdzielenia pozycji rzeczywistej od szacowanej. Mapa może więc pokazywać pozycję bardziej precyzyjną, niż pozwalałaby na to historyczna nawigacja podwodna.
 
-**Stan meldunków radiowych:** world_simulation.advance_radio() już generuje przybliżone meldunki o niektórych niewykrytych statkach handlowych co 20 minut, pod warunkiem włączonej i sprawnej radiostacji oraz anteny na powierzchni. Pozycja meldunku ma losowy błąd do około 0,7 Mm i jest zapisywana jako x/y/minuta/tekst. Brakuje jednak nadawcy, źródła, wiarygodności, terminu ważności i historii potwierdzeń/sprostowań. To znaczy, że nie trzeba pisać systemu meldunków od zera; należy rozszerzyć istniejący mechanizm o metadane i aktualność informacji.
+**Stan meldunków radiowych:** world_simulation.advance_radio() już generuje przybliżone meldunki o niektórych niewykrytych statkach handlowych co 20 minut, pod warunkiem włączonej i sprawnej radiostacji oraz anteny na powierzchni. Współrzędne meldunku dostają niezależny losowy błąd od −0,7 do +0,7 Mm na każdej osi; maksymalny błąd odległościowy wynosi więc około 0,99 Mm (√(0,7² + 0,7²)). Raport zapisuje x/y/minutę/tekst. Brakuje jednak nadawcy, źródła, wiarygodności, terminu ważności i historii potwierdzeń/sprostowań. To znaczy, że nie trzeba pisać systemu meldunków od zera; należy rozszerzyć istniejący mechanizm o metadane i aktualność informacji.
 
 **Wniosek projektowy (opcjonalny tryb realizmu):**
 1. Rozdzielić rzeczywistą pozycję świata od pozycji szacowanej przez załogę.
@@ -695,3 +695,69 @@ Raport z 21 października 1939 r. w „Naszych Sygnałach” opisuje również o
 Źródło: „Nasze Sygnały”, nr 162 (maj–sierpień 1988), s. 2–7, przedruk raportu brytyjskiego wywiadu morskiego z 21.10.1939 r. i przypisy Jerzego Pertka: https://muzeummw.pl/wp-content/uploads/2022/11/NS-162-1988.5-8.pdf#page=12. To relacja współczesna wydarzeniom, ale część opisu pochodzi z rozmów z załogą; nie jest to dziennik nawigacyjny.
 
 **Uwaga dotycząca torped:** ten sam raport podaje, że po zabraniu przez Estończyków 14 torped na okręcie pozostały cztery w aparatach i dwie zapasowe. Jest to stan po konfiskacie w Tallinnie, a nie standardowa konfiguracja początkowa patrolu. Wspiera jednak potrzebę rozróżnienia torped w wyrzutniach i w magazynie oraz zachowania bilansu amunicji.
+
+### 12.17 Sprzęt hydroakustyczny Orła — hierarchia źródeł i nierozstrzygnięte modele
+
+Porównanie publikacji Muzeum Marynarki Wojennej, IPN i dyskusji technicznych wymaga rozdzielenia kilku różnych funkcji urządzeń. Nie należy traktować słów „hydrofon”, „hydrolokator”, „echosonda”, „dalmierz podwodny” i „oscylator łączności” jako synonimów.
+
+**Ustalenia o wysokiej pewności:**
+- Broszura IPN opisuje marynarzy „podsłuchowców” obsługujących hydrofony podczas patrolu Orła. Współczesny przypis wyjaśnia ich rolę jako pasywny nasłuch dźwięków innych jednostek.
+- „Nasze Sygnały” nr 166 (1990) podaje dla ORP „Orzeł” „hydrolokator (typ ?)” — autor nie znał lub nie podał typu urządzenia. Publikacja podaje też 12 wyrzutni torpedowych, w tym 4 dziobowe, 4 rufowe i dwie podwójne wyrzutnie obrotowe.
+- „Biuletyn Historyczny Muzeum Marynarki Wojennej” nr 14 (1995) stwierdza, że „Orzeł” i „Sęp” miały echosondy Atlas-Werke oraz podwodne dalmierze i goniometry pochodzące z przemysłu holenderskiego. Ten fragment nie podaje modeli ani szczegółowego zakresu funkcji.
+- Ta sama publikacja rozróżnia wyposażenie „Orła” i „Sępa” od innych okrętów: opisuje francuskie hydrofony na jednostkach budowanych w stoczniach angielskich i na ORP „Gryf”, ale nie przypisuje ich wprost Orłowi.
+
+**Hipotezy o niższej pewności — nie wpisywać do specyfikacji gry:**
+- Dyskusja na Forum Okrętów Wojennych z 2014 r. próbuje odtworzyć zestaw wyposażenia na podstawie wykazów ORP „Sęp” z 1948 r. i porównań z planami. Wymienia m.in. Atlas-Werke 60W (echosonda), Atlas-Werke G.M. 320 B (oscylator), SCAM Peryter / Langevin-Florisson (urządzenie ultradźwiękowe) i Atlas-Werke Multispot (szumonamiernik).
+- Autorzy dyskusji zaznaczają niepewność, a część danych dotyczy „Sępa” po wojnie. Nie jest to wystarczający dowód, że każdy z tych modeli był na „Orle” w 1939 r.
+- Wtórne strony internetowe powtarzają nazwy Peryter i Atlas Multispot, ale nie zastępują dokumentacji stoczniowej lub wykazu wyposażenia „Orła”.
+
+**Rozdzielenie funkcji dla przyszłego modelu:**
+1. Pasywny szumonamiernik/hydrofony — odbiór dźwięków śrub i innych źródeł, namiar i sygnatura akustyczna; obsługiwany przez podsłuchowców.
+2. Aktywne urządzenie echonamierzające/dalmierz podwodny — wysyłanie sygnału i analiza echa; model i parametry wymagają potwierdzenia.
+3. Echosonda pionowa — pomiar głębokości pod kilem; nie jest tym samym co wykrywanie statków.
+4. Oscylator podwodny — łączność akustyczna z inną jednostką; nie jest sonarem ani hydrofonem.
+5. Goniometr/dalmierz podwodny — nie utożsamiać automatycznie z pasywnym hydrofonem bez sprawdzenia terminologii oryginalnego dokumentu.
+
+**Konsekwencja dla kodu:** obecny model gry ma pasywny nasłuch i aktywny impuls, ale nie ma osobnych urządzeń echosondy głębokościowej ani łączności oscylatorowej. Nie należy teraz zmieniać ich nazw na Peryter/Multispot ani dodawać historycznych zasięgów i częstotliwości. Najpierw trzeba uzyskać pierwotny wykaz wyposażenia, rysunki urządzeń lub dokumentację producentów. Do tego czasu używać nazw funkcjonalnych: „hydrofony”, „nasłuch pasywny”, „impuls aktywny”, „pomiar głębokości”.
+
+**Źródła:**
+- IPN, „ORP Orzeł”, opis podsłuchowców i hydrofonów: https://edukacja.ipn.gov.pl/download/210/539507/ORPOrzelBROSZApoprawionaPL.pdf.
+- „Nasze Sygnały”, nr 166 (1990), s. 36, „O.R.P. Orzeł”: https://muzeummw.pl/wp-content/uploads/2022/11/NS-166-1990.1-6.pdf#page=36.
+- Muzeum Marynarki Wojennej, „Biuletyn Historyczny” nr 14 (1995), fragment o wyposażeniu „Orła” i „Sępa”: https://muzeummw.pl/wp-content/uploads/2020/07/NR_14_1995.pdf#page=73.
+- Forum Okrętów Wojennych, dyskusja „Szumonamierniki na okrętach II RP”, 2014 — wyłącznie jako trop badawczy, nie źródło rozstrzygające: https://www.fow.pl/forum/viewtopic.php?start=16&t=7851.
+
+### 12.18 Korespondencja adm. Czernickiego — mocniejszy trop, ale nie dowód instalacji na Orle
+
+Dyskusja na Forum Okrętów Wojennych z października 2014 r. przytacza fragment pisma adm. Czernickiego do kmdr. Rymszewicza oraz odpowiedź z brytyjskiej Admiralicji. Nie udało się w tej sesji dotrzeć do oryginału pisma w archiwum, więc cytat traktuję jako reprodukcję wtórną, ale wskazuje konkretny kierunek kwerendy.
+
+W cytowanym piśmie Czernicki prosił o ustalenie, jakich urządzeń brytyjska marynarka używa do podsłuchu i łączności podwodnej. Wymieniono trzy klasy:
+1. Oscylatory do łączności podwodnej: 2100 okresów/s, około 100 liter/min i zasięg około 15 Mm.
+2. Stacje ultradźwiękowe do sondażu poziomego/detekcji i łączności podwodnej kluczem oraz telefonicznie; oczekiwano dokładności namiaru około 1°, nasłuchu szumów jednostek w ruchu co najmniej 2000 m, sondażu poziomego co najmniej 1000 m i łączności kluczem około 5000 m.
+3. Wielomikrofonowe aparaty podsłuchowe (multispoty), z dokładnością namiaru 1–2° i zasięgiem 4–6 km.
+
+Według cytowanej odpowiedzi brytyjskiej:
+- producent oscylatorów nie został ujawniony, ponieważ urządzenia wytwarzano dla Admiralicji i były tajne;
+- stacje ultradźwiękowe do sondowania dostarczała francuska firma SCAM;
+- w odniesieniu do multispotów Brytyjczycy nie podali własnego dostawcy, ale wspomnieli o próbach niemieckich aparatów Atlas-Werke.
+
+**Ograniczenie interpretacji:** pismo dotyczy rozpoznania rynku i parametrów urządzeń, nie jest wykazem wyposażenia ORP „Orzeł” ani protokołem odbioru. Forum dyskutuje, czy podobne rozwiązania zastosowano na okrętach typu Orzeł, a część rekonstrukcji opiera na planie i danych ORP „Sęp” z 1948 r. To cenna hipoteza badawcza, ale nie potwierdzenie modeli na Orle w 1939 r.
+
+**Co można bezpiecznie wykorzystać w projekcie już teraz:**
+- historycznie uzasadnione są odrębne funkcje: pasywny nasłuch wielomikrofonowy, aktywne sondowanie/detekcja, pomiar głębokości i łączność akustyczna;
+- parametry z pisma Czernickiego są wymaganiami/benchmarkiem z korespondencji, nie zmierzonymi osiągami sprzętu Orła;
+- nie przenosić do gry 15 Mm, 2 km, 1 km, 5 km, 4–6 km ani dokładności 1° jako parametrów urządzeń Orła bez potwierdzenia ich montażu i warunków pomiaru;
+- następna kwerenda powinna dotrzeć do oryginalnego pisma Czernickiego, odpowiedzi Admiralicji oraz rysunku z oznaczeniami 78, 81, 98 i 99, a następnie porównać je z planem generalnym i dokumentacją stoczniową.
+
+Źródło cytatu i dalszej dyskusji: Forum Okrętów Wojennych, „Szumonamierniki na okrętach II RP”, posty z 15–19.10.2014 r.: https://www.fow.pl/forum/viewtopic.php?start=16&t=7851. Oryginał korespondencji nie został tu niezależnie zweryfikowany.
+
+### 12.19 Konkretna sygnatura archiwalna do dalszej kwerendy
+
+„Biuletyn Historyczny Muzeum Marynarki Wojennej” nr 14 (1995), w przypisie do informacji o wyposażeniu „Orła” i „Sępa”, wskazuje relację S. Rymszewicza „Organizacja Służby Technicznej KMW”, przechowywaną w Muzeum Marynarki Wojennej pod sygnaturą **48, s. 18**. Inna publikacja identyfikuje tę samą relację pełniejszym tytułem: „Organizacja służby technicznej w Kierownictwie Marynarki Wojennej w Warszawie w latach 1938–1939”, sygn. 48, s. 10–11. To bardziej konkretny cel kwerendy niż ogólna prośba o „materiały o hydrofonach”.
+
+Wniosek do MMW powinien poprosić o:
+1. możliwość wglądu lub kopię stron 10–11 i 18 relacji S. Rymszewicza, sygn. 48;
+2. wskazanie dokumentów źródłowych dla zdania o echosondach Atlas-Werke i podwodnych dalmierzach/goniometrach holenderskich;
+3. weryfikację, czy dokumentacja stoczniowa zawiera wykaz urządzeń oznaczonych na planie numerami 78, 81, 98 i 99;
+4. wskazanie, czy zachowała się korespondencja adm. Czernickiego z kmdr. Rymszewiczem dotycząca sprzętu podsłuchu i łączności podwodnej.
+
+Nie wysłano jeszcze zapytania. Nie zakładamy, że wszystkie wskazane dokumenty są dostępne ani że sygnatura 48 zawiera pełną specyfikację.
