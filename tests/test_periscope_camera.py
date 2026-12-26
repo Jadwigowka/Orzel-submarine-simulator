@@ -1,5 +1,6 @@
 import math
 import unittest
+from unittest.mock import patch
 
 from periscope import periscope_direction
 
@@ -37,7 +38,8 @@ class PeriscopeCameraTests(unittest.TestCase):
                 data.set_boat("orzel")
                 set_engine_state(data, True)
                 data.speed_level, data.heading_degrees = 4, float(heading)
-                advance_navigation(data, 360, 1)
+                with patch("game_core.is_sea", return_value=True):
+                    advance_navigation(data, 360, 1)
                 length = math.hypot(data.position_x_nm, data.position_y_nm)
                 x, _, z = periscope_direction(heading, 0, 0)
                 self.assertAlmostEqual(x, data.position_x_nm / length)
