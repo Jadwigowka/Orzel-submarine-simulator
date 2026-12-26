@@ -481,15 +481,24 @@ def sea_route(start, goal, _use_port_gates=True):
         }
         for port_name, gates in port_gates.items():
             port = PORTS.get(port_name)
-            if port and distance_and_bearing(*goal, *port[:2])[0] <= 0.2:
+            if not port:
+                continue
+            if distance_and_bearing(*start, *goal)[0] <= 0.2:
+                return [goal]
+            if distance_and_bearing(*goal, *port[:2])[0] <= 0.2:
                 checkpoints = (start, *gates, goal)
-                legs = [
-                    sea_route(checkpoints[index], checkpoints[index + 1], False)
-                    for index in range(len(checkpoints) - 1)
-                ]
-                if all(legs):
-                    return [point for leg in legs for point in leg]
-                return None
+            elif distance_and_bearing(*start, *port[:2])[0] <= 0.2:
+                # Przy wyjściu z portu przejdź korytarz w odwrotnej kolejności.
+                checkpoints = (start, *reversed(gates), goal)
+            else:
+                continue
+            legs = [
+                sea_route(checkpoints[index], checkpoints[index + 1], False)
+                for index in range(len(checkpoints) - 1)
+            ]
+            if all(legs):
+                return [point for leg in legs for point in leg]
+            return None
     if _cell(*start) is None or _cell(*goal) is None:
         return [goal]  # poza obszarem danych: odcinek bezpośredni
     if _clear_leg(start, goal):
