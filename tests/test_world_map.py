@@ -1,7 +1,7 @@
 import unittest
 
 from game_core import GameData
-from world_map import PORTS, advance_position, distance_and_bearing, port_position
+from world_map import PORTS, advance_position, distance_and_bearing, port_position, within_port_safe_zone
 
 
 class WorldMapTests(unittest.TestCase):
@@ -21,6 +21,22 @@ class WorldMapTests(unittest.TestCase):
         self.assertLess(distance, 12)
         self.assertGreaterEqual(bearing, 0)
         self.assertLess(bearing, 360)
+
+    def test_port_safe_zone_uses_scapa_flow_global_coordinates(self):
+        data = GameData()
+        data.set_boat("orzel")
+        data.position_x_nm = 20.0
+        data.position_y_nm = 20.0
+        data.world_latitude, data.world_longitude = advance_position(
+            *PORTS["Scapa Flow"][:2], 90.0, 1.0
+        )
+
+        self.assertTrue(within_port_safe_zone(data, 1.5))
+
+        data.world_latitude, data.world_longitude = advance_position(
+            *PORTS["Scapa Flow"][:2], 90.0, 2.0
+        )
+        self.assertFalse(within_port_safe_zone(data, 1.5))
 
     def test_advance_position_moves_north(self):
         latitude, longitude = advance_position(54.0, 18.0, 0.0, 60.0)
