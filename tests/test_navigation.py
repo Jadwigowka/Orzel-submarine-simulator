@@ -2,8 +2,9 @@
 import unittest
 
 from game_core import GameData, autopilot_goal, initialize_sonar_contacts
-from world_map import (PORTS, _clear_leg, distance_and_bearing, dock_at, ensure_world_position, inverse_mercator, is_sea,
-                       local_to_world, mercator, nearby_port, port_position, rhumb_bearing, sea_route, world_to_local)
+from world_map import (PORTS, _clear_leg, _coarse_route_cells, distance_and_bearing, dock_at,
+                       ensure_world_position, inverse_mercator, is_sea, local_to_world, mercator,
+                       nearby_port, port_position, rhumb_bearing, sea_route, world_to_local)
 
 
 def on_land_nm(start, goal):
@@ -40,6 +41,12 @@ class SeaRouteTests(unittest.TestCase):
             self.assertTrue(_clear_leg(first, second), (first, second))
         self.assertGreater(length, 780)
         self.assertLess(length, 880)
+
+    def test_lisbon_has_a_coarse_route_corridor(self):
+        start, goal = port_position("Gdynia"), port_position("Lizbona")
+        coarse = _coarse_route_cells(start, goal)
+        self.assertIsNotNone(coarse)
+        self.assertGreater(len(coarse), 10)
 
     def test_short_polish_route_has_only_clear_water_segments(self):
         start, goal = port_position("Gdynia"), port_position("Gdańsk")
