@@ -313,7 +313,7 @@ def _clear_leg(start, end):
     """
     # Autopilot utrzymuje stały namiar loksodromiczny do punktu trasy.
     # Walidacja musi odtwarzać ten sam tor, a nie krótszą ortodromę.
-    distance, _bearing = distance_and_bearing(*start, *end)
+    distance = rhumb_distance_nm(*start, *end)
     bearing = rhumb_bearing(*start, *end)
     samples = max(1, math.ceil(distance / 0.05))
     for index in range(samples + 1):
@@ -716,6 +716,22 @@ def rhumb_bearing(lat1, lon1, lat2, lon2):
     (x1, y1), (x2, y2) = mercator(lat1, lon1), mercator(lat2, lon2)
     dx = (x2 - x1 + 0.5) % 1.0 - 0.5
     return math.degrees(math.atan2(dx, y2 - y1)) % 360.0
+
+def rhumb_distance_nm(lat1, lon1, lat2, lon2):
+    """Długość loksodromy w milach morskich, z najkrótszą różnicą długości geograficznej."""
+    if not all(math.isfinite(value) for value in (lat1, lon1, lat2, lon2)):
+        raise ValueError("Współrzędne muszą być liczbami skończonymi.")
+    if not all(-90 < latitude < 90 for latitude in (lat1, lat2)):
+        raise ValueError("Loksodroma wymaga szerokości między biegunami.")
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    delta_phi = phi2 - phi1
+    delta_lon = math.radians((lon2 - lon1 + 540.0) % 360.0 - 180.0)
+    delta_psi = math.log(
+        math.tan(phi2 / 2.0 + math.pi / 4.0)
+        / math.tan(phi1 / 2.0 + math.pi / 4.0)
+    )
+    q = delta_phi / delta_psi if abs(delta_psi) > 1e-12 else math.cos(phi1)
+    return math.hypot(delta_phi, q * delta_lon) * 3440.065
 
 
 def advance_position(latitude, longitude, heading_degrees, distance_nm):
