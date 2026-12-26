@@ -87,6 +87,21 @@ class LayoutTests(unittest.TestCase):
         self.assertFalse(layout.is_free(8.70, 0.0, level=2))
         self.assertTrue(layout.is_free(8.05, -0.92, level=2))
 
+    def test_kiosk_hatch_stand_is_clear_and_interactable(self):
+        hatch = layout.STATION_BY_KEY["hatch"]
+        self.assertTrue(layout.is_free(*hatch.stand, level=1))
+        self.assertIs(layout.station_in_reach(*hatch.stand, 0.0, level=1), hatch)
+
+    def test_deck_collision_solver_keeps_the_player_outside_the_kiosk(self):
+        x, z = layout.move(0.60, -1.20, 0.0, 0.90, level=2)
+        self.assertLessEqual(z, -1.20 + 1e-6)
+        self.assertTrue(layout.is_free(x, z, level=2))
+
+    def test_deck_collision_solver_keeps_the_player_outside_the_gun(self):
+        x, z = layout.move(8.70, -1.20, 0.0, 1.60, level=2)
+        self.assertLessEqual(z, -0.90 + 1e-6)
+        self.assertTrue(layout.is_free(x, z, level=2))
+
     def test_player_inside_an_obstacle_is_released(self):
         for solid in layout.FURNITURE:
             x, z = layout.nearest_free((solid.x0 + solid.x1) / 2, (solid.z0 + solid.z1) / 2, solid.level)
