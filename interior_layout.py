@@ -199,6 +199,8 @@ def nearest_free(x, z, level=0):
             px, pz = x + math.cos(angle) * radius, z + math.sin(angle) * radius
             if is_free(px, pz, level):
                 return px, pz
+    if level == 2:
+        return (0.60, -1.20)
     return SPAWN if not level else (0.2, 0.0)
 
 
