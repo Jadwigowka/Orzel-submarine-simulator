@@ -158,6 +158,15 @@ class FirstPersonTests(GuiTestCase):
         self.event("on_mouse_press", *buttons["R  SZYBKO"], 1, 0)
         self.event("on_mouse_release", *buttons["R  SZYBKO"], 1, 0)
         self.assertTrue(self.data.ballast_fast_dive)
+        self.data.depth = 30.0
+        self.data.ballast_forward = 40.0
+        self.data.ballast_aft = 20.0
+        buttons = {label: (left + width / 2, bottom + 5)
+                   for _symbol, label, left, bottom, width, _height in self.view._panel_buttons()}
+        self.event("on_mouse_press", *buttons["B  PRZEDMUCH"], 1, 0)
+        self.event("on_mouse_release", *buttons["B  PRZEDMUCH"], 1, 0)
+        self.assertTrue(self.data.ballast_emergency_blow)
+        self.assertFalse(self.data.ballast_fast_dive)
         self.draw()
         self.assertEqual(self.interior.active_station, "ballast")
 
