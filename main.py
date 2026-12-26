@@ -1462,7 +1462,7 @@ class GameView(arcade.View):
                   "torpedoes": "DZIOBOWE", "torpedoes_aft": "RUFOWE",
                   "mines": "MINY", "weapons": "MAGAZYN", "chart": "MAPA",
                   "sonar": "HYDROFONY", "ladder_up": "KIOSK", "ladder_down": "CENTRALA", "hatch": "WŁAZ",
-                  "deck_hatch": "ZEJŚCIE", "deck_gun": "DZIAŁO", "tower_helm": "STER KIOSKU", "combat_periscope": "PERYŚKOP BOJOWY"}
+                  "deck_hatch": "ZEJŚCIE", "deck_gun": "DZIAŁO", "tower_helm": "STER KIOSKU", "combat_periscope": "PERYSKOP BOJOWY"}
     PANEL_BUTTONS = {
         "navigation": ((arcade.key.A, "A  LEWO"), (arcade.key.D, "D  PRAWO"), (arcade.key.W, "W  SZYBCIEJ"),
                        (arcade.key.S, "S  WOLNIEJ"), (arcade.key.Q, "Q  WYNURZ"), (arcade.key.E, "E  ZANURZ"),
@@ -2406,7 +2406,7 @@ class GameView(arcade.View):
         if anchor is None:
             anchor = (WIDTH / 2, HEIGHT / 2)
         panel_width = 560
-        row_count = len(inventory_items(self.data)) + 3
+        row_count = len(inventory_items(self.data)) + 5
         panel_height = max(360, min(500, 180 + row_count * 23))
         left = WIDTH - panel_width - 22 if anchor[0] < WIDTH / 2 else 22
         bottom = max(76, min(HEIGHT - panel_height - 82, anchor[1] - panel_height / 2))
