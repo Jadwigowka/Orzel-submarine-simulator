@@ -1,7 +1,8 @@
 import unittest
 
 from game_core import GameData
-from world_map import PORTS, advance_position, distance_and_bearing, port_position, within_port_safe_zone
+from world_map import (PORTS, advance_position, distance_and_bearing, is_sea, port_position, sea_route,
+                       within_port_safe_zone)
 
 
 class WorldMapTests(unittest.TestCase):
@@ -15,6 +16,25 @@ class WorldMapTests(unittest.TestCase):
         latitude, longitude = port_position("Gdynia")
         self.assertAlmostEqual(latitude, 54.5189)
         self.assertAlmostEqual(longitude, 18.5305)
+
+    def test_routes_from_gdynia_stay_on_water(self):
+        for destination in ("Gdańsk", "Scapa Flow"):
+            start = port_position("Gdynia")
+            goal = port_position(destination)
+            route = sea_route(start, goal)
+            self.assertIsNotNone(route, destination)
+            points = [start, *route]
+            for first, second in zip(points, points[1:]):
+                distance, bearing = distance_and_bearing(*first, *second)
+                steps = max(1, int(distance / 0.1))
+                for step in range(1, steps + 1):
+                    latitude, longitude = advance_position(
+                        *first, bearing, distance * step / steps
+                    )
+                    self.assertTrue(
+                        is_sea(latitude, longitude),
+                        f"{destination}: route leaves water near {latitude:.4f}, {longitude:.4f}",
+                    )
 
     def test_distance_between_gdynia_and_hel_is_short(self):
         distance, bearing = distance_and_bearing(*PORTS["Gdynia"][:2], *PORTS["Hel"][:2])
