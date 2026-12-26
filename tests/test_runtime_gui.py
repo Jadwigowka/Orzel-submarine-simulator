@@ -3,6 +3,7 @@ import unittest
 
 from world_map import PORTS
 from tests.gui_support import GuiTestCase
+from ship_inventory import weapon_state
 
 try:
     # Arcade 3.x używa klawiszy Pyglet; import bezpośredni działa również,
@@ -171,7 +172,7 @@ class FirstPersonTests(GuiTestCase):
         self.data.depth = 0.0
         self.data.speed_level = 1
         self.press(K.F)
-        self.run_frames(2.0)
+        self.run_frames(2.8)
         self.assertTrue(self.view.interior_active)
         self.assertEqual(self.interior.mode, "deck")
         self.assertEqual(self.interior.level, 2)
@@ -182,7 +183,7 @@ class FirstPersonTests(GuiTestCase):
         self.interior.yaw = -1.5707963
         self.assertEqual(self.interior.nearby_station().key, "deck_hatch")
         self.press(K.F)
-        self.run_frames(0.05)
+        self.run_frames(2.0)
         self.assertEqual(self.interior.mode, "first")
         self.assertEqual(self.interior.level, 1)
         self.draw()
@@ -199,6 +200,43 @@ class FirstPersonTests(GuiTestCase):
         self.assertEqual(self.data.selected_target_id, target["id"])
         self.press(K.U, K.SPACE)
         self.assertEqual(self.data.active_torpedoes[-1]["launcher"], "RUFA")
+        self.draw()
+
+    def test_kiosk_helm_can_steer_and_change_depth(self):
+        self.visit("ladder_up")
+        self.press(K.F)
+        self.assertEqual(self.interior.level, 1)
+        self.data.interior_systems["engines"] = "PRACUJĄ"
+        self.data.speed_level = 1
+        self.interior.go_to("tower_helm")
+        self.run_frames(8.0)
+        self.assertEqual(self.interior.nearby_station().key, "tower_helm")
+        self.press(K.F)
+        heading = self.data.heading_degrees
+        self.hold(K.D, 1.0)
+        self.assertGreater(self.data.heading_degrees, heading)
+        self.press(K.W)
+        self.assertEqual(self.data.speed_level, 2)
+        self.draw()
+
+    def test_combat_periscope_is_accessible_from_kiosk(self):
+        self.visit("ladder_up")
+        self.press(K.F)
+        self.interior.go_to("combat_periscope")
+        self.run_frames(8.0)
+        self.assertEqual(self.interior.nearby_station().key, "combat_periscope")
+        self.press(K.F, K.P)
+        self.assertTrue(self.view.periscope_active)
+        self.draw()
+
+    def test_deck_vis_can_be_equipped_and_fired(self):
+        self.press(K.TAB, K.KEY_3, K.TAB)
+        self.assertEqual(weapon_state(self.data)["weapon"], "VIS wz. 35")
+        self.interior.mode = "deck"
+        self.interior.level = 2
+        before = weapon_state(self.data)["magazine"]
+        self.event("on_mouse_press", 640, 360, 1, 0)
+        self.assertEqual(weapon_state(self.data)["magazine"], before - 1)
         self.draw()
 
     def test_deck_heading_and_controls_follow_the_ship_axis(self):
