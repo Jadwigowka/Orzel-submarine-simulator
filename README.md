@@ -9,11 +9,11 @@ Leave port, sink both merchant ships and return to within 0.5 nautical miles of 
 - **Escorts** spot a surfaced boat from about 5 nm, and a submerged one only at short range; running slow and below 60 m makes you harder to hear. An active ping reveals you from about 10 nm. Escorts use guns against a surfaced boat and depth charges against a submerged one, then search your last known position. Difficulty changes their range and damage.
 - **Merchants** run away when they see you on the surface.
 - **Port** is a safe zone (1.5 nm). Stop on the surface within 0.5 nm, stop the engines and press `B` to open the naval-base menu. Repairs, supplies and torpedoes cost money; sinking ships earns it.
-- Press `X` to run time at x1, x5 or x20. It returns to x1 when you are detected or attacked.
+- Press `X` to cycle time acceleration through x1, x5, x20, x60, x120, x240 and x360. It returns to x1 when you are detected or attacked.
 
 ## Current prototype
 
-The game contains an experimental 3D exterior renderer and an early 3D interior prototype. The interior has two camera modes built from the same compartment layout:
+The game contains an experimental 3D exterior renderer and an early 3D interior prototype. The interior has first-person movement and a separate walkable surface-deck mode built from procedural geometry:
 
 - First-person mode: walk through the submarine and inspect stations.
 - Cutaway mode: inspect the open hull and operate selected stations.
@@ -26,21 +26,27 @@ The interior is procedural and currently represents a generic early prototype. I
 |---|---|
 | `G` | Start / stop engines |
 | `V` | Switch diesel / electric propulsion mode |
+| `W` / `S` | Increase / decrease the engine telegraph by one step |
+| `1`–`4` / `0` | Set telegraph level / stop |
+| `Z` | Toggle reverse gear; set the telegraph again after switching |
+| `A` / `D` or left / right | Turn port / starboard |
+| `Q` / `E` | Change the ballast setting (target depth in 1 m steps) |
 | `H` | Toggle passive sonar |
 | `J` | Send active sonar ping (reveals your position) |
-| `T` | Select the next detected target |
-| `Space` | Fire a torpedo at the selected target |
-| `1`–`4` | Set engine telegraph / speed level; the boat keeps moving ahead at this setting |
-| `W` / `S` or up / down | Ahead (engages speed 1 from stop) / astern while held |
-| `A` / `D` or left / right | Turn port / starboard |
-| `0` | Stop |
-| `Q` / `E` | Decrease / increase target depth by 10 m |
-| `M` | Open / close tactical map |
-| Map left-click | Place waypoint |
+| `T` | Select the next detected, unsunk target |
+| `U` | Arm / secure the torpedo tubes |
+| `Space` | Fire: use the intercept solution for a selected detected target; otherwise fire straight along the active tube |
+| `C` | Fire the deck gun when surfaced and aligned with a detected target |
+| `M` | Open / close the tactical map |
+| Map left-click | Place a waypoint |
 | `P` | Engage / disengage autopilot |
-| `X` | Time acceleration x1 / x5 / x20 |
+| `X` | Cycle time acceleration x1 / x5 / x20 / x60 / x120 / x240 / x360 |
+| `F6` / `F7` | Skip 1 / 6 hours when stopped and no immediate threat or torpedo is active |
 | `B` | Open naval-base management when safely docked |
-| `F5` / `Esc` | Save / pause menu |
+| `L` | Open the campaign journal |
+| `I` / `K` | Enter the interior / enter the kiosk from outside |
+| `R` | Reset the active camera |
+| `F1` / `F5` / `Esc` | Help / save / pause menu |
 
 The 3D submarine now follows the campaign's map position and turns its bow toward the movement direction. Fixed navigation buoys and a surface wake provide visible motion references. The engine state must be `PRACUJĄ` before selecting a speed level. Pressing `G` starts the engines and engages the first ahead setting; pressing it again stops the engines.
 
@@ -72,12 +78,14 @@ This is a gameplay prototype, not a historically calibrated acoustic propagation
 
 ## Torpedo attack prototype
 
-Detected sonar contacts can be selected and attacked:
+Detected sonar contacts can be selected and attacked, but a sonar lock is not required for every shot:
 
 - Press `T` to cycle through currently detected, unsunk contacts.
-- Press `Space` to launch a torpedo at the selected target.
-- The firing check uses target range, relative bearing and the selected boat's forward/rear launcher availability.
-- The torpedo gyro is set to the intercept point for the target's current course and speed. The torpedo then runs straight at 40 knots for up to 13.3 nm and does not home. A hit is registered within 0.06 nautical miles, so a target that changes course can be missed.
+- Press `U` to arm the torpedo tubes; press it again to secure them.
+- With a detected target selected, `Space` launches a torpedo using the intercept solution for that target.
+- With no valid target selected, `Space` launches a straight-running torpedo: from the forward station it follows the submarine's heading; from the aft station it follows the opposite course. The shot does not need sonar detection or a target lock.
+- The firing check uses the selected boat's forward/rear launcher availability. A boat without aft tubes cannot fire astern.
+- Torpedoes run straight at 40 knots for up to 13.3 nm and do not home. They can hit any vessel on their path, not only the selected contact. A target that changes course can be missed.
 - Ammunition is deducted at launch. Active torpedoes and the selected target are saved with the campaign.
 - The tactical map shows the selected target with a gold ring and torpedoes as yellow markers.
 
@@ -99,21 +107,27 @@ The current chart is a local coordinate plotting surface, not a historically geo
 
 If a 3D draw call fails, the game logs the error and returns to the 2.5D compatibility view instead of leaving the frame blank.
 
-## Interior controls
+## Interior and deck controls
 
 | Key / input | Action |
 |---|---|
-| `I` | Enter or leave the interior |
-| `TAB` | Switch first-person / cutaway |
-| `WASD` / arrows | Walk in first-person mode |
-| Mouse | Look around / rotate cutaway |
-| Mouse wheel | Zoom in cutaway |
-| `F` | Interact with a nearby station |
-| `R` | Reset the active interior camera |
-| Cutaway `1`–`5` | Select navigation, periscope, engines, radio or torpedo station |
+| `I` | Enter or leave the submarine interior |
+| `WASD` / arrows | Walk through compartments and on the surfaced deck |
+| `Shift` | Run |
+| Mouse | Look around in first-person mode |
+| `F` | Use a nearby hatch or station |
+| `O` | Walk automatically to the hatch / deck access |
+| `TAB` | Open or close the ship inventory |
+| Inventory `1`–`4` | Use medkit / repair kit / equip VIS / reload VIS |
+| `P` | Enter the optical periscope view when raised |
+| Periscope right-click | Release / recapture the cursor; while released, click the on-screen arm and fire controls |
+| `R` | Reset the active interior camera; on deck with VIS equipped, reload |
+| `O` | Walk automatically to a nearby hatch or deck access |
+| Deck gun | Walk to the forward deck gun, press `F` to take the station, `T` to select a detected target and `Space` to fire |
+| Deck VIS | Equip it from inventory; left-click or `Space` to fire, `R` to reload |
+| Deck hatch | On the surface, use `F` beside the deck hatch to return to the kiosk |
 
-The engine room must be started before external throttle keys `1`–`4` can increase speed. Use `F` near the engine station in first-person mode, or select station 3 in cutaway mode and press `F`. The periscope can be raised or lowered at its station, or by selecting station 2 in cutaway mode. In first-person interior mode, press `P` to enter the optical periscope view after raising it. The mouse rotates the view, the scroll wheel changes magnification, and `P` or `Esc` returns to the interior. The optical view is available only at depths up to 12 m.
-
+The deck hatch is unavailable while submerged. Once surfaced, the hatch animation moves the player onto a separate walkable deck scene; it does not switch to the exterior orbit camera. The deck gun can fire only at a detected surface target within its operating range.
 ## Historical commanders
 
 The commander selector offers a preliminary list of documented commanders for selected boats. Commanders served during different periods, so the list is not a substitute for selecting a historically appropriate campaign date. ORP Ryś currently has no verified commander list in the selector; a custom name can be entered.

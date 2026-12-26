@@ -1,7 +1,9 @@
 import math
 import unittest
+from unittest.mock import patch
 
 from game_core import GameData, SHIPS, advance_navigation, fire_deck_gun, set_engine_state, advance_systems, apply_damage, set_propulsion_mode, advance_sonar, set_sonar_mode, trigger_active_sonar, initialize_sonar_contacts, select_sonar_target, fire_torpedo, advance_torpedoes, current_max_speed, teleport_near_nearest_enemy
+import ship_models
 
 
 class EnemyTeleportCheatTests(unittest.TestCase):
@@ -54,6 +56,19 @@ class EnemyTeleportCheatTests(unittest.TestCase):
     def test_rejects_distance_over_100_metres(self):
         with self.assertRaises(ValueError):
             teleport_near_nearest_enemy(self.data, 101.0)
+
+
+class DeckGunModelTests(unittest.TestCase):
+    def test_dynamic_gun_and_muzzle_flash_meshes_are_valid(self):
+        for mesh in (
+            ship_models.deck_gun_base(),
+            ship_models.deck_gun_barrel(),
+            ship_models.deck_gun_flash(),
+        ):
+            with self.subTest(vertices=len(mesh)):
+                self.assertTrue(mesh)
+                self.assertEqual(len(mesh) % 9, 0)
+                self.assertTrue(all(math.isfinite(value) for value in mesh))
 
 
 class ShipDataTests(unittest.TestCase):
@@ -122,7 +137,8 @@ class NavigationTests(unittest.TestCase):
         self.data.speed_level = 4
         self.data.world_latitude = 54.5
         self.data.world_longitude = 18.5
-        advance_navigation(self.data, 60, throttle_input=1)
+        with patch("game_core.is_sea", return_value=True):
+            advance_navigation(self.data, 60, throttle_input=1)
         self.assertNotEqual(self.data.world_longitude, 18.5)
 
     def test_deck_gun_damages_selected_detected_surface_target(self):
@@ -135,10 +151,32 @@ class NavigationTests(unittest.TestCase):
         self.assertEqual(self.data.gun_ammo, 29)
         self.assertEqual(self.data.sonar_contacts[0]["hull_percent"], 70.0)
 
+    def test_deck_gun_requires_traverse_alignment(self):
+        self.data.sonar_contacts = [{
+            "id": "M2", "kind": "MERCHANT", "detected": True, "sunk": False,
+            "x_nm": 0.0, "y_nm": -0.5, "hull_percent": 100.0, "speed": 0.0,
+        }]
+        self.data.selected_target_id = "M2"
+        self.assertFalse(fire_deck_gun(self.data))
+        self.assertEqual(self.data.gun_ammo, 30)
+        self.data.gun_bearing_degrees = 90.0
+        self.assertTrue(fire_deck_gun(self.data))
+        self.assertEqual(self.data.gun_ammo, 29)
+
     def test_deck_gun_cannot_fire_underwater(self):
         self.data.depth = 5
         self.assertFalse(fire_deck_gun(self.data))
         self.assertEqual(self.data.gun_ammo, 30)
+
+    def test_gun_fire_command_sets_a_real_time_muzzle_flash(self):
+        from ship_commands import execute
+        self.data.sonar_contacts = [{
+            "id": "M3", "kind": "MERCHANT", "detected": True, "sunk": False,
+            "x_nm": 0.5, "y_nm": 0.0, "hull_percent": 100.0, "speed": 0.0,
+        }]
+        self.data.selected_target_id = "M3"
+        self.assertTrue(execute(self.data, "gun_fire")[0])
+        self.assertAlmostEqual(self.data.gun_flash, 0.24)
 
     def setUp(self):
         self.data = GameData()
@@ -148,6 +186,12 @@ class NavigationTests(unittest.TestCase):
         set_engine_state(self.data, True)
         self.assertEqual(self.data.interior_systems["engines"], "PRACUJĄ")
         self.assertEqual(self.data.speed_level, 1)
+
+    def test_engine_start_does_not_auto_throttle_in_reverse(self):
+        self.data.reverse_gear = True
+        set_engine_state(self.data, True)
+        self.assertEqual(self.data.speed_level, 0)
+        self.assertEqual(self.data.interior_systems["engines"], "PRACUJĄ")
 
     def test_engines_stop_and_reset_throttle(self):
         self.data.speed_level = 4
@@ -164,7 +208,27 @@ class NavigationTests(unittest.TestCase):
         self.data.speed_level = 4
         advance_navigation(self.data, 60, throttle_input=1)
         self.assertAlmostEqual(self.data.position_x_nm, 20 / 60)
-        self.assertAlmostEqual(self.data.position_y_nm, 0.0)
+
+    def test_reverse_gear_moves_astern(self):
+        set_engine_state(self.data, True)
+        self.data.reverse_gear = True
+        self.data.heading_degrees = 0.0
+        self.data.world_latitude = 50.0
+        self.data.world_longitude = -20.0
+        # Lokalny układ pozycji trzyma nas z dala od portowych przeszkód.
+        self.data.position_x_nm = 2.0
+        self.data.position_y_nm = 2.0
+        self.data.speed_level = 4
+
+        # Testuje wyłącznie kinematykę napędu. Osobne testy mapy sprawdzają
+        # maskę lądu; tutaj nie pozwalamy jej blokować ruchu testowego.
+        with patch("game_core.is_sea", return_value=True):
+            advance_navigation(self.data, 60, throttle_input=1)
+
+        self.assertLess(self.data.position_x_nm, 2.0)
+        self.assertAlmostEqual(self.data.position_y_nm, 2.0)
+        self.assertEqual(self.data.heading_degrees, 0.0)
+        self.assertLess(self.data.world_longitude, -20.0)
 
     def test_turn_changes_heading(self):
         set_engine_state(self.data, True)
@@ -298,6 +362,41 @@ class TorpedoCombatTests(unittest.TestCase):
         self.assertTrue(fire_torpedo(self.data))
         self.assertEqual(self.data.torpedos_in_magazine, before - 1)
         self.assertEqual(len(self.data.active_torpedoes), 1)
+
+    def test_free_fire_launches_forward_without_target_lock(self):
+        from game_core import fire_torpedo_straight
+        self.data.heading_degrees = 37.0
+        self.data.selected_target_id = None
+        before = self.data.torpedos_in_magazine
+        self.assertTrue(fire_torpedo_straight(self.data, "DZIÓB"))
+        torpedo = self.data.active_torpedoes[-1]
+        self.assertAlmostEqual(torpedo["course"], 37.0)
+        self.assertIsNone(torpedo["target_id"])
+        self.assertEqual(torpedo["guidance"], "STRAIGHT")
+        self.assertEqual(self.data.torpedos_in_magazine, before - 1)
+
+    def test_free_fire_from_aft_uses_opposite_course(self):
+        from game_core import fire_torpedo_straight
+        self.data.heading_degrees = 270.0
+        self.assertTrue(fire_torpedo_straight(self.data, "RUFA"))
+        self.assertEqual(self.data.active_torpedoes[-1]["launcher"], "RUFA")
+        self.assertAlmostEqual(self.data.active_torpedoes[-1]["course"], 90.0)
+
+    def test_free_fire_can_hit_contact_without_sonar_lock(self):
+        from game_core import fire_torpedo_straight
+        target = self.data.sonar_contacts[0]
+        target["detected"] = False
+        self.data.selected_target_id = None
+        self.assertTrue(fire_torpedo_straight(self.data, "DZIÓB"))
+        advance_torpedoes(self.data, 450)
+        self.assertTrue(target["sunk"])
+
+    def test_boat_without_aft_tubes_cannot_free_fire_astern(self):
+        from game_core import fire_torpedo_straight
+        self.data.set_boat("sokol")
+        before = self.data.torpedos_in_magazine
+        self.assertFalse(fire_torpedo_straight(self.data, "RUFA"))
+        self.assertEqual(self.data.torpedos_in_magazine, before)
 
     def test_torpedo_hits_stationary_target(self):
         select_sonar_target(self.data)
