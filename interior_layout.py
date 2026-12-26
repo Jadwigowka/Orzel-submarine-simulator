@@ -224,8 +224,13 @@ def path_to(x, z, station: Station):
     stand_x, stand_z = station.stand
     if math.hypot(stand_x - x, stand_z - z) < 0.05:
         return []
-    if station.level:
-        return [(x, 0.0), (stand_x, 0.0), (stand_x, stand_z)]
+    if station.level == 1:
+        # Górny pas przejścia omija pulpit sterowy oraz kolumnę peryskopu.
+        lane_z = 0.55
+        return [(x, lane_z), (stand_x, lane_z), (stand_x, stand_z)]
+    if station.level == 2:
+        lane_z = -1.24
+        return [(x, lane_z), (stand_x, lane_z), (stand_x, stand_z)]
     return [(x, 0.0), (stand_x, 0.0), (stand_x, stand_z)]
 
 
