@@ -749,3 +749,15 @@ Według cytowanej odpowiedzi brytyjskiej:
 - następna kwerenda powinna dotrzeć do oryginalnego pisma Czernickiego, odpowiedzi Admiralicji oraz rysunku z oznaczeniami 78, 81, 98 i 99, a następnie porównać je z planem generalnym i dokumentacją stoczniową.
 
 Źródło cytatu i dalszej dyskusji: Forum Okrętów Wojennych, „Szumonamierniki na okrętach II RP”, posty z 15–19.10.2014 r.: https://www.fow.pl/forum/viewtopic.php?start=16&t=7851. Oryginał korespondencji nie został tu niezależnie zweryfikowany.
+
+### 12.19 Konkretna sygnatura archiwalna do dalszej kwerendy
+
+„Biuletyn Historyczny Muzeum Marynarki Wojennej” nr 14 (1995), w przypisie do informacji o wyposażeniu „Orła” i „Sępa”, wskazuje relację S. Rymszewicza „Organizacja Służby Technicznej KMW”, przechowywaną w Muzeum Marynarki Wojennej pod sygnaturą **48, s. 18**. To bardziej konkretny cel kwerendy niż ogólna prośba o „materiały o hydrofonach”.
+
+Wniosek do MMW powinien poprosić o:
+1. możliwość wglądu lub kopię strony 18 relacji S. Rymszewicza, sygn. 48;
+2. wskazanie dokumentów źródłowych dla zdania o echosondach Atlas-Werke i podwodnych dalmierzach/goniometrach holenderskich;
+3. weryfikację, czy dokumentacja stoczniowa zawiera wykaz urządzeń oznaczonych na planie numerami 78, 81, 98 i 99;
+4. wskazanie, czy zachowała się korespondencja adm. Czernickiego z kmdr. Rymszewiczem dotycząca sprzętu podsłuchu i łączności podwodnej.
+
+Nie wysłano jeszcze zapytania. Nie zakładamy, że wszystkie wskazane dokumenty są dostępne ani że sygnatura 48 zawiera pełną specyfikację.
