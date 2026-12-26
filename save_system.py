@@ -133,6 +133,7 @@ def to_dict(data: GameData) -> dict[str, Any]:
         "heading_degrees": float(data.heading_degrees),
         "game_minutes": float(data.game_minutes),
         "speed_level": int(data.speed_level),
+        "reverse_gear": bool(getattr(data, "reverse_gear", False)),
         "waypoint_x_nm": data.waypoint_x_nm,
         "waypoint_y_nm": data.waypoint_y_nm,
         "autopilot": bool(data.autopilot),
@@ -248,6 +249,10 @@ def from_dict(payload: Any) -> GameData:
     data.heading_degrees = _finite_number(payload.get("heading_degrees", 0), "heading_degrees") % 360.0
     data.game_minutes = max(0.0, _finite_number(payload.get("game_minutes", 0), "game_minutes"))
     data.speed_level = speed_level
+    reverse_gear = payload.get("reverse_gear", False)
+    if not isinstance(reverse_gear, bool):
+        raise SaveError("Nieprawidłowy bieg napędu.")
+    data.reverse_gear = reverse_gear
     waypoint_x = payload.get("waypoint_x_nm")
     waypoint_y = payload.get("waypoint_y_nm")
     if (waypoint_x is None) != (waypoint_y is None):
