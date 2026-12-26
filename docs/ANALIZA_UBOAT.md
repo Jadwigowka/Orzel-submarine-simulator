@@ -873,3 +873,27 @@ W dokumentacji wtórnej dotyczącej specyfikacji i kontraktu typu „Orzeł” p
 5. Zapytać MMW o opis aparatu ŁS, jego schemat, producenta i powiązanie z torpedowymi wyrzutniami typu „Orzeł”.
 
 To istotna różnica historyczna: UBOAT może być wzorcem tego, jak zasób wpływa na procedurę strzału, ale w Orle trzeba odwzorować polski aparat dyskretnego strzału, a nie kopiować koszt zasobu z Type VII C.
+
+### 12.24 Przegląd aktualnego szkicu Z-40 — co rzeczywiście daje model dwóch zbiorników
+
+Przejrzałem aktualny kod PR #40 / Issue #13, a nie tylko jego opis. To ważne, ponieważ PR #20 został zamknięty bez scalania, a PR #40 jest jego następcą.
+
+**Co implementuje szkic PR #40:**
+- `ballast_model.py` utrzymuje dwa wirtualne zbiorniki: dziobowy i rufowy, osobne nastawy, stopniowe napełnianie/opróżnianie, szybkie zanurzenie i awaryjny przedmuch.
+- Średnia poziomów zbiorników daje docelową głębokość: 1 punkt procentowy odpowiada 2 m. Różnica poziomów daje umowny kąt trymu ograniczony do ±8°.
+- `end_depths()` wylicza głębokość dziobu i rufy do prezentacji. Nie jest to jeszcze model hydrodynamiczny.
+- `advance_systems()` używa stałych szybkości głębokości: 1,2 m/s normalnie, 2,4 m/s przy szybkim zanurzeniu i 3,0 m/s podczas awaryjnego przedmuchu.
+- W zwykłym balastowaniu uczestniczą stan hydrauliki i dostępność zasilania; przedmuch awaryjny działa bez hydrauliki i zasilania elektrycznego.
+- Zapas sprężonego powietrza jest uzupełniany w porcie przy pracujących silnikach. Koszty i szybkości są parametrami balansu.
+
+**Czego PR #40 jeszcze nie modeluje:**
+- Nie ma pojemności w m³, masy wody, wyporu ani rzeczywistej geometrii zbiorników.
+- Dwa zbiorniki nie odwzorowują wszystkich historycznych zbiorników głównych, wyrównawczych, trymowych i kompensacyjnych.
+- Nie ma kąta i pracy dziobowych/rufowych sterów zanurzenia ani zależności ich skuteczności od prędkości.
+- Głębokość zmienia się według stałej szybkości, niezależnie od prędkości okrętu.
+- Nie ma przechyłu poprzecznego, niezależnego balastu lewej/prawej burty ani awarii/rozszczelnienia konkretnego zbiornika.
+- Trym jest uproszczonym wynikiem różnicy procentów, nie obliczeniem środka ciężkości i wyporu.
+
+**Status walidacji:** PR #40 ma zielone workflowy dla swojego aktualnego HEAD i testy modelu/migracji, ale pozostaje szkicem. Nie wykonano ręcznego testu pełnej gry. Gałąź wymaga aktualizacji względem nowszego `main` przed scaleniem; nie traktować jej kodu jako już wdrożonego.
+
+**Ocena:** to sensowny etap pośredni — lepszy od jednego `ballast_level`, bo wprowadza niezależny trym dziobowy/rufowy i awaryjny przedmuch. Nie należy jednak nazywać go pełną symulacją balastu ORP „Orzeł” ani uznawać za zakończenie Z-40. Kolejny etap wymaga sterów zanurzenia zależnych od prędkości i osobnego, historycznie zweryfikowanego schematu zbiorników. Nie blokować przy tym stabilizacji podstawowego modelu.
