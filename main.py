@@ -1007,6 +1007,12 @@ class GameView(arcade.View):
 
     def _command(self, name, value=None):
         """Rozkaz dla okrętu; wynik trafia na ekran niezależnie od widoku."""
+        if name in ("torpedo_reload_forward", "torpedo_reload_aft") and self.interior_active and self.interior_renderer:
+            side = "bow" if name.endswith("forward") else "stern"
+            if self.interior_renderer.mode == "first" and self.interior_renderer.level == 0:
+                success, message = self.interior_renderer.start_torpedo_reload(side)
+                self._say(message)
+                return success
         success, message = execute(self.data, name, value)
         self._say(message)
         return success
@@ -1328,6 +1334,11 @@ class GameView(arcade.View):
                 "POKŁAD — WASD: ruch, O: dojście do włazu, F: wejście/zejście, VIS: LPM lub SPACE, R: przeładuj.",
                 7.0,
             )
+        elif request.startswith("torpedo_reload_complete:"):
+            side = request.split(":", 1)[1]
+            command = "torpedo_reload_forward" if side == "bow" else "torpedo_reload_aft"
+            success, message = execute(self.data, command)
+            self._say(message)
         elif request == "enter_submarine":
             # Przejście po drabince ustawiło już pozycję wewnątrz kiosku.
             # Nie teleportuj gracza ponownie na drugi koniec drabinki.
