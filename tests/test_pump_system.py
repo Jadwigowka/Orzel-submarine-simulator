@@ -2,7 +2,7 @@ import unittest
 
 from damage_model import COMPARTMENT_KEYS, ensure_damage_state
 from game_core import GameData, advance_systems
-from pump_system import get_crew_task_scheduler, save_crew_task_scheduler
+from pump_system import get_crew_task_scheduler
 
 
 class PumpCrewIntegrationTests(unittest.TestCase):
@@ -102,11 +102,11 @@ class PumpCrewIntegrationTests(unittest.TestCase):
         self.assertEqual(task["metadata"]["work_seconds"], saved["tasks"][0]["metadata"]["work_seconds"])
         self.assertEqual(restored.reservations, {"mechanic-1": task_id})
 
-    def test_old_campaign_without_scheduler_keeps_legacy_pump_rate(self):
+    def test_old_campaign_without_scheduler_migrates_lazily(self):
         data = self.make_flooded_data()
         self.assertNotIn("crew_tasks", data.campaign_state)
         advance_systems(data, 1.0)
-        self.assertNotIn("crew_tasks", data.campaign_state)
+        self.assertIn("crew_tasks", data.campaign_state)
         self.assertLess(data.flooding_percent, 20.0)
 
 
