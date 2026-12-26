@@ -487,6 +487,75 @@ def _fine_sea_route(start, goal, padding=24):
     return route
 
 
+def _port_route_checkpoints(start, goal):
+    """Zwraca uporządkowane punkty wyjścia, tranzytu i wejścia do portów."""
+    port_gates = {
+        "Gdynia": (
+            (54.5342, 18.6640),
+            (54.5362, 18.5317),
+        ),
+        "Gdańsk": (
+            (54.4517, 18.6950),
+            (54.4083, 18.6667),
+            (54.3900, 18.6800),
+            (54.3700, 18.6700),
+        ),
+        "Scapa Flow": (
+            (58.7000, -1.8000),
+            (58.7000, -2.3000),
+            (58.7000, -2.8000),
+            (58.7500, -2.9500),
+            (58.7800, -3.0300),
+            (58.8200, -3.0600),
+            (58.8400, -3.0700),
+            (58.8700, -3.0600),
+        ),
+        "Świnoujście": (
+            (53.931883, 14.282717),
+            (53.9230, 14.2700),
+        ),
+        "Lizbona": (
+            (38.661833, -9.310167),
+            (38.6800, -9.2600),
+            (38.7000, -9.2000),
+        ),
+    }
+    departure_gates, arrival_gates = (), ()
+    start_port_name = goal_port_name = None
+    for port_name, gates in port_gates.items():
+        port = PORTS.get(port_name)
+        if not port:
+            continue
+        if distance_and_bearing(*start, *port[:2])[0] <= 0.2:
+            start_port_name = port_name
+            departure_gates = tuple(reversed(gates))
+        if distance_and_bearing(*goal, *port[:2])[0] <= 0.2:
+            goal_port_name = port_name
+            arrival_gates = tuple(gates)
+
+    transit_gates = ()
+    if {start_port_name, goal_port_name} == {"Gdynia", "Scapa Flow"}:
+        sund_gates = (
+            (56.0600, 12.6400),
+            (55.5167, 12.7167),
+            (55.39725, 12.87484),
+            (55.239583, 13.109375),
+        )
+        hel_gates = (
+            (54.7200, 18.9000),
+            (54.8500, 18.8590),
+            (54.9000, 18.4000),
+        )
+        if start_port_name == "Gdynia":
+            transit_gates = (*hel_gates, *reversed(sund_gates))
+        else:
+            transit_gates = (*sund_gates, *reversed(hel_gates))
+
+    if not (departure_gates or arrival_gates or transit_gates):
+        return None
+    return (start, *departure_gates, *transit_gates, *arrival_gates, goal)
+
+
 @lru_cache(maxsize=128)
 def sea_route(start, goal, _use_port_gates=True):
     """Punkty trasy omijającej ląd (bez startu, z celem); None, gdy drogi nie ma.
@@ -494,76 +563,10 @@ def sea_route(start, goal, _use_port_gates=True):
     A* na siatce ok. 10 Mm, potem usunięcie punktów, które można minąć prosto.
     """
     if _use_port_gates:
-        # Punkty są zapisane od otwartego morza do wnętrza portu.
-        # Ta sama sekwencja jest odwracana przy wyjściu, aby nie ścinać kanałów.
-        port_gates = {
-            "Gdynia": (
-                (54.5342, 18.6640),
-                (54.5362, 18.5317),
-            ),
-            "Gdańsk": (
-                (54.4517, 18.6950),
-                (54.4083, 18.6667),
-                (54.3900, 18.6800),
-                (54.3700, 18.6700),
-            ),
-            "Scapa Flow": (
-                (58.7000, -1.8000),
-                (58.7000, -2.3000),
-                (58.7000, -2.8000),
-                (58.7500, -2.9500),
-                (58.7800, -3.0300),
-                (58.8200, -3.0600),
-                (58.8400, -3.0700),
-                (58.8700, -3.0600),
-            ),
-            "Świnoujście": (
-                (53.931883, 14.282717),
-                (53.9230, 14.2700),
-            ),
-            "Lizbona": (
-                (38.661833, -9.310167),
-                (38.6800, -9.2600),
-                (38.7000, -9.2000),
-            ),
-        }
         if distance_and_bearing(*start, *goal)[0] <= 0.2:
             return [goal]
-        departure_gates, arrival_gates = (), ()
-        start_port_name = goal_port_name = None
-        for port_name, gates in port_gates.items():
-            port = PORTS.get(port_name)
-            if not port:
-                continue
-            if distance_and_bearing(*start, *port[:2])[0] <= 0.2:
-                start_port_name = port_name
-                # Przy wyjściu z portu przejdź korytarz w odwrotnej kolejności.
-                departure_gates = tuple(reversed(gates))
-            if distance_and_bearing(*goal, *port[:2])[0] <= 0.2:
-                goal_port_name = port_name
-                arrival_gates = tuple(gates)
-
-        transit_gates = ()
-        if {start_port_name, goal_port_name} == {"Gdynia", "Scapa Flow"}:
-            # Przejście przez Øresund oraz obejście północnego cypla Helu.
-            sund_gates = (
-                (56.0600, 12.6400),
-                (55.5167, 12.7167),
-                (55.39725, 12.87484),
-                (55.239583, 13.109375),
-            )
-            hel_gates = (
-                (54.7200, 18.9000),
-                (54.8500, 18.8590),
-                (54.9000, 18.4000),
-            )
-            if start_port_name == "Gdynia":
-                transit_gates = (*hel_gates, *reversed(sund_gates))
-            else:
-                transit_gates = (*sund_gates, *reversed(hel_gates))
-
-        if departure_gates or arrival_gates or transit_gates:
-            checkpoints = (start, *departure_gates, *transit_gates, *arrival_gates, goal)
+        checkpoints = _port_route_checkpoints(start, goal)
+        if checkpoints:
             legs = [
                 sea_route(checkpoints[index], checkpoints[index + 1], False)
                 for index in range(len(checkpoints) - 1)
