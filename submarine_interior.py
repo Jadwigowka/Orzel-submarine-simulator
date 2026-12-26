@@ -958,10 +958,11 @@ class SubmarineInteriorRenderer:
         if self.message_timer > 0:
             self.message_timer = max(0.0, self.message_timer - delta_time)
         self.deck_gun_recoil = max(0.0, self.deck_gun_recoil - delta_time * 2.8)
-        reserved_crew = (
-            {int(self.torpedo_reload_task["walker_index"])}
-            if self.torpedo_reload_task is not None else set()
-        )
+        reserved_crew = {
+            self.crew_walker_by_id[crew_id]
+            for crew_id in self.crew_scheduler.reservations
+            if crew_id in self.crew_walker_by_id
+        }
         advance_crew_walkers(
             self.crew_walkers, delta_time, -13.2, 13.2,
             blocked_x=self.position[0] if self.level == 0 else None,
