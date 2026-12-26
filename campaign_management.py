@@ -197,6 +197,18 @@ def ensure_campaign_data(data) -> None:
         state["mission_id"] = "convoy"
     state["mission_selected"] = bool(state.get("mission_selected", False))
     state["has_left_port"] = bool(state.get("has_left_port", False))
+    try:
+        sea_seconds = float(state.get("sea_seconds", 0.0))
+        state["sea_seconds"] = max(0.0, sea_seconds) if math.isfinite(sea_seconds) else 0.0
+    except (TypeError, ValueError, OverflowError):
+        state["sea_seconds"] = 0.0
+    try:
+        patrol_start = float(state.get("patrol_start_sea_seconds", state["sea_seconds"]))
+        if not math.isfinite(patrol_start):
+            patrol_start = state["sea_seconds"]
+        state["patrol_start_sea_seconds"] = max(0.0, min(state["sea_seconds"], patrol_start))
+    except (TypeError, ValueError, OverflowError):
+        state["patrol_start_sea_seconds"] = state["sea_seconds"]
     if not isinstance(state.get("mission_history"), list):
         state["mission_history"] = []
     for key, default in (("missions_completed", 0), ("days_at_sea", 0),
@@ -688,6 +700,15 @@ class PortManagementView(arcade.View):
         if officers < min(2, self.data.officer_capacity):
             self._notify(False, "Rejs wymaga co najmniej dwóch oficerów.")
             return
+        previous_contacts = self.data.sonar_contacts
+        try:
+            from game_core import initialize_sonar_contacts
+            self.data.sonar_contacts = []
+            initialize_sonar_contacts(self.data)
+        except Exception as error:
+            self.data.sonar_contacts = previous_contacts
+            self._notify(False, f"Nie udało się przygotować kontaktów: {error}")
+            return
         wages = max(1, round(sum(int(member.get("salary", 0)) for member in crew_members(self.data)) * 0.1))
         if self.data.money >= wages:
             self.data.money -= wages
@@ -696,19 +717,15 @@ class PortManagementView(arcade.View):
             for member in crew_members(self.data):
                 member["morale"] = max(10, int(member.get("morale", 80)) - 12)
             wage_message = "Brak środków na pełny żołd — morale załogi spadło."
-        try:
-            from game_core import initialize_sonar_contacts
-            self.data.sonar_contacts = []
-            initialize_sonar_contacts(self.data)
-        except Exception as error:
-            self._notify(False, f"Nie udało się przygotować kontaktów: {error}")
-            return
         self.data.position_x_nm = 0.0
         self.data.position_y_nm = 0.0
         self.data.heading_degrees = 0.0
         self.data.depth = 0.0
         self.data.speed_level = 0
         self.data.game_minutes = 0.0
+        self.data.campaign_state["patrol_start_sea_seconds"] = float(
+            self.data.campaign_state.get("sea_seconds", 0.0)
+        )
         self.data.autopilot = False
         self.data.waypoint_x_nm = None
         self.data.waypoint_y_nm = None
