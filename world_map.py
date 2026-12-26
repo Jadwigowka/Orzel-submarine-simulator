@@ -255,6 +255,17 @@ _NAVIGABLE_CORRIDORS = (
         (58.8700, -3.0600),
         (58.9000, -3.0500),  # Scapa Flow — akwen główny
     )),
+    (0.65, (
+        (53.931883, 14.282717),  # wejście do portu z podejścia morskiego
+        (53.9230, 14.2700),
+        (53.9100, 14.2470),      # Świnoujście
+    )),
+    (0.65, (
+        (38.661833, -9.310167),  # ujście Tagu / wejście do estuarium
+        (38.6800, -9.2600),
+        (38.7000, -9.2000),
+        (38.7223, -9.1393),     # Lizbona
+    )),
 )
 
 
@@ -473,14 +484,23 @@ def sea_route(start, goal, _use_port_gates=True):
 
     A* na siatce ok. 10 Mm, potem usunięcie punktów, które można minąć prosto.
     """
-    scapa = PORTS.get("Scapa Flow")
-    if _use_port_gates and scapa and distance_and_bearing(*goal, *scapa[:2])[0] <= 0.2:
-        gates = ((58.7000, -1.8000), (58.8200, -3.0600))
-        first_leg = sea_route(start, gates[0], False)
-        second_leg = sea_route(gates[0], gates[1], False)
-        third_leg = sea_route(gates[1], goal, False)
-        if first_leg and second_leg and third_leg:
-            return first_leg + second_leg + third_leg
+    if _use_port_gates:
+        port_gates = {
+            "Scapa Flow": ((58.7000, -1.8000), (58.8200, -3.0600)),
+            "Świnoujście": ((53.931883, 14.282717),),
+            "Lizbona": ((38.661833, -9.310167),),
+        }
+        for port_name, gates in port_gates.items():
+            port = PORTS.get(port_name)
+            if port and distance_and_bearing(*goal, *port[:2])[0] <= 0.2:
+                checkpoints = (start, *gates, goal)
+                legs = [
+                    sea_route(checkpoints[index], checkpoints[index + 1], False)
+                    for index in range(len(checkpoints) - 1)
+                ]
+                if all(legs):
+                    return [point for leg in legs for point in leg]
+                return None
     if _cell(*start) is None or _cell(*goal) is None:
         return [goal]  # poza obszarem danych: odcinek bezpośredni
     if _clear_leg(start, goal):
