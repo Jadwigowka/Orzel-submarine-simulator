@@ -133,6 +133,12 @@ class FirstPersonTests(GuiTestCase):
         self.press(K.F, K.W, K.D, K.E)
         self.assertEqual(self.data.ballast_forward_target, 4.0)
         self.assertEqual(self.data.ballast_aft_target, 4.0)
+        buttons = {label: (left + width / 2, bottom + 5)
+                   for _symbol, label, left, bottom, width, _height in self.view._panel_buttons()}
+        self.event("on_mouse_press", *buttons["W  + DZIOB"], 1, 0)
+        self.event("on_mouse_release", *buttons["W  + DZIOB"], 1, 0)
+        self.assertEqual(self.data.ballast_forward_target, 6.0)
+        self.assertEqual(self.data.ballast_aft_target, 4.0)
         self.draw()
         self.assertEqual(self.interior.active_station, "ballast")
 
