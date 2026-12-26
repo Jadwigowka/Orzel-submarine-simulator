@@ -240,7 +240,7 @@ def is_sea(latitude, longitude):
 def _clear_leg(start, end):
     """Czy odcinek (na mapie Merkatora) biegnie w całości przez morze."""
     (x1, y1), (x2, y2) = mercator(*start), mercator(*end)
-    samples = max(2, int(max(abs(start[0] - end[0]) / SEA_GRID[2], abs(start[1] - end[1]) / SEA_GRID[3]) * FINE * 2))
+    samples = max(2, int(distance_and_bearing(*start, *end)[0] * 4))  # co 0,25 Mm
     for index in range(samples + 1):
         point = inverse_mercator(x1 + (x2 - x1) * index / samples, y1 + (y2 - y1) * index / samples)
         # Komórka makro oznaczona jako otwarte morze może zawierać małą wyspę.
