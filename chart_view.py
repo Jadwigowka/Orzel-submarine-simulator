@@ -12,7 +12,7 @@ from game_core import compass_degrees
 from periscope import contact_type_known
 from world_map import (MAP_DIR, PORTS, distance_and_bearing, inverse_mercator, is_sea, local_to_world, mercator,
                        naval_bases_for_campaign, sea_route)
-from chart_geometry import aircraft_symbol_segments
+from chart_geometry import aircraft_symbol_segments, visible_chart_contacts
 
 LEFT, RIGHT, BOTTOM, TOP = 20, 1260, 104, 640
 MIN_SCALE, MAX_SCALE = float(RIGHT - LEFT), 1_200_000.0
@@ -248,10 +248,8 @@ class ChartView:
     def _draw_traffic(self):
         """Tylko to, co okręt wie: wykryte kontakty, własne torpedy, miny i meldunki."""
         data = self.data
-        for contact in data.sonar_contacts:
+        for contact in visible_chart_contacts(data.sonar_contacts):
             friendly = bool(contact.get("friendly")) or str(contact.get("faction", "")).upper() in {"ALLIED", "FRIENDLY"}
-            if (not contact.get("detected") and not friendly) or contact.get("sunk"):
-                continue
             x, y = self._place(contact)
             if not self.contains(x, y):
                 continue
