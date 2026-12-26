@@ -27,6 +27,13 @@ def _engine_toggle(data, _):
     return True, "Silniki uruchomione." if running else "Silniki zatrzymane."
 
 
+def _reverse_toggle(data, _):
+    data.reverse_gear = not bool(getattr(data, "reverse_gear", False))
+    data.speed_level = 0
+    data.autopilot = False
+    return True, "BIEG WSTECZNY — telegraf od zera." if data.reverse_gear else "BIEG NAPRZÓD — telegraf od zera."
+
+
 def _propulsion_toggle(data, _):
     wanted = not data.electric_motor
     set_propulsion_mode(data, wanted)
@@ -140,6 +147,7 @@ def _autopilot_toggle(data, _):
 COMMANDS = {
     "engine_toggle": _engine_toggle,
     "propulsion_toggle": _propulsion_toggle,
+    "reverse_toggle": _reverse_toggle,
     "telegraph": _telegraph,
     "telegraph_step": _telegraph_step,
     "depth_step": _depth_step,
@@ -163,8 +171,8 @@ COMMANDS = {
 
 # Które stanowisko może wydać który rozkaz. Dowódca może wydać każdy.
 STATION_COMMANDS = {
-    "navigation": {"telegraph", "telegraph_step", "depth_step", "autopilot_toggle"},
-    "engines": {"engine_toggle", "propulsion_toggle", "telegraph", "telegraph_step"},
+    "navigation": {"telegraph", "telegraph_step", "depth_step", "autopilot_toggle", "reverse_toggle"},
+    "engines": {"engine_toggle", "propulsion_toggle", "telegraph", "telegraph_step", "reverse_toggle"},
     "sonar": {"sonar_toggle", "sonar_ping", "target_next"},
     "torpedoes": {"tubes_arm", "torpedo_fire_forward", "target_next"},
     "torpedoes_aft": {"tubes_arm", "torpedo_fire_aft", "target_next"},
