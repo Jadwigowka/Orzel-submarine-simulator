@@ -287,76 +287,130 @@ def _nearest_sea_cell(position, limit=6):
     return best[1] if best else None
 
 
+def _fine_cell(position):
+    """Indeks dokładnej komórki siatki morskiej (ok. 1,2 Mm)."""
+    lat0, lon0, dlat, dlon, rows, cols = SEA_GRID
+    step_lat, step_lon = dlat / FINE, dlon / FINE
+    row = int((position[0] - lat0) / step_lat)
+    column = int((position[1] - lon0) / step_lon)
+    fine_rows, fine_cols = rows * FINE, cols * FINE
+    if 0 <= row < fine_rows and 0 <= column < fine_cols:
+        return row, column
+    return None
+
+
+@lru_cache(maxsize=131072)
+def _fine_point(cell):
+    """Środek dokładnej komórki siatki morskiej."""
+    lat0, lon0, dlat, dlon, _rows, _cols = SEA_GRID
+    row, column = cell
+    return lat0 + (row + 0.5) * dlat / FINE, lon0 + (column + 0.5) * dlon / FINE
+
+
+@lru_cache(maxsize=131072)
+def _fine_is_sea(cell):
+    return is_sea(*_fine_point(cell))
+
+
+def _nearest_fine_sea_cell(position, limit=FINE * 2):
+    """Najbliższa komórka wody połączona z pozycją prostym, bezpiecznym odcinkiem."""
+    origin = _fine_cell(position)
+    if origin is None:
+        return None
+    row, column = origin
+    fine_rows, fine_cols = SEA_GRID[4] * FINE, SEA_GRID[5] * FINE
+    candidates = []
+    for next_row in range(max(0, row - limit), min(fine_rows, row + limit + 1)):
+        for next_column in range(max(0, column - limit), min(fine_cols, column + limit + 1)):
+            cell = (next_row, next_column)
+            if not _fine_is_sea(cell):
+                continue
+            point = _fine_point(cell)
+            if _clear_leg(position, point):
+                candidates.append((distance_and_bearing(*position, *point)[0], cell))
+    return min(candidates)[1] if candidates else None
+
+
 def sea_route(start, goal):
     """Punkty trasy omijającej ląd (bez startu, z celem); None, gdy drogi nie ma.
 
-    A* na siatce ok. 10 Mm, potem usunięcie punktów, które można minąć prosto.
+    A* działa na dokładnej siatce wody, a nie na dużych komórkach przybrzeżnych.
+    Dzięki temu przejścia przez wąskie cieśniny nie wymagają przecinania mierzei.
     """
     if _cell(*start) is None or _cell(*goal) is None:
         return [goal]  # poza obszarem danych: odcinek bezpośredni
     if _clear_leg(start, goal):
         return [goal]
-    first, last = _nearest_sea_cell(start), _nearest_sea_cell(goal)
+    first, last = _nearest_fine_sea_cell(start), _nearest_fine_sea_cell(goal)
     if first is None or last is None:
         return None
-    cells = _sea()
-    lat0, _lon0, dlat, dlon, rows, cols = SEA_GRID
-    dy = dlat * 60.0
-    widths = [dlon * 60.0 * math.cos(math.radians(lat0 + (row + 0.5) * dlat)) for row in range(rows)]
-    narrow = min(widths)
-    source, target = first[0] * cols + first[1], last[0] * cols + last[1]
-    costs, parents, queue = {source: 0.0}, {source: source}, [(0.0, source)]
+
+    fine_cols = SEA_GRID[5] * FINE
+    fine_rows = SEA_GRID[4] * FINE
+    source = first[0] * fine_cols + first[1]
+    target = last[0] * fine_cols + last[1]
+    target_row, target_column = last
+    target_latitude = _fine_point(last)[0]
+    step_lat = SEA_GRID[2] * 60.0 / FINE
+    step_lon = SEA_GRID[3] * 60.0 / FINE
+
+    def estimate(row, column):
+        latitude = _fine_point((row, column))[0]
+        width = step_lon * math.cos(math.radians((latitude + target_latitude) / 2))
+        return math.hypot((target_row - row) * step_lat, (target_column - column) * width)
+
+    costs = {source: 0.0}
+    parents = {source: source}
+    queue = [(estimate(*first), 0.0, source)]
     done = set()
     while queue:
-        _, node = heapq.heappop(queue)
+        _score, current_cost, node = heapq.heappop(queue)
         if node == target:
             break
-        if node in done:
+        if node in done or current_cost > costs.get(node, math.inf):
             continue
         done.add(node)
-        row, column = divmod(node, cols)
-        width = widths[row]
-        diagonal = math.hypot(width, dy)
-        for next_row, next_column, step in (
-                (row, column - 1, width), (row, column + 1, width), (row - 1, column, dy), (row + 1, column, dy),
-                (row - 1, column - 1, diagonal), (row - 1, column + 1, diagonal),
-                (row + 1, column - 1, diagonal), (row + 1, column + 1, diagonal)):
-            if not (0 <= next_row < rows and 0 <= next_column < cols):
-                continue
-            neighbour = next_row * cols + next_column
-            if not cells[neighbour]:
-                continue
-            if cells[neighbour] == 1 and cells[node] == 1:
-                cost = costs[node] + step
-            else:
-                # Komórki przybrzeżne wymagają kontroli odcinka w wysokiej rozdzielczości.
-                # Mierzeja jest lądem — nie może stać się skrótem nawet przy dużym koszcie.
-                current_point = _cell_point((row, column))
-                next_point = _cell_point((next_row, next_column))
-                if current_point is None or next_point is None or not _clear_leg(current_point, next_point):
+        row, column = divmod(node, fine_cols)
+        latitude = _fine_point((row, column))[0]
+        width = step_lon * math.cos(math.radians(latitude))
+        for dr in (-1, 0, 1):
+            for dc in (-1, 0, 1):
+                if dr == 0 and dc == 0:
                     continue
-                cost = costs[node] + step * 1.5
-            if cost < costs.get(neighbour, math.inf):
-                costs[neighbour] = cost
-                parents[neighbour] = node
-                estimate = math.hypot((next_row - last[0]) * dy, (next_column - last[1]) * max(narrow, min(width, widths[last[0]]) * 0.98))
-                heapq.heappush(queue, (cost + estimate, neighbour))
+                next_row, next_column = row + dr, column + dc
+                if not (0 <= next_row < fine_rows and 0 <= next_column < fine_cols):
+                    continue
+                neighbour_cell = (next_row, next_column)
+                if not _fine_is_sea(neighbour_cell):
+                    continue
+                # Zakaz ścinania narożników lądu przy ruchu po przekątnej.
+                if dr and dc and (
+                    not _fine_is_sea((row + dr, column))
+                    or not _fine_is_sea((row, column + dc))
+                ):
+                    continue
+                neighbour = next_row * fine_cols + next_column
+                step = math.hypot(dr * step_lat, dc * width)
+                cost = current_cost + step
+                if cost < costs.get(neighbour, math.inf):
+                    costs[neighbour] = cost
+                    parents[neighbour] = node
+                    heapq.heappush(queue, (cost + estimate(next_row, next_column), cost, neighbour))
     else:
         return None
+
     path = [target]
     while path[-1] != source:
         path.append(parents[path[-1]])
-    points = [start] + [_cell_point(divmod(node, cols)) for node in reversed(path)] + [goal]
+    points = [start] + [_fine_point(divmod(node, fine_cols)) for node in reversed(path)] + [goal]
     route, index = [], 0
     while index < len(points) - 1:
-        # Najdalszy punkt widoczny w linii prostej; sąsiedni jest osiągalny zawsze.
+        # Wybieramy najdalszy punkt, do którego prowadzi odcinek całkowicie po wodzie.
         following, reach = index + 1, 1
         while index + reach < len(points):
             if _clear_leg(points[index], points[index + reach]):
                 following = index + reach
             reach = reach + 1 if reach < 12 else reach + 4
-        if index + 1 < len(points) - 1 and _clear_leg(points[index], points[-1]):
-            following = len(points) - 1
         route.append(points[following])
         index = following
     return route
