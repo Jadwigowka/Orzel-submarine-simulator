@@ -78,6 +78,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [x] Potwierdzić konfigurację 8 wyrzutni wewnętrznych i 4 zewnętrznych obrotowych.
 - [x] Potwierdzić historyczną obsługę hydrofonów przez marynarzy-podsłuchowców.
 - [x] Znaleźć reprodukcję oryginalnego planu ogólnego „GENERAL ARRANGEMENT ORZEL-SEP Z25” w publikacji IPN.
+- [x] Znaleźć dodatkową fotografię planu technicznego z zasobów prezentowanych przez Muzeum Marynarki Wojennej; odczytać ogólne etykiety zbiorników bez przypisywania im niezweryfikowanych pojemności.
 - [ ] Odczytać z planu w wysokiej rozdzielczości numery, położenie i przeznaczenie zbiorników.
 - [ ] Zweryfikować wtórne zestawienie pojemności balastów i zbiorników trymowych w dokumentacji pierwotnej.
 - [ ] Uzupełnić porównanie po analizie konkretnych materiałów z rozgrywki.
