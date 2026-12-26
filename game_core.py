@@ -228,13 +228,15 @@ def advance_navigation(
     data: GameData,
     delta_time: float,
     throttle_input: int = 0,
-    turn_input: int = 0,
+    turn_input: float = 0.0,
 ) -> None:
     """Aktualizuje kurs i pozycję; czas w sekundach, prędkość w węzłach."""
     if not math.isfinite(delta_time) or delta_time < 0:
         raise ValueError("delta_time musi być skończoną, nieujemną liczbą")
-    if throttle_input not in (-1, 0, 1) or turn_input not in (-1, 0, 1):
-        raise ValueError("Sterowanie musi należeć do zbioru {-1, 0, 1}")
+    if (throttle_input not in (-1, 0, 1)
+            or not isinstance(turn_input, (int, float))
+            or not math.isfinite(turn_input) or not -1.0 <= turn_input <= 1.0):
+        raise ValueError("Sterowanie przepustnicą musi należeć do {-1, 0, 1}, a sterem do [-1, 1]")
     if not data.speed or data.interior_systems.get("engines") != "PRACUJĄ":
         data.speed_level = 0
         return
