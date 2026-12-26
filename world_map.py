@@ -415,8 +415,15 @@ def _fine_sea_route(start, goal, padding=24):
             if neighbour in closed:
                 continue
             next_point = point(neighbour)
-            if not is_sea(*next_point) or not _clear_leg(current_point, next_point):
+            if not is_sea(*next_point):
                 continue
+            # Ruch po przekątnej jest dozwolony tylko wtedy, gdy oba pola ortogonalne
+            # również są wodą — nie można ścinać narożników lądu.
+            if dr and dc:
+                horizontal = _fine_cell_center((cell[0], neighbour[1]))
+                vertical = _fine_cell_center((neighbour[0], cell[1]))
+                if not is_sea(*horizontal) or not is_sea(*vertical):
+                    continue
             step = math.hypot(dr * step_y, dc * step_x)
             candidate = cost_so_far + step
             if candidate < costs.get(neighbour, math.inf):
@@ -433,6 +440,9 @@ def _fine_sea_route(start, goal, padding=24):
             return None
         path.append(parent)
     points = [start] + [point(cell) for cell in reversed(path[1:-1])] + [goal]
+    if any(not _clear_leg(first_point, second_point)
+           for first_point, second_point in zip(points, points[1:])):
+        return None
 
     route = []
     index = 0
