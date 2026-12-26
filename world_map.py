@@ -6,10 +6,11 @@ import math
 from pathlib import Path
 import zlib
 
+# Współrzędne portów oznaczają punkt podejścia/nawigacyjny, nie środek miasta.
 PORTS = {
     "Gdynia": (54.5189, 18.5305, "Polska"),
     "Hel": (54.6080, 18.8010, "Polska"),
-    "Gdańsk": (54.3520, 18.6466, "Wolne Miasto Gdańsk"),
+    "Gdańsk": (54.4172, 18.6531, "Wolne Miasto Gdańsk"),
     "Świnoujście": (53.9100, 14.2470, "Niemcy"),
     "Kiel": (54.3233, 10.1228, "Niemcy"),
     "Wilhelmshaven": (53.5323, 8.1069, "Niemcy"),
@@ -76,7 +77,7 @@ NAVAL_BASES = {
     "Flensburg": (54.7937, 9.4469, "Niemcy", "AXIS", "Port Kriegsmarine"),
     "Pillau": (54.6540, 19.9060, "Niemcy", "AXIS", "Baza na Bałtyku"),
     "Świnoujście": (53.9100, 14.2470, "Niemcy", "AXIS", "Port i baza na Bałtyku"),
-    "Gdańsk": (54.3520, 18.6466, "Wolne Miasto Gdańsk", "AXIS", "Port przejęty przez Niemcy"),
+    "Gdańsk": (54.4172, 18.6531, "Wolne Miasto Gdańsk", "AXIS", "Port przejęty przez Niemcy"),
     "Kristiansand": (58.1467, 7.9956, "Norwegia", "NEUTRAL", "Port strategiczny"),
 }
 
@@ -324,11 +325,12 @@ def sea_route(start, goal):
             neighbour = next_row * cols + next_column
             if not cells[neighbour]:
                 continue
-            # Nie dopuszczamy krawędzi przecinających ląd nawet jako kosztownej
-            # ostateczności. Autopilot nie może otrzymać trasy, której nie da się przepłynąć.
-            if not _clear_leg(_cell_point((row, column)), _cell_point((next_row, next_column))):
-                continue
-            cost = costs[node] + step
+            if cells[neighbour] == 1 and cells[node] == 1:
+                cost = costs[node] + step
+            else:
+                # Między komórkami przybrzeżnymi może leżeć mierzeja: przejście przez nią to ostateczność.
+                blocked = not _clear_leg(_cell_point((row, column)), _cell_point((next_row, next_column)))
+                cost = costs[node] + step * 1.5 + (80.0 if blocked else 0.0)
             if cost < costs.get(neighbour, math.inf):
                 costs[neighbour] = cost
                 parents[neighbour] = node
