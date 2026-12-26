@@ -1,8 +1,8 @@
 import unittest
 
 from game_core import GameData
-from world_map import (PORTS, _cell, advance_position, distance_and_bearing, is_sea, port_position, sea_route,
-                       within_port_safe_zone)
+from world_map import (PORTS, _cell, _clear_leg, advance_position, distance_and_bearing, is_sea,
+                       port_position, sea_route, within_port_safe_zone)
 
 
 class WorldMapTests(unittest.TestCase):
@@ -27,7 +27,8 @@ class WorldMapTests(unittest.TestCase):
                 self.assertIn((58.7000, -2.8000), route)
                 self.assertIn((58.8200, -3.0600), route)
             points = [start, *route]
-            for first, second in zip(points, points[1:]):
+            for segment_index, (first, second) in enumerate(zip(points, points[1:])):
+                self.assertTrue(_clear_leg(first, second), (destination, segment_index, first, second))
                 distance, bearing = distance_and_bearing(*first, *second)
                 steps = max(1, int(distance / 0.1))
                 for step in range(1, steps + 1):
@@ -43,7 +44,8 @@ class WorldMapTests(unittest.TestCase):
                             for lat in [54.65 - row * 0.01 for row in range(36)]
                         )
                         self.fail(
-                            f"{destination}: route leaves water near {latitude:.4f}, {longitude:.4f}; "
+                            f"{destination}: segment {segment_index} from {first} to {second} leaves water "
+                            f"near {latitude:.4f}, {longitude:.4f}; route_len={len(route)}; "
                             f"route0={route[0] if route else None}; goal={goal}; "
                             f"start_cell={_cell(*start)}; goal_cell={_cell(*goal)}\\n{mask}"
                         )
