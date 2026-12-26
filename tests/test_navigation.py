@@ -7,18 +7,22 @@ from world_map import (PORTS, _clear_leg, _sea_route_leg, distance_and_bearing, 
                        port_position, rhumb_bearing, sea_route, world_to_local)
 
 
-def on_land_nm(start, goal):
-    """Ile mil trasy leży na lądzie, z pominięciem samych podejść do portów."""
-    total, position = 0, start
+def land_samples(start, goal):
+    """Punkty trasy leżące na lądzie, z pominięciem samych podejść do portów."""
+    land, position = [], start
     for point in sea_route(start, goal):
         samples = max(1, int(distance_and_bearing(*position, *point)[0]))
         (x1, y1), (x2, y2) = mercator(*position), mercator(*point)
         for i in range(samples + 1):
             here = inverse_mercator(x1 + (x2 - x1) * i / samples, y1 + (y2 - y1) * i / samples)
             if min(distance_and_bearing(*here, *end)[0] for end in (start, goal)) > 12 and not is_sea(*here):
-                total += 1
+                land.append(here)
         position = point
-    return total
+    return land
+
+
+def on_land_nm(start, goal):
+    return len(land_samples(start, goal))
 
 
 class SeaRouteTests(unittest.TestCase):
@@ -35,7 +39,7 @@ class SeaRouteTests(unittest.TestCase):
         route = sea_route(start, goal)
         points = [start, *route]
         length = sum(distance_and_bearing(*a, *b)[0] for a, b in zip(points, points[1:]))
-        self.assertEqual(on_land_nm(start, goal), 0)
+        self.assertEqual(land_samples(start, goal), [], land_samples(start, goal)[:5])
         self.assertTrue(all(is_sea(*point) for point in route))
         for first, second in zip(points, points[1:]):
             self.assertTrue(_clear_leg(first, second), (first, second))
