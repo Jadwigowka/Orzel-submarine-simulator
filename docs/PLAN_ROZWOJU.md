@@ -143,6 +143,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [ ] Dopracować wykrywanie, identyfikację kontaktów i prezentację informacji taktycznych.
 - [ ] Zweryfikować zachowanie alarmów lotniczych i ataków samolotów w różnych lokalizacjach, także w Scapa Flow.
 - [ ] Poprawić spójność uszkodzeń statków i okrętu oraz raportowanie wyników starcia.
+- [ ] Rozważyć etapowy model uszkodzeń statków nawodnych: lokalne trafienia, przedziały, zalanie, utrata napędu, pożary i aktywna kontrola uszkodzeń przez załogi NPC; najpierw uproszczone klasy jednostek.
 
 **Cel:** kompletny i czytelny cykl wykrycia, przygotowania ataku, walki i oceny skutków.
 
