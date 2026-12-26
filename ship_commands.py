@@ -108,7 +108,10 @@ def _gun_elevation(data, step):
 
 
 def _gun_fire(data, _):
-    return fire_deck_gun(data), data.last_torpedo_message
+    fired = fire_deck_gun(data)
+    if fired:
+        data.gun_flash = 0.24
+    return fired, data.last_torpedo_message
 
 
 def _periscope_toggle(data, _):
