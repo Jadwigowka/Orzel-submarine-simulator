@@ -671,3 +671,25 @@ Dodatkowy przegląd game_core.py i ship_commands.py wykazał, że obecne zanurza
 - Działo pokładowe już ma tryb „OBSŁUGA BEZ MENU”: A/D obraca lufę, W/S reguluje elewację, T wybiera cel, spacja strzela. Model 3D lufy reaguje na bearing/elevation i odrzut. Nie należy opisywać tego jako osobnego menu, którego trzeba dopiero usunąć.
 - Nadal są to komendy klawiaturowe, nie manipulowanie fizycznym kołem/pokrętłem w świecie 3D. Dalsza poprawa powinna dodać klikane/animowane manipulatory, zachowując klawiaturę jako alternatywę.
 - Ogólny pulpit stanowiska jest już zakotwiczony w świecie gry naprzeciw urządzenia; łącznik i obrys pulsują, a wykryte kontakty mają podświetlenie hover i można je kliknąć. To istniejący wzorzec GUI do rozwijania, a nie funkcja do pisania od zera.
+
+### 12.16 Nawigacja bez map i wiarygodność informacji radiowych — materiał z patrolu 1939
+
+Raport z 21 października 1939 r. w „Naszych Sygnałach” opisuje również ograniczenia nawigacji ORP „Orzeł”:
+- W Tallinnie zabrano okrętowi wszystkie mapy morskie, ale pozostały Spis Latarń oraz niemieckie tablice nawigacyjne (Nautische Tafeln).
+- Oficerowie sporządzili własne mapy Bałtyku i Sundu na podstawie pozycji geograficznych świateł nawigacyjnych, znajomości geografii i dostępnych tablic.
+- Według raportu podczas długiego przejścia w zanurzeniu błąd zliczonej pozycji mógł osiągnąć 15 mil lub więcej, m.in. z powodu prądów i braku bieżących obserwacji.
+- Załoga odbierała wiadomości radiowe po polsku. Jedna z nich powtarzała niemiecki fałszywy komunikat o zamordowaniu estońskich strażników; wiadomość wpłynęła na decyzję załogi o zmianie zamiaru.
+
+**Stan kodu:** advance_navigation() oblicza pozycję geograficzną bezpośrednio z kursu, prędkości i czasu, po czym zapisuje dokładne współrzędne. W tej funkcji nie ma dryfu prądów, błędu zliczenia ani rozdzielenia pozycji rzeczywistej od szacowanej. Mapa może więc pokazywać pozycję bardziej precyzyjną, niż pozwalałaby na to historyczna nawigacja podwodna.
+
+**Wniosek projektowy (opcjonalny tryb realizmu):**
+1. Rozdzielić rzeczywistą pozycję świata od pozycji szacowanej przez załogę.
+2. W zanurzeniu zwiększać niepewność pozycji w czasie, zależnie od czasu bez obserwacji, prądów i błędu kursu/prędkości.
+3. Aktualizować pozycję szacowaną po obserwacji świateł/brzegu, pomiarach głębokości, wynurzeniu i poprawkach nawigatora.
+4. Spis świateł, tablice nawigacyjne i mapa powinny być przedmiotami/źródłami informacji; utrata mapy nie musi oznaczać całkowitej utraty nawigacji.
+5. Meldunki radiowe powinny mieć nadawcę, czas, obszar, datę ważności i poziom wiarygodności. Nie każdy odebrany komunikat jest prawdziwy ani aktualny.
+6. Zachować czytelną mapę strategiczną; nie ukrywać pozycji bez jasnego interfejsu szacowanej pozycji i stopnia niepewności.
+
+Źródło: „Nasze Sygnały”, nr 162 (maj–sierpień 1988), s. 2–7, przedruk raportu brytyjskiego wywiadu morskiego z 21.10.1939 r. i przypisy Jerzego Pertka: https://muzeummw.pl/wp-content/uploads/2022/11/NS-162-1988.5-8.pdf#page=12. To relacja współczesna wydarzeniom, ale część opisu pochodzi z rozmów z załogą; nie jest to dziennik nawigacyjny.
+
+**Uwaga dotycząca torped:** ten sam raport podaje, że po zabraniu przez Estończyków 14 torped na okręcie pozostały cztery w aparatach i dwie zapasowe. Jest to stan po konfiskacie w Tallinnie, a nie standardowa konfiguracja początkowa patrolu. Wspiera jednak potrzebę rozróżnienia torped w wyrzutniach i w magazynie oraz zachowania bilansu amunicji.
