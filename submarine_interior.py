@@ -342,8 +342,9 @@ def _build_interior(cutaway=False, front_launchers=4, back_launchers=0, damage_s
         _toggle_switch(mesh, 6.82 + index * 0.17, radio.y1 + 0.02,
                        1.52, active=index in (1, 3))
 
-    # Oznaczenia grodzi są nakładane na ściany, poza trasą ruchu.
-    _bulkhead_warning_plates(v)
+    # Oznaczenia grodzi są nakładane na ściany tylko w zamkniętym widoku wnętrza.
+    if not cutaway:
+        _bulkhead_warning_plates(v)
 
     # Włazy do przedziałów akumulatorowych pod podłogą (poziomo, nie przeszkadzają).
     for x in (-3.6, 5.6):
