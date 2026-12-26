@@ -430,7 +430,17 @@ def _fine_sea_route(start, goal, padding=24):
             if _clear_leg(points[index], points[candidate]):
                 following = candidate
                 break
-        route.append(points[following])
+        if _clear_leg(points[index], points[following]):
+            route.append(points[following])
+        else:
+            # Siatka makro może wskazać sąsiednie komórki po obu stronach cypla.
+            # Zamiast zaakceptować zablokowany skrót, dopracuj ten krótki odcinek A*.
+            fine_leg = _fine_sea_route(points[index], points[following], padding=24)
+            if fine_leg is None:
+                fine_leg = _fine_sea_route(points[index], points[following], padding=48)
+            if fine_leg is None:
+                return None
+            route.extend(fine_leg)
         index = following
     return route
 
