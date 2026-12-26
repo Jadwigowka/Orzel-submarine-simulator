@@ -1505,6 +1505,80 @@ class GameView(arcade.View):
                     self._held_button = symbol
                 return
 
+    def _draw_station_instrument(self, station, cx, cy):
+        """Mały, animowany przyrząd właściwy dla stanowiska, wkomponowany w jego kartę."""
+        data = self.data
+        radius = 42
+        muted = (105, 155, 160, 210)
+        bright = (115, 225, 210, 245)
+        arcade.draw_circle_outline(cx, cy, radius, muted, 2)
+        arcade.draw_circle_outline(cx, cy, radius - 5, (65, 105, 115, 150), 1)
+        if station in ("navigation", "deck_gun"):
+            for degree in range(0, 360, 30):
+                angle = math.radians(degree)
+                inner, outer = radius - (12 if degree % 90 == 0 else 7), radius - 2
+                arcade.draw_line(cx + math.sin(angle) * inner, cy + math.cos(angle) * inner,
+                                 cx + math.sin(angle) * outer, cy + math.cos(angle) * outer,
+                                 muted, 1.5)
+            if station == "navigation":
+                angle = math.radians(data.heading_degrees)
+                value = f"{compass_degrees(data.heading_degrees):03.0f}°"
+            else:
+                angle = math.radians(data.gun_bearing_degrees)
+                value = f"{data.gun_bearing_degrees:+.0f}°"
+            tip_x, tip_y = cx + math.sin(angle) * (radius - 13), cy + math.cos(angle) * (radius - 13)
+            arcade.draw_line(cx, cy, tip_x, tip_y, bright, 3)
+            arcade.draw_circle_filled(cx, cy, 4, (230, 205, 145, 255))
+            arcade.draw_text(value, cx, cy - radius - 15, bright, 9, anchor_x="center")
+        elif station == "engines":
+            for degree in range(-130, 131, 26):
+                angle = math.radians(degree)
+                arcade.draw_line(cx + math.sin(angle) * (radius - 8), cy + math.cos(angle) * (radius - 8),
+                                 cx + math.sin(angle) * (radius - 2), cy + math.cos(angle) * (radius - 2),
+                                 muted, 1.5)
+            angle = math.radians(-130 + 260 * self.speed_level / 4.0)
+            arcade.draw_line(cx, cy, cx + math.sin(angle) * 30, cy + math.cos(angle) * 30,
+                             (245, 145, 95, 255) if self.speed_level >= 4 else bright, 3)
+            arcade.draw_circle_filled(cx, cy, 4, (230, 205, 145, 255))
+            temperature = data.campaign_state.get("world", {}).get("engine_temperature", 25.0)
+            arcade.draw_text(f"{temperature:.0f}°C", cx, cy - radius - 15,
+                             (245, 135, 105, 255) if temperature > 90 else bright, 9, anchor_x="center")
+        elif station == "sonar":
+            sweep = self.scene_time * 0.9
+            for scale in (0.32, 0.64, 0.96):
+                arcade.draw_circle_outline(cx, cy, radius * scale, (55, 125, 135, 170), 1)
+            arcade.draw_line(cx, cy, cx + math.sin(sweep) * (radius - 4),
+                             cy + math.cos(sweep) * (radius - 4), bright, 2)
+            for contact in data.sonar_contacts:
+                if not contact.get("detected") or contact.get("sunk"):
+                    continue
+                bearing, distance = contact_bearing(data, contact)
+                angle = math.radians(bearing)
+                distance_scale = min(0.9, max(0.15, distance / 15.0))
+                x = cx + math.sin(angle) * radius * distance_scale
+                y = cy + math.cos(angle) * radius * distance_scale
+                color = (245, 145, 105, 255) if contact["kind"] == "ESCORT" else bright
+                arcade.draw_circle_filled(x, y, 3.5, color)
+        elif station in ("torpedoes", "torpedoes_aft"):
+            count = data.front_torpedo_launchers if station == "torpedoes" else data.back_torpedo_launchers
+            armed = data.interior_systems.get("torpedoes") == "UZBROJONE"
+            for index in range(max(1, count)):
+                x = cx - (min(4, count) - 1) * 10 + index * 20
+                color = (115, 225, 145, 255) if armed else (205, 165, 105, 255)
+                arcade.draw_rounded_rectangle_filled(x, cy, 11, 48, color, 3)
+                arcade.draw_line(x, cy + 10, x, cy + 17, (245, 238, 210, 220), 1)
+            arcade.draw_text("UZBROJONE" if armed else "ZABEZPIECZONE",
+                             cx, cy - radius - 15, bright if armed else muted, 9, anchor_x="center")
+        elif station == "radio":
+            pulse = 0.5 + 0.5 * math.sin(self.scene_time * 3.2)
+            for scale in (0.30, 0.55, 0.80):
+                arcade.draw_circle_outline(cx, cy, radius * scale * (0.94 + pulse * 0.06),
+                                           (70, 155, 165, 105 + int(pulse * 90)), 1.5)
+            color = bright if data.interior_systems.get("radio") == "WŁĄCZONE" else muted
+            arcade.draw_circle_filled(cx, cy, 6, color)
+            arcade.draw_text("TX / RX" if data.interior_systems.get("radio") == "WŁĄCZONE" else "OFF",
+                             cx, cy - radius - 15, color, 9, anchor_x="center")
+
     def _notify(self, text):
         self.notice, self.notice_timer = text, 6.0
 
@@ -2140,9 +2214,10 @@ class GameView(arcade.View):
                 bold=True, key="panel-kicker")
             add(title, left + 18, top - 58, gold, 20, bold=True, key="panel-title")
             arcade.draw_line(left + 16, top - 77, right - 16, top - 77, (75, 125, 135, 180), 1)
+            self._draw_station_instrument(interior.active_station, right - 68, top - 137)
             rows = self._panel_rows(interior.active_station)
             for index, row in enumerate(rows[:3]):
-                fitted, size = fit_text(row, 13 if index == 0 else 11, panel_width - 36)
+                fitted, size = fit_text(row, 13 if index == 0 else 11, panel_width - 142)
                 add(fitted, left + 18, top - 105 - index * 25,
                     text if index == 0 else muted, size, key=("panel-row", index))
 
