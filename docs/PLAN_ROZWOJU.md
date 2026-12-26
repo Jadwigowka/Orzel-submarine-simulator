@@ -106,6 +106,8 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 
 ### 3. Załoga i obsługa urządzeń
 - [ ] Rozbudować ruch marynarzy po okręcie i omijanie przeszkód.
+- [ ] Dodać interaktywne stanowisko kuchni, racje żywnościowe w magazynie i zadanie przygotowania posiłku przez przydzielonego marynarza.
+- [ ] Rozwinąć obowiązki oficerów i przydzielanie im aktywnych zadań z wykorzystaniem istniejących ról, specjalizacji i umiejętności.
 - [x] Dodać fizyczną obsługę ręcznego przeładowania torped: przydzielony marynarz idzie do magazynu, podnosi torpedę i przenosi ją do wyrzutni; stan amunicji zmienia się dopiero po zakończeniu animacji.
 - [ ] Dodać przydzielanie marynarzy do obsługi działa pokładowego.
 - [ ] Marynarze powinni dojść do stanowiska działa, zająć pozycje i wykonywać czynności obsługowe.
