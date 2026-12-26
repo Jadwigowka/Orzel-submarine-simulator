@@ -10,7 +10,7 @@ import math
 from typing import Final
 
 from historical_data import commander_matches_boat
-from world_map import advance_position, is_sea, local_to_world
+from world_map import advance_rhumb_position, is_sea, local_to_world
 
 
 @dataclass(frozen=True)
@@ -269,7 +269,7 @@ def advance_navigation(
         course = (data.heading_degrees + 90.0) % 360.0
         if distance_nm < 0:
             course = (course + 180.0) % 360.0
-        next_world_position = advance_position(
+        next_world_position = advance_rhumb_position(
             data.world_latitude if data.world_latitude is not None else 54.5189,
             data.world_longitude if data.world_longitude is not None else 18.5305,
             course, abs(distance_nm)
