@@ -213,6 +213,8 @@ class NavigationTests(unittest.TestCase):
         set_engine_state(self.data, True)
         self.data.reverse_gear = True
         self.data.heading_degrees = 0.0
+        self.data.world_latitude = 55.0
+        self.data.world_longitude = 20.0
         self.data.speed_level = 4
 
         advance_navigation(self.data, 60, throttle_input=1)
@@ -220,7 +222,6 @@ class NavigationTests(unittest.TestCase):
         self.assertLess(self.data.position_x_nm, 0.0)
         self.assertAlmostEqual(self.data.position_y_nm, 0.0)
         self.assertEqual(self.data.heading_degrees, 0.0)
-        self.assertAlmostEqual(self.data.position_y_nm, 0.0)
 
     def test_turn_changes_heading(self):
         set_engine_state(self.data, True)
