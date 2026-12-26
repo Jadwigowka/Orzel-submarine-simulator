@@ -245,8 +245,9 @@ _NAVIGABLE_CORRIDORS = (
         (54.3520, 18.6466),  # punkt portowy
     )),
     (0.65, (
-        (58.7600, -3.1000),  # podejście od południa przez Pentland Firth
-        (58.7900, -3.0800),
+        (58.7000, -2.8000),  # zewnętrzny punkt podejścia od wschodu/południa
+        (58.7500, -2.9500),
+        (58.7800, -3.0300),
         (58.8200, -3.0600),  # środek wejścia do Hoxa Sound
         (58.8400, -3.0700),  # przejście na zachód od Nevi Skerry
         (58.8700, -3.0600),
@@ -451,11 +452,19 @@ def _fine_sea_route(start, goal, padding=24):
     return route
 
 
-def sea_route(start, goal):
+def sea_route(start, goal, _use_port_gates=True):
     """Punkty trasy omijającej ląd (bez startu, z celem); None, gdy drogi nie ma.
 
     A* na siatce ok. 10 Mm, potem usunięcie punktów, które można minąć prosto.
     """
+    scapa = PORTS.get("Scapa Flow")
+    if _use_port_gates and scapa and distance_and_bearing(*goal, *scapa[:2])[0] <= 0.2:
+        gates = ((58.7000, -2.8000), (58.8200, -3.0600))
+        first_leg = sea_route(start, gates[0], False)
+        second_leg = sea_route(gates[0], gates[1], False)
+        third_leg = sea_route(gates[1], goal, False)
+        if first_leg and second_leg and third_leg:
+            return first_leg[:-1] + second_leg[:-1] + third_leg
     if _cell(*start) is None or _cell(*goal) is None:
         return [goal]  # poza obszarem danych: odcinek bezpośredni
     if _clear_leg(start, goal):
