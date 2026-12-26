@@ -135,6 +135,15 @@ class ShipCommandTests(unittest.TestCase):
         self.assertEqual(self.data.ballast_forward_target, 22.0)
         self.assertEqual(self.data.ballast_aft_target, 7.0)
 
+    def test_hydraulic_failure_blocks_normal_controls_but_not_emergency_blow(self):
+        self.data.campaign_state["maintenance"]["Hydraulika"] = 0.0
+        self.assertFalse(execute(self.data, "ballast_forward_step", 2)[0])
+        self.assertFalse(execute(self.data, "depth_step", 1)[0])
+        self.data.depth = 30.0
+        self.data.ballast_forward = 30.0
+        self.data.ballast_aft = 20.0
+        self.assertTrue(execute(self.data, "ballast_emergency_blow")[0])
+
     def test_quick_dive_requires_surface_and_sets_fast_mode(self):
         self.assertTrue(execute(self.data, "ballast_quick_dive")[0])
         self.assertEqual(self.data.ballast_forward_target, 100.0)
