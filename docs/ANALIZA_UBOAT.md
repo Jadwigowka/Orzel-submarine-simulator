@@ -1001,6 +1001,16 @@ Oficjalne aktualizacje UBOAT rozszerzyły pogodę z warstwy wizualnej do systemu
 - UBOAT 2026.1 dodał prognozy radiowe o stałych porach, odbierane i dekodowane przez radiotelegrafistę; prognoza pojawia się też na mapie. Mgła zależy od daty i regionu, widzialność ma więcej poziomów, a nie tylko „mgła/bez mgły”. Poprawiono fale, widoczność gwiazd i możliwość nawigacji astronomicznej oraz wprowadzono strefy czasowe.
 Źródła: oficjalne changelogi UBOAT 2025.1 Patch 8 i 11/12 oraz 2026.1: https://store.steampowered.com/news/posts/?appids=494840&enddate=1740425182&feed=steam_community_announcements ; https://store.steampowered.com/news/posts/?appgroupname=UBOAT&appids=494840&enddate=1776936029&feed=steam_community_announcements.
 
+**Polski kontekst historyczny prognoz radiowych:**
+- „Kalendarz Morski” z 1932 r., w artykule „Służba ostrzegawcza na wybrzeżu polskiem”, opisuje Państwowy Instytut Meteorologiczny i jego Wydział Morski w Gdyni. Mapy pogody sporządzano trzy razy na dobę; prognozę na następny dzień przygotowywano o 10:45, a o 11:00 radiostacja gdyńska nadawała ją statkom znajdującym się na morzu. To współczesny wydarzeniom dowód, że w Polsce istniała radiowa usługa prognoz morskich przed wojną.
+- Polska przystąpiła 4 czerwca 1934 r. do Konwencji SOLAS z 1929 r.; jej art. 35 przewidywał codzienne radiowe biuletyny meteorologiczne dla żeglugi. Jednak art. 2 ust. 4 wyłączał okręty wojenne z zakresu konwencji, więc nie dowodzi to obowiązku ani praktyki odbioru prognoz na ORP „Orzeł”.
+- Wyciąg z dziennika korespondencyjnego ORP „Orzeł” z września 1939 r. odnotowuje problemy z odbiorem łączności, m.in. brak możliwości podniesienia masztu antenowego i zakłócenia. To pokazuje, że odbiór prognoz na patrolu nie mógł być gwarantowany.
+
+Źródła:
+- „Kalendarz Morski” 1932, „Służba ostrzegawcza na wybrzeżu polskiem”, s. 148–152: https://jbc.bj.uj.edu.pl/Content/962834/NDIGCZAS095771_1932_001.pdf#page=151.
+- Oświadczenie rządowe z 3.09.1934 r. w sprawie przystąpienia Polski do Konwencji SOLAS 1929, art. 2 ust. 4 i art. 35: https://eli.gov.pl/api/acts/DU/1934/815/text/I/D19340815.pdf#page=32.
+- Wyciąg z dziennika korespondencyjnego ORP „Orzeł”, archiwum PISM, MAR.A.V.9/5: https://pism.org.uk/img/archiwum/dokumenty/MAR/MAR_A_R5_9/MAR_A_V_9_05.pdf#page=73.
+
 **Stan pogody w Orle (main):**
 - `world_simulation.py` ma pięć stanów: clear, cloudy, rain, fog, storm. Każdy ma jedną stałą widzialność, mnożnik prędkości, poziom hałasu i stan morza.
 - Pogoda zmienia się losowo po 25–55 minutach czasu symulacji. Wagi zależą od godziny, ale nie od daty ani położenia geograficznego.
@@ -1016,7 +1026,7 @@ Oficjalne aktualizacje UBOAT rozszerzyły pogodę z warstwy wizualnej do systemu
 2. Dodać sezonowość i położenie geograficzne do prawdopodobieństwa pogody. Nie kopiować arktycznych rozkładów mgły UBOAT do Bałtyku.
 3. Rozszerzyć wpływ sztormu na wykrywanie aktywne i pasywne, ale skalibrować go do istniejącego modelu hałasu Orła i nie dublować kar.
 4. Rozważyć wpływ fal na pracę na pokładzie, działo, właz zewnętrzny i obsługę peryskopu. Każdy efekt powinien być dodany tylko wtedy, gdy jest widoczny i testowalny w grze.
-5. Rozważyć prognozy radiowe jako meldunki z czasem nadania, okresem ważności, obszarem, źródłem i niepewnością. Historyczna możliwość odbioru prognoz meteorologicznych na Orle wymaga potwierdzenia przed dodaniem.
+5. Rozważyć prognozy radiowe jako meldunki z czasem nadania, okresem ważności, obszarem, źródłem i niepewnością. Polska służba radiowych prognoz morskich istniała przed wojną; trzeba jeszcze potwierdzić dostępność/odbiór na okręcie wojennym ORP „Orzeł” podczas patrolu 1939 r.
 6. Nawigację astronomiczną rozważyć dopiero po potwierdzeniu dostępności sekstantu i procedur nawigatora na ORP „Orzeł”. Potwierdzone już są mapy Mokrskiego, Spis Latarń i Nautische Tafeln.
 7. Nie kopiować niemieckiej strefy czasu z UBOAT. Dla kampanii 1939 należy najpierw ustalić, czy gra używa czasu okrętowego, lokalnego czy czasu dowództwa, a następnie spójnie oznaczać czas w dzienniku i radiogramach.
 
