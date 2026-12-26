@@ -311,17 +311,15 @@ def _clear_leg(start, end):
     morze. Gruba klasyfikacja komórki nie może ukryć wąskiego cypla lub mierzei,
     na które później wpłynąłby autopilot.
     """
-    # Planer musi sprawdzać ten sam tor, którym porusza się okręt w advance_navigation().
-    # Ruch jest liczony po wielkim kole, nie po prostej na mapie Merkatora.
-    distance, bearing = distance_and_bearing(*start, *end)
-    # Odtwarzamy też dokładnie siatkę próbek używaną przez test ruchu (int(distance / 0,1)).
-    # Drugi przebieg z ceil daje odstęp nie większy niż 0,1 Mm.
-    sample_counts = {max(1, int(distance / 0.1)), max(1, math.ceil(distance / 0.1))}
-    for samples in sample_counts:
-        for index in range(samples + 1):
-            point = advance_position(*start, bearing, distance * index / samples)
-            if not is_sea(*point):
-                return False
+    # Autopilot utrzymuje stały namiar loksodromiczny do punktu trasy.
+    # Walidacja musi odtwarzać ten sam tor, a nie krótszą ortodromę.
+    distance, _bearing = distance_and_bearing(*start, *end)
+    bearing = rhumb_bearing(*start, *end)
+    samples = max(1, math.ceil(distance / 0.05))
+    for index in range(samples + 1):
+        point = advance_rhumb_position(*start, bearing, distance * index / samples)
+        if not is_sea(*point):
+            return False
     return True
 
 
@@ -736,6 +734,30 @@ def advance_position(latitude, longitude, heading_degrees, distance_nm):
         math.sin(bearing) * math.sin(angular) * math.cos(lat1),
         math.cos(angular) - math.sin(lat1) * math.sin(lat2),
     )
+    return math.degrees(lat2), (math.degrees(lon2) + 540.0) % 360.0 - 180.0
+
+def advance_rhumb_position(latitude, longitude, bearing_degrees, distance_nm):
+    """Przesuwa po loksodromie; namiar 0° oznacza północ, zgodnie z autopilotem."""
+    if not all(math.isfinite(v) for v in (latitude, longitude, bearing_degrees, distance_nm)):
+        raise ValueError("Współrzędne i dystans muszą być liczbami skończonymi.")
+    if distance_nm < 0 or not -90 < latitude < 90:
+        raise ValueError("Nieprawidłowa pozycja lub dystans.")
+    if distance_nm == 0:
+        return latitude, (longitude + 540.0) % 360.0 - 180.0
+    angular = distance_nm / 3440.065
+    bearing = math.radians(bearing_degrees)
+    lat1 = math.radians(latitude)
+    lon1 = math.radians(longitude)
+    lat2 = lat1 + angular * math.cos(bearing)
+    if not -math.pi / 2 < lat2 < math.pi / 2:
+        raise ValueError("Loksodroma przekracza biegun.")
+    delta_psi = math.log(
+        math.tan(lat2 / 2.0 + math.pi / 4.0)
+        / math.tan(lat1 / 2.0 + math.pi / 4.0)
+    )
+    q = (lat2 - lat1) / delta_psi if abs(delta_psi) > 1e-12 else math.cos(lat1)
+    delta_lon = angular * math.sin(bearing) / q
+    lon2 = lon1 + delta_lon
     return math.degrees(lat2), (math.degrees(lon2) + 540.0) % 360.0 - 180.0
 
 
