@@ -85,10 +85,10 @@ for _base_name, (_latitude, _longitude, _country, _faction, _role) in NAVAL_BASE
     PORTS.setdefault(_base_name, (_latitude, _longitude, _country))
 del _base_name, _latitude, _longitude, _country, _faction, _role
 
-# Zmiany kontroli nad portami w ujęciu miesięcznym. Daty oznaczają początek miesiąca,
-# w którym nowy status jest widoczny na mapie strategicznej.
+# Zmiany kontroli nad portami. Daty są dokładnymi datami wejścia nowego statusu;
+# niektóre zdarzenia mają rozdzielczość dzienną, a nie miesięczną.
 BASE_CONTROL_EVENTS = {
-    "Gdynia": (("1939-09-01", "ALLIED"), ("1939-10-01", "AXIS"), ("1945-04-01", "SOVIET")),
+    "Gdynia": (("1939-09-01", "ALLIED"), ("1939-09-19", "AXIS"), ("1945-03-28", "SOVIET")),
     "Gdańsk": (("1939-09-01", "AXIS"), ("1945-04-01", "SOVIET")),
     "Hamburg": (("1939-09-01", "AXIS"), ("1945-05-01", "ALLIED")),
     "Emden": (("1939-09-01", "AXIS"), ("1945-05-01", "ALLIED")),
