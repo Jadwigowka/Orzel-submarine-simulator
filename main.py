@@ -1417,7 +1417,9 @@ class GameView(arcade.View):
             self._notify("CHEAT: uzupełniono amunicję.")
         elif symbol == arcade.key.KEY_6:
             self._moor("Scapa Flow")
-            self.data.depth = self.data.ballast_level = 0.0
+            self.data.depth = 0.0
+            from ballast_model import reset_tanks
+            reset_tanks(self.data)
             self.data.speed_level = 0
             self.data.autopilot = False
             self.data.interior_systems["engines"] = "ZATRZYMANE"
