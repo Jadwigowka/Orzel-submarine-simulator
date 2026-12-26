@@ -460,6 +460,12 @@ class SubmarineInteriorRenderer:
         # Wyjście przez właz jest krótką animacją, a nie natychmiastowym teleportem.
         self.hatch_exit_remaining = 0.0
         self.hatch_exit_duration = 1.45
+        self.hatch_angle = 0.0
+        self.hatch_target = 0.0
+        self.hatch_exit_pending = False
+        self.hatch_entry_pending = False
+        self.hatch_entry_remaining = 0.0
+        self.hatch_geometry_cache = {}
         self.hatch_exit_start_y = self.position[1]
         self.hatch_exit_start_yaw = self.yaw
         self.deck_entry_remaining = 0.0
@@ -702,7 +708,9 @@ class SubmarineInteriorRenderer:
             if self.game_data.depth > 1.0:
                 self._say("WŁAZ ZABLOKOWANY: okręt jest pod wodą.", 4.0)
             else:
-                self.request = "enter_submarine"
+                self.hatch_target = math.pi / 2
+                self.hatch_entry_pending = True
+                self._say("Otwierasz okrągły właz i przygotowujesz zejście do kiosku.", 4.0)
         elif key == "deck_gun":
             self.active_station = key
             self._say("DZIAŁO POKŁADOWE — SPACJA: strzał, F: odejdź.", 4.0)
@@ -710,15 +718,16 @@ class SubmarineInteriorRenderer:
             if self.game_data.depth > 1.0:
                 self._say("WŁAZ ZABLOKOWANY: okręt musi być wynurzony na powierzchnię.", 5.0)
             else:
-                self.hatch_exit_remaining = self.hatch_exit_duration
+                self.hatch_exit_pending = True
+                self.hatch_target = math.pi / 2
                 self.hatch_exit_start_y = self.position[1]
                 self.hatch_exit_start_yaw = self.yaw
                 self.is_moving = False
                 self.is_running = False
                 if self.game_data.speed_level > 0:
-                    self._say("WŁAZ OTWARTY — wychodzisz na pokład podczas ruchu okrętu. Trzymaj się poręczy!", 5.0)
+                    self._say("Otwierasz właz — wyjście na pokład podczas ruchu. Trzymaj się drabinki.", 5.0)
                 else:
-                    self._say("WŁAZ OTWARTY — wspinasz się na pokład.", 4.0)
+                    self._say("Otwierasz okrągły właz i zaczynasz wspinaczkę.", 4.0)
         elif key == "mines":
             self._say(ship_commands.execute(self.game_data, "mine_lay")[1], 5.0)
         elif key == "periscope":
