@@ -808,10 +808,12 @@ class SubmarineInteriorRenderer:
             self._say(f"{station.name}: przejęto stanowisko.", 2.5)
 
     def _begin_ladder_transition(self, mode, level, destination, duration=1.35,
-                                 request=None, close_hatch=False, kind="ladder"):
-        """Płynne przejście po drabince/włazie bez teleportowania kamery."""
+                                 request=None, close_hatch=False, kind="ladder",
+                                 handoff_position=None):
+        """Płynne przejście w bieżącym modelu z osobnym punktem po zmianie poziomu."""
         start = tuple(float(value) for value in self.position)
         end = tuple(float(value) for value in destination)
+        handoff = tuple(float(value) for value in handoff_position) if handoff_position else None
         self.path = []
         self.active_station = None
         self.move_velocity = [0.0, 0.0]
@@ -822,6 +824,7 @@ class SubmarineInteriorRenderer:
             "level": int(level),
             "start": start,
             "end": end,
+            "handoff_position": handoff,
             "start_yaw": float(self.yaw),
             "start_pitch": float(self.pitch),
             "duration": max(0.35, float(duration)),
@@ -864,18 +867,24 @@ class SubmarineInteriorRenderer:
             self.hatch_exit_pending = False
             self.hatch_exit_remaining = self.hatch_exit_duration
             # Wyjście kończy się przy włazie na pokładzie; bez skoku pozycji.
+            # Kamera wspina się ponad właz w układzie wnętrza; po wyjściu
+            # zmieniamy układ współrzędnych na model pokładu.
             self._begin_ladder_transition(
-                "deck", 2, (0.60, 1.95, -1.20),
+                "deck", 2, (0.60, 4.88, -0.62),
                 duration=self.hatch_exit_duration, request="deck", kind="hatch_exit",
+                handoff_position=(0.60, 2.65, -1.20),
             )
         if self.hatch_entry_pending and self.hatch_angle >= math.pi / 2 - 0.01:
             self.hatch_entry_pending = False
             self.hatch_entry_remaining = 1.55
             # Punkt docelowy jest wolnym miejscem po wewnętrznej stronie włazu.
             hatch = layout.STATION_BY_KEY["hatch"]
+            # Na pokładzie kamera schodzi pod poziom pokładu; po przejściu
+            # włazu trafia do osobnego układu współrzędnych kiosku.
             self._begin_ladder_transition(
-                "first", 1, (hatch.stand[0], layout.eye_y(1), hatch.stand[1]),
+                "first", 1, (0.60, 0.42, -1.20),
                 duration=1.55, request="enter_submarine", close_hatch=True, kind="hatch_entry",
+                handoff_position=(hatch.stand[0], layout.eye_y(1), hatch.stand[1]),
             )
 
         if self.ladder_transition is not None:
@@ -905,9 +914,12 @@ class SubmarineInteriorRenderer:
             if progress >= 1.0:
                 self.mode = transition["mode"]
                 self.level = transition["level"]
-                self.position = list(end)
+                handoff = transition.get("handoff_position")
+                self.position = list(handoff if handoff is not None else end)
                 self.yaw = transition["start_yaw"]
                 self.pitch = 0.0
+                if transition["kind"] == "hatch_exit":
+                    self.deck_entry_remaining = 0.45
                 self.hatch_exit_remaining = 0.0
                 self.hatch_entry_remaining = 0.0
                 self.ladder_transition = None
