@@ -1188,10 +1188,8 @@ class GameView(arcade.View):
             elif symbol == arcade.key.KEY_2:
                 self._command("use_repair_kit")
             return
-        if symbol == arcade.key.F:
-            interior.interact()
-            self.pressed_keys.clear()
-            return
+        # Aktywne stanowisko ma pierwszeństwo: F zamyka pulpit, a nie
+        # ponownie uruchamia interakcję z obiektem pod kursorem.
         if interior.active_station:
             if symbol in (arcade.key.ESCAPE, arcade.key.F):
                 interior.leave_station()
@@ -1204,6 +1202,10 @@ class GameView(arcade.View):
                     interior.deck_gun_recoil = 0.24
             elif interior.active_station in ("navigation", "engines") and arcade.key.KEY_1 <= symbol <= arcade.key.KEY_4:
                 self._command("telegraph", symbol - arcade.key.KEY_0)
+            return
+        if symbol == arcade.key.F:
+            interior.interact()
+            self.pressed_keys.clear()
             return
         if symbol in self.WALK_KEYS:
             self.pressed_keys.add(symbol)
