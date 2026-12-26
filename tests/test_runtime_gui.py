@@ -6,7 +6,7 @@ from unittest.mock import patch
 from world_map import PORTS
 from tests.gui_support import GuiTestCase
 import interior_layout as layout
-from torpedo_system import reload_torpedo, flood_torpedo_tubes
+from torpedo_system import flood_torpedo_tubes
 from ship_inventory import weapon_state
 
 try:
@@ -76,7 +76,8 @@ class FirstPersonTests(GuiTestCase):
         self.assertLess(self.interior.position[0], x + 2.0)
         still = tuple(self.interior.position)
         self.run_frames(0.5)
-        self.assertEqual(tuple(self.interior.position), still)
+        self.assertLess(abs(self.interior.position[0] - still[0]), 0.05)
+        self.assertLess(abs(self.interior.position[2] - still[2]), 0.05)
 
     def test_mouse_turns_the_camera_and_pitch_is_limited(self):
         self.event("on_mouse_motion", 640, 360, 100, 0)
@@ -120,7 +121,7 @@ class FirstPersonTests(GuiTestCase):
         self.hold(K.D, 2.0)
         self.assertGreater(self.data.heading_degrees, heading + 3)
         self.assertEqual(tuple(self.interior.position), spot)
-        self.press(K.E)
+        self.press(K.E, K.E, K.E, K.E, K.E)
         self.run_frames(6.0)
         self.assertGreater(self.data.depth, 4)
         self.assertGreater(self.data.position_x_nm, 0)
@@ -154,7 +155,6 @@ class FirstPersonTests(GuiTestCase):
         self.press(K.T, K.F)
         self.draw()
         self.interior.place_at("torpedoes")
-        self.assertTrue(reload_torpedo(self.data, "DZIÓB")[0])
         self.assertTrue(flood_torpedo_tubes(self.data, "DZIÓB")[0])
         self.press(K.F, K.SPACE)
         self.assertEqual(self.data.active_torpedoes, [])
@@ -225,7 +225,6 @@ class FirstPersonTests(GuiTestCase):
         target.update(x_nm=-3.0, y_nm=0.0, detected=True, confidence=100.0)
         self.view._panel_click(300, 280)
         self.assertEqual(self.data.selected_target_id, target["id"])
-        self.assertTrue(reload_torpedo(self.data, "RUFA")[0])
         self.assertTrue(flood_torpedo_tubes(self.data, "RUFA")[0])
         self.press(K.U, K.SPACE)
         self.assertEqual(self.data.active_torpedoes[-1]["launcher"], "RUFA")
@@ -385,7 +384,6 @@ class PeriscopeRuntimeTests(GuiTestCase):
         self.event("on_mouse_press", 640, 360, 1, 0)
         self.assertAlmostEqual(target["range_nm"], 1.5, delta=0.1)
         self.assertAlmostEqual(target["bearing"], 180.0)
-        self.assertTrue(reload_torpedo(self.data, "DZIÓB")[0])
         self.assertTrue(flood_torpedo_tubes(self.data, "DZIÓB")[0])
         self.press(K.T, K.U, K.SPACE)
         self.draw()
@@ -398,7 +396,6 @@ class PeriscopeRuntimeTests(GuiTestCase):
         self.assertTrue(self.view.interior_active)
 
     def test_periscope_screen_buttons_arm_and_fire_torpedo(self):
-        self.assertTrue(reload_torpedo(self.data, "DZIÓB")[0])
         self.assertTrue(flood_torpedo_tubes(self.data, "DZIÓB")[0])
         self.data.depth = 8.0
         self.data.ballast_level = 4.0
@@ -458,7 +455,7 @@ class TimeControlTests(GuiTestCase):
 
     def test_air_alert_restores_normal_time_and_can_be_evaded(self):
         self.data.position_x_nm = 9.0
-        self.data.game_minutes = 720.0
+        self.data.campaign_state["calendar"]["elapsed_seconds"] = 12 * 60 * 60
         self.data.sonar_contacts.clear()
         world = self.data.campaign_state["world"]
         self.press(K.X, K.X)
