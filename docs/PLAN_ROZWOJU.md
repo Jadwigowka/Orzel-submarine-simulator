@@ -104,7 +104,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [x] Dodać niezależne rozkazy zmiany poziomu obu zbiorników oraz testy regresji.
 - [x] Dodać czasowe napełnianie i opróżnianie; rzeczywisty poziom podąża za nastawą z ograniczoną szybkością i bez przekraczania celu.
 - [ ] Rozdzielić zwykłe opróżnianie, szybkie zanurzanie i awaryjne przedmuchanie, po uzgodnieniu modelu technicznego.
-- [ ] Dodać stanowisko balastowe z czytelnym podglądem dziobu, rufy, średniego zanurzenia i trymu.
+- [x] Dodać interaktywne stanowisko balastowe z klikanymi przyciskami, nastawami dziobu/rufy oraz podglądem aktualnego i docelowego trymu.
 - [ ] Powiązać sterowanie z zasilaniem, hydrauliką, uszkodzeniami i przydziałem załogi.
 - [ ] Zweryfikować historyczne rozmieszczenie i pojemności zbiorników; do tego czasu parametry modelu pozostają jawną abstrakcją gry.
 
