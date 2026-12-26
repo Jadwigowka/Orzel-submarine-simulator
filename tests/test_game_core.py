@@ -217,11 +217,15 @@ class NavigationTests(unittest.TestCase):
         self.data.world_longitude = -20.0
         self.data.speed_level = 4
 
-        advance_navigation(self.data, 60, throttle_input=1)
+        # Testuje wyłącznie kinematykę napędu. Osobne testy mapy sprawdzają
+        # maskę lądu; tutaj nie pozwalamy jej blokować ruchu testowego.
+        with patch("game_core.is_sea", return_value=True):
+            advance_navigation(self.data, 60, throttle_input=1)
 
         self.assertLess(self.data.position_x_nm, 0.0)
         self.assertAlmostEqual(self.data.position_y_nm, 0.0)
         self.assertEqual(self.data.heading_degrees, 0.0)
+        self.assertGreater(self.data.world_longitude, -20.0 - 0.001)
 
     def test_turn_changes_heading(self):
         set_engine_state(self.data, True)
