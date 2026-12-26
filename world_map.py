@@ -280,7 +280,8 @@ _NAVIGABLE_CORRIDORS = (
     )),
     # Obejście północnego cypla Półwyspu Helskiego na otwarte wody Bałtyku.
     (0.65, (
-        (54.7396, 18.8594),
+        (54.5342, 18.6640),
+        (54.7200, 18.9000),
         (54.8500, 18.8590),
         (54.9000, 18.4000),
         (55.40625, 15.859375),
@@ -552,6 +553,7 @@ def sea_route(start, goal, _use_port_gates=True):
                 (55.239583, 13.109375),
             )
             hel_gates = (
+                (54.7200, 18.9000),
                 (54.8500, 18.8590),
                 (54.9000, 18.4000),
             )
