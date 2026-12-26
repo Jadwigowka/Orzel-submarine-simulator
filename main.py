@@ -1319,7 +1319,8 @@ class GameView(arcade.View):
         arcade.key.H: ("sonar_toggle", None), arcade.key.J: ("sonar_ping", None),
         arcade.key.T: ("target_next", None), arcade.key.U: ("tubes_arm", None),
         arcade.key.SPACE: ("torpedo_fire", None), arcade.key.C: ("gun_fire", None),
-        arcade.key.P: ("autopilot_toggle", None), arcade.key.KEY_0: ("telegraph", 0),
+        arcade.key.P: ("autopilot_toggle", None), arcade.key.Z: ("reverse_toggle", None),
+        arcade.key.KEY_0: ("telegraph", 0),
         arcade.key.Q: ("depth_step", -1), arcade.key.E: ("depth_step", 1),
     }
 
@@ -2327,7 +2328,7 @@ class GameView(arcade.View):
                     (70, 165, 165, int(100 + pulse * 130)), 2
                 )
                 name = f"F  /  OBSŁUGA: {station.name}"
-                if station.key == "periscope":
+                if station.key in ("periscope", "combat_periscope"):
                     state = data.interior_systems["periscope"]
                     name = ("F  /  PODNIEŚ PERYSKOP" if state != "PODNIESIONY"
                             else "P  /  WIDOK OPTYCZNY     F  /  SCHOWAJ")
