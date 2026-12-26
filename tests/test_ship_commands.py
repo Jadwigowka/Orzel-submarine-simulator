@@ -119,6 +119,15 @@ class ShipCommandTests(unittest.TestCase):
         self.assertEqual(self.data.ballast_forward_target, 100.0)
         self.assertEqual(self.data.ballast_aft_target, 0.0)
 
+    def test_ballast_hold_stops_both_tanks_at_current_levels(self):
+        self.data.ballast_forward = 18.0
+        self.data.ballast_aft = 42.0
+        self.data.ballast_forward_target = 30.0
+        self.data.ballast_aft_target = 60.0
+        execute(self.data, "ballast_hold")
+        self.assertEqual(self.data.ballast_forward_target, 18.0)
+        self.assertEqual(self.data.ballast_aft_target, 42.0)
+
     def test_both_ballast_targets_move_together(self):
         execute(self.data, "ballast_forward_step", 20)
         execute(self.data, "ballast_aft_step", 5)
