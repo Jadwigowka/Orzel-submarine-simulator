@@ -102,6 +102,25 @@ class LayoutTests(unittest.TestCase):
         self.assertLessEqual(z, -0.90 + 1e-6)
         self.assertTrue(layout.is_free(x, z, level=2))
 
+    def test_deck_pathfinder_routes_around_the_kiosk(self):
+        start = (0.60, 1.24)
+        goal = layout.STATION_BY_KEY["deck_hatch"].stand
+        route = layout.path_to(*start, layout.STATION_BY_KEY["deck_hatch"])
+        self.assertTrue(route)
+        current = start
+        for waypoint in route:
+            distance = math.dist(current, waypoint)
+            steps = max(1, math.ceil(distance / 0.04))
+            for index in range(1, steps + 1):
+                point = (
+                    current[0] + (waypoint[0] - current[0]) * index / steps,
+                    current[1] + (waypoint[1] - current[1]) * index / steps,
+                )
+                self.assertTrue(layout.is_free(*point, level=2), point)
+            current = waypoint
+        self.assertAlmostEqual(current[0], goal[0], delta=0.01)
+        self.assertAlmostEqual(current[1], goal[1], delta=0.01)
+
     def test_player_inside_an_obstacle_is_released(self):
         for solid in layout.FURNITURE:
             x, z = layout.nearest_free((solid.x0 + solid.x1) / 2, (solid.z0 + solid.z1) / 2, solid.level)
