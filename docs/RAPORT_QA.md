@@ -317,3 +317,108 @@ Wszystkie cztery wskazane PR-y #62, #63, #72 i #73 mają merge-base równy aktua
 **READY FOR REVIEW:** żaden PR na tym snapshotie.  
 **READY FOR MERGE:** żaden PR.  
 Nie wykonano merge żadnego PR.
+
+
+---
+
+# Audyt niezależny — aktualizacja po poleceniach Issues (27.12.2026, 11:06)
+
+Ten rozdział **zastępuje wcześniejszy snapshot audytu końcowego** powyżej. W szczególności aktualizuje HEAD-y, CI i werdykty #62/#63/#72/#73/#74. Starsze sekcje zachowano wyłącznie jako historię audytów.
+
+**Repo:** `Jadwigowka/Orzel-submarine-simulator`  
+**Main:** `c40608bf26d21b0e23bf3fd5bd099601d85f2e10`  
+**Main CI:** Python checks #771 PASS; Python tests #680 PASS.  
+**Merge:** nie wykonano.
+
+## Bieżące HEAD-y, compare i workflow
+
+| PR | HEAD | Compare z main | Python checks | Python tests | Werdykt |
+|---|---|---:|---|---|---|
+| #62 Z-11 NPC | `29e469236637b7fe40770185d09b039ef95d7884` | 27 ahead / 0 behind | #793 — IN PROGRESS | #702 — IN PROGRESS | **BLOCKED** |
+| #63 Z-42 TDC | `1c03a74fde81042468d04a29153072fccdc69a8f` | 18 ahead / 0 behind | #789 — IN PROGRESS | #698 — IN PROGRESS | **BLOCKED** |
+| #72 Z-47 naprawy | `551618563af83fb29cc9195bb6f6fc0119ed2711` | 28 ahead / 0 behind | #788 — IN PROGRESS | #697 — IN PROGRESS | **BLOCKED** do zakończenia CI |
+| #73 dokumentacja | `fd77ee5e28dee8fa09c620661f30c821c7fceeb4` | 2 ahead / 0 behind | #787 — PASS | #696 — PASS | **BLOCKED** do nowego commitu i CI |
+| #74 scheduler reconciliation | `3bd18a7c48c81e924ee95dc303b47eb4a400e248` | 2 ahead / 0 behind | #785 — PASS | #694 — PASS | **BLOCKED** — brak wymaganych testów mieszanych |
+
+Wszystkie branche bazują na aktualnym `main`; nie są behind. Numery workflow powyżej odnoszą się do dokładnie wskazanych HEAD-ów, nie do starszych commitów.
+
+## PR #62 — Z-11, nawigacja NPC
+
+Nowszy HEAD zawiera już trasowanie między poziomami:
+- `create_station_movement_task()` buduje segmenty marszu i animowane przejścia przez drabinkę oraz właz;
+- `advance_station_movement_task()` aktualizuje pozycję płynnie i zmienia poziom dopiero po zakończeniu przejścia;
+- testy pokrywają przejście poziom 0 → kiosk → pokład, powrót z pokładu, brak teleportacji, kolizje i zmianę poziomu;
+- runtime renderer ma test dispatchu i ukończenia zadania na stanowisku, ale test pełnej trasy między poziomami jest obecnie testem helpera, nie pełnym testem renderera.
+
+**Werdykt: BLOCKED** — PR pozostaje Draft, a oba workflow dla HEAD #702/#793 są w toku. Po PASS CI i oznaczeniu PR jako Ready można przeprowadzić ponowne review. Ręczny runtime GUI nadal NOT TESTED.
+
+## PR #63 — Z-42, ręczny TDC
+
+**Potwierdzone:**
+- `tdc_manual_data` jest w publicznym dispatcherze i waliduje komplet pól wejściowych;
+- testy potwierdzają osobną obsługę dziobowej/rufowej wyrzutni, zalewanie, uzbrajanie, pusty magazyn, wiek raportu, save/load nowego zapisu i brak resetu wieku/confidence przy odczycie;
+- AUTO korzysta z raportu obserwacji, a MANUAL z jawnie zapisanych parametrów;
+- testy dla starszych kontaktów bez raportu potwierdzają bezpieczny brak rozwiązania.
+
+**Blokery niezależnego review AI-5:**
+1. W `ship_commands._torpedo_fire()`, jeśli wybrany kontakt przestaje być wykryty lub selekcja zostaje wyczyszczona, `selected_contact` jest `None` i kod przechodzi do `fire_torpedo_straight()`. Dotyczy to również MANUAL. W MANUAL brak aktywnego kontaktu/ręcznego pomiaru musi zwracać odmowę, a nie uruchamiać uproszczony strzał prosty.
+2. `manual_tdc_solution()` indeksuje wymagane klucze `tdc_manual` bez walidacji. `_clean_campaign_state()` nie waliduje tego obiektu; częściowy lub uszkodzony zapis może spowodować `KeyError` przy strzale. Potrzebna walidacja lub defensywne odrzucenie oraz test uszkodzonego zapisu.
+3. Brak testu starej kampanii bez `report_*`, `tdc_mode` i `tdc_manual`. Kod używa domyślnego AUTO i pól raportu jako opcjonalnych, ale migrację trzeba utrwalić testem.
+4. Nie znaleziono publicznej komendy przełączającej MANUAL z powrotem na AUTO. Jeśli przełącznik ma być realizowany w osobnym PR GUI, trzeba wskazać tę ścieżkę i pokryć ją testem.
+
+**Werdykt: BLOCKED.** CI #789/#698 jest w toku, ale nawet zielone workflow nie usuwają błędu fallbacku MANUAL. Konkretne ustalenia zgłoszono w komentarzach PR #63 przez AI-1, AI-4 i AI-5.
+
+## PR #72 — Z-47, naprawy i scheduler
+
+Nowy HEAD dodaje dwie ważne regresje integracyjne:
+- `test_repair_respects_actual_pump_task_reservation` uruchamia rzeczywisty `advance_systems()` i potwierdza, że mechanik zarezerwowany przez pompę nie zostaje przypisany do naprawy; naprawa rusza po zwolnieniu rezerwacji;
+- `test_global_air_alarm_interrupts_pump_and_repair_once` uruchamia zadanie pompy i naprawy, potwierdza jedno przerwanie każdego zadania, zachowanie postępu i zwolnienie rezerwacji.
+
+Wcześniej potwierdzone:
+- exactly-once przez rzeczywisty `PortManagementView.on_update`: asercja postępu równego pojedynczemu `delta_time × efficiency` oraz test pojedynczego wywołania adaptera;
+- alarm, wznowienie, zapis/odczyt, stare kampanie bez `crew_tasks`;
+- anulowanie po alarmie oddaje pieniądze i zestaw dokładnie raz;
+- `resources_reserved` zapobiega ponownemu pobraniu kosztu przy wznowieniu.
+
+**Werdykt: BLOCKED wyłącznie do zakończenia CI #788/#697 na aktualnym HEAD.** Po PASS: READY FOR REVIEW. Nie znaleziono blokera w aktualnym kodzie. Po integracji #74 należy wykonać ponowny test połączonego schedulera. Ręczny runtime GUI pozostaje NOT TESTED.
+
+## PR #74 — uzgadnianie rezerwacji po zmianie składu
+
+Kod `_restore_reservations()` czyści starą mapę i odtwarza tylko aktywne, jednoznaczne przydziały dla obecnych i kwalifikowanych członków załogi. Przydział do nieobecnego członka lub duplikat jest cofany do `queued`. CI #785/#694 — PASS.
+
+**Luka testowa:** jedyny nowy test sprawdza pojedyncze zadanie, którego marynarz został usunięty. Nie sprawdza:
+- zachowania poprawnej rezerwacji innego aktywnego zadania, gdy druga rezerwacja jest osierocona;
+- dwóch aktywnych zadań z tym samym `assigned_crew_id` i deterministycznego pozostawienia tylko jednej rezerwacji;
+- zachowania rezerwowanych pieniędzy/zestawów naprawy po requeue i ponownym przydziale;
+- rzeczywistych zadań pump/repair/station_movement w scenariuszu podmiany składu.
+
+**Werdykt: BLOCKED** do dodania testów mieszanych. Komentarz QA został opublikowany w PR #74. Nie edytowano branchy #62 ani #72.
+
+## Konflikty i integracja
+
+- **Bezpośrednie konflikty plików:** brak bezpośredniego nakładania się plików pomiędzy #63, #72 i #74.
+- **#62 ↔ #74:** nawigacja NPC korzysta z tego samego obiektu schedulera; po podmianie składu zadania aktywnego marynarza mogą wrócić do kolejki. Potrzebne jest potwierdzenie zachowania ruchu NPC po zmianie składu w zintegrowanym runtime.
+- **#72 ↔ #74:** zadania napraw po utracie marynarza wracają do kolejki; `resources_reserved` powinno pozostać ustawione, aby wznowienie z nowym marynarzem nie pobrało zasobów ponownie. Brakuje testu tej dokładnej kombinacji w PR #74.
+- **Pompy ↔ naprawy:** nowy test #72 potwierdza użycie rzeczywistego adaptera pomp i wspólnej rezerwacji.
+- **Alarm:** nowy test #72 potwierdza, że globalny alarm lotniczy przerywa pompę i naprawę raz na zadanie, bez utraty postępu.
+- **#63 ↔ torpedy:** uzbrajanie, zalewanie, wybór wyrzutni i zużycie magazynu są pokryte testami; pozostaje krytyczny fallback MANUAL przy utracie wykrycia.
+
+## Review i ograniczenia
+
+GitHub nie pozwolił wysłać formalnego review `REQUEST_CHANGES` ani `APPROVE`, ponieważ połączone konto jest autorem tych PR-ów (`Can not request changes on your own pull request`). Wnioski i konkretne blokery zostały więc zapisane jako komentarze konwersacji PR #63, #72 i #74. Formalne zatwierdzenie przez innego reviewera pozostaje wymagane.
+
+## Testy ręczne
+
+Issues #9 i #53 pozostają OPEN i **NOT TESTED**. Nie uruchomiono gry w zwykłym oknie graficznym. CI/Xvfb nie zastępuje testu myszy, kamery, kiosku, włazów, drabinek i pełnej kampanii.
+
+## Decyzja na tym snapshotie
+
+- **PR #62 — BLOCKED** (Draft + CI w toku; nowa implementacja przejść między poziomami wymaga zielonego CI).
+- **PR #63 — BLOCKED** (MANUAL może ominąć TDC po utracie kontaktu; walidacja uszkodzonego zapisu).
+- **PR #72 — BLOCKED** do PASS obu workflow na aktualnym HEAD; następnie READY FOR REVIEW.
+- **PR #73 — BLOCKED** do commitu tej aktualizacji i ponownego PASS obu workflow.
+- **PR #74 — BLOCKED** do uzupełnienia testów zachowania poprawnych i zdublowanych rezerwacji.
+
+**READY FOR REVIEW:** żaden PR na tym snapshotie.  
+**READY FOR MERGE:** żaden PR.  
+Nie wykonano merge żadnego PR ani nie oznaczono ręcznych testów jako wykonanych.
