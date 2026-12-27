@@ -185,7 +185,7 @@ def schedule_field_repair(data):
             key=lambda key: damage[key]["integrity"],
         )
         return _enqueue_repair(
-            data, HULL_REPAIR_TASK_TYPE, target, ("mechanika",),
+            data, HULL_REPAIR_TASK_TYPE, "kadłub", ("mechanika",),
             HULL_REPAIR_DURATION_SECONDS,
             {"repair_kind": "hull", "compartment": target, "restored": 10.0,
              "flooding_reduction": 20.0},
