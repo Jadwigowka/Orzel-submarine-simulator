@@ -23,6 +23,21 @@ def advance_crew_walkers(walkers, delta_time, left=-9.0, right=9.0, blocked_x=No
             x, direction = right, -1
         elif x <= left:
             x, direction = left, 1
+        z = float(walker.get("z", 0.0))
+        level = int(walker.get("level", 0))
+        for other_index, other in enumerate(walkers):
+            if other_index == index or int(other.get("level", 0)) != level:
+                continue
+            other_x = float(other.get("x", left))
+            other_z = float(other.get("z", 0.0))
+            before = math.hypot(x - other_x, z - other_z)
+            after = math.hypot((x + (-2 * direction * speed * delta_time)) - other_x, z - other_z)
+            if before < 0.52 and before < after:
+                direction = -direction
+                x = float(walker.get("x", left)) + direction * speed * delta_time
+                if math.hypot(x - other_x, z - other_z) < 0.52:
+                    x = float(walker.get("x", left))
+                break
         walker["x"] = x
         walker["direction"] = direction
         walker["walk_phase"] = (
@@ -155,7 +170,7 @@ def create_station_movement_task(walkers, station, reserved_indices=None):
     }
 
 
-def advance_station_movement_task(walkers, task, delta_time):
+def advance_station_movement_task(walkers, task, delta_time, other_walkers=None):
     """Prowadzi marynarza po trasie; True oznacza osiągnięcie stanowiska."""
     if not math.isfinite(delta_time) or delta_time < 0:
         raise ValueError("Czas ruchu załogi musi być skończony i nieujemny.")
@@ -193,8 +208,22 @@ def advance_station_movement_task(walkers, task, delta_time):
             waypoint_index += 1
             continue
         step = min(distance, remaining)
-        walker["x"] = x + dx / distance * step
-        walker["z"] = z + dz / distance * step
+        next_x = x + dx / distance * step
+        next_z = z + dz / distance * step
+        blocked = False
+        for other_index, other in enumerate(other_walkers or ()):
+            if other_index == index or int(other.get("level", 0)) != int(task.get("level", 0)):
+                continue
+            other_x = float(other.get("x", next_x))
+            other_z = float(other.get("z", next_z))
+            current_distance = math.hypot(x - other_x, z - other_z)
+            next_distance = math.hypot(next_x - other_x, next_z - other_z)
+            if next_distance < 0.52 and next_distance < current_distance - 1e-6:
+                blocked = True
+                break
+        if blocked:
+            break
+        walker["x"], walker["z"] = next_x, next_z
         walker["direction"] = 1 if dx >= 0 else -1
         walker["walk_phase"] = (
             float(walker.get("walk_phase", 0.0)) + step * 3.2
