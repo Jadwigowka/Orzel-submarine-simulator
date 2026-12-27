@@ -183,6 +183,23 @@ class CampaignManagementTests(unittest.TestCase):
 
         self.assertEqual(data.campaign_state["maintenance"]["Silniki diesla"], 85.0)
 
+    def test_port_update_advances_repair_once_per_frame(self):
+        from pump_system import get_crew_task_scheduler
+
+        data = self.make_game()
+        data.campaign_state["maintenance"]["Silniki diesla"] = 50.0
+        self.assertTrue(repair_system(data, "Silniki diesla")[0])
+        view = PortManagementView.__new__(PortManagementView)
+        view.data = data
+        view.hover_target = None
+        view.hover_amounts = {}
+
+        view.on_update(10.0)
+
+        task = get_crew_task_scheduler(data).list_tasks(states=("running",))[0]
+        # Skill 100, health 100, fatigue 0 => efficiency 1.5; jeden tick = 15 s.
+        self.assertAlmostEqual(task["progress"], 15.0)
+
     def test_hydraulics_are_available_in_workshop_repairs(self):
         data = self.make_game()
         self.assertIn("Hydraulika", data.campaign_state["maintenance"])
