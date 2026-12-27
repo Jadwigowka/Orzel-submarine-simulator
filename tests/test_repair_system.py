@@ -1,8 +1,8 @@
 import unittest
 
-from campaign_management import ensure_campaign_data, field_repair, repair_system
+from campaign_management import advance_crew, ensure_campaign_data, field_repair, repair_system
 from damage_model import ensure_damage_state
-from game_core import GameData, advance_systems
+from game_core import GameData
 from pump_system import get_crew_task_scheduler
 from repair_system import advance_repair_tasks, cancel_repair_task
 from save_system import from_dict, to_dict
@@ -42,7 +42,7 @@ class RepairCrewIntegrationTests(unittest.TestCase):
         self.assertEqual(data.money, before_money)
         self.assertEqual(ensure_inventory(data)["zestawy naprawcze"], before_kits)
 
-        advance_systems(data, 60.0)
+        advance_crew(data, 60.0)
 
         self.assertEqual(data.campaign_state["maintenance"]["Silniki diesla"], 85.0)
         self.assertEqual(data.money, before_money - 420)
@@ -63,7 +63,7 @@ class RepairCrewIntegrationTests(unittest.TestCase):
         before_kits = ensure_inventory(data)["zestawy naprawcze"]
 
         self.assertTrue(repair_system(data, "Silniki diesla")[0])
-        advance_systems(data, 120.0)
+        advance_crew(data, 120.0)
 
         task = get_crew_task_scheduler(data).list_tasks(states=("queued",))[0]
         self.assertEqual(task["required_specialties"], ["mechanika"])
@@ -80,14 +80,14 @@ class RepairCrewIntegrationTests(unittest.TestCase):
         data.campaign_state["maintenance"]["Silniki diesla"] = 50.0
 
         self.assertTrue(repair_system(data, "Silniki diesla")[0])
-        advance_systems(data, 20.0)
+        advance_crew(data, 20.0)
         task = get_crew_task_scheduler(data).list_tasks(states=("queued",))[0]
         self.assertEqual(task["state"], "queued")
         self.assertEqual(get_crew_task_scheduler(data).reservations, {})
 
         member["health"] = 100
         member["fatigue"] = 0
-        advance_systems(data, 60.0)
+        advance_crew(data, 60.0)
         self.assertEqual(data.campaign_state["maintenance"]["Silniki diesla"], 85.0)
 
     def test_skill_changes_repair_progress_rate(self):
@@ -113,12 +113,12 @@ class RepairCrewIntegrationTests(unittest.TestCase):
         repair_system(data, "Silniki diesla")
         scheduler = get_crew_task_scheduler(data)
 
-        advance_systems(data, 10.0)
+        advance_crew(data, 10.0)
         task_id = scheduler.list_tasks(states=("running",))[0]["task_id"]
         progress_before_alarm = scheduler.get_task(task_id)["progress"]
 
         data.campaign_state["world"] = {"air_alert": 30}
-        advance_systems(data, 10.0)
+        advance_crew(data, 10.0)
         paused = scheduler.get_task(task_id)
         self.assertEqual(paused["state"], "paused")
         self.assertEqual(paused["interrupt_reason"], "alarm")
@@ -126,7 +126,7 @@ class RepairCrewIntegrationTests(unittest.TestCase):
         self.assertEqual(scheduler.reservations, {})
 
         data.campaign_state["world"]["air_alert"] = 0
-        advance_systems(data, 40.0)
+        advance_crew(data, 40.0)
         self.assertEqual(scheduler.get_task(task_id)["state"], "completed")
         self.assertEqual(data.campaign_state["maintenance"]["Silniki diesla"], 85.0)
 
@@ -142,7 +142,7 @@ class RepairCrewIntegrationTests(unittest.TestCase):
         scheduler.start("pump-test")
 
         repair_system(data, "Silniki diesla")
-        advance_systems(data, 10.0)
+        advance_crew(data, 10.0)
         repair_task = next(
             task for task in scheduler.list_tasks()
             if task["task_type"] == "repair"
@@ -151,14 +151,14 @@ class RepairCrewIntegrationTests(unittest.TestCase):
         self.assertEqual(scheduler.reservations, {"mechanic": "pump-test"})
 
         scheduler.complete("pump-test")
-        advance_systems(data, 60.0)
+        advance_crew(data, 60.0)
         self.assertEqual(data.campaign_state["maintenance"]["Silniki diesla"], 85.0)
 
     def test_alarm_interruption_and_progress_survive_save_load(self):
         data = self.make_data()
         data.campaign_state["maintenance"]["Silniki diesla"] = 50.0
         repair_system(data, "Silniki diesla")
-        advance_systems(data, 10.0)
+        advance_crew(data, 10.0)
         scheduler = get_crew_task_scheduler(data)
         task_id = scheduler.list_tasks(states=("running",))[0]["task_id"]
         progress = scheduler.get_task(task_id)["progress"]
@@ -196,7 +196,7 @@ class RepairCrewIntegrationTests(unittest.TestCase):
         before_money = data.money
         before_kits = ensure_inventory(data)["zestawy naprawcze"]
         repair_system(data, "Silniki diesla")
-        advance_systems(data, 1.0)
+        advance_crew(data, 1.0)
         scheduler = get_crew_task_scheduler(data)
         task = scheduler.list_tasks(states=("running",))[0]
 
