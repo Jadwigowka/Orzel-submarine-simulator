@@ -13,8 +13,10 @@ import interior_layout as layout
 from interior_projection import project_world_point
 import ship_commands
 from ship_models import Mesh
-from crew_movement import (advance_crew_walkers, create_torpedo_reload_task,
-                           advance_torpedo_reload_task)
+from crew_movement import (
+    advance_crew_walkers, create_torpedo_reload_task, advance_torpedo_reload_task,
+    create_station_movement_task, advance_station_movement_task,
+)
 from crew_task_scheduler import CrewTaskError, CrewTaskScheduler
 from pump_system import get_crew_task_scheduler, save_crew_task_scheduler
 from ship_inventory import ensure_inventory
@@ -530,12 +532,14 @@ class SubmarineInteriorRenderer:
                 "name": member.get("name", f"Marynarz {index + 1}"),
                 "x": -12.0 + index * 3.3,
                 "z": -0.26 if index % 2 else 0.26,
+                "level": 0,
                 "direction": 1 if index % 2 == 0 else -1,
                 "speed": 0.42 + (index % 3) * 0.09,
                 "walk_phase": index * 0.7,
             })
             self.crew_walker_by_id[crew_id] = index
         self._restore_torpedo_reload_task()
+        self._restore_station_movement_tasks()
         self.crew_geometries = {}
         self.deck_gun_geometry = None
         self.deck_gun_state = None
@@ -647,6 +651,38 @@ class SubmarineInteriorRenderer:
             return
         save_crew_task_scheduler(self.game_data, self.crew_scheduler)
 
+    def _restore_station_movement_tasks(self):
+        """Przywraca marsz i zajęte stanowiska po wczytaniu kampanii."""
+        for scheduled in self.crew_scheduler.list_tasks():
+            if scheduled["task_type"] != "station_movement":
+                continue
+            metadata = scheduled.get("metadata", {})
+            if metadata.get("occupying") and scheduled["state"] == "completed":
+                crew_id = metadata.get("occupant_crew_id")
+                walker_index = self.crew_walker_by_id.get(crew_id)
+                station_key = metadata.get("station_key")
+                station = layout.STATION_BY_KEY.get(station_key)
+                if walker_index is None or station is None:
+                    continue
+                walker = self.crew_walkers[walker_index]
+                position = metadata.get("position", station.stand)
+                walker["x"], walker["z"] = float(position[0]), float(position[1])
+                walker["level"] = station.level
+                walker["station_key"] = station_key
+                continue
+            if scheduled["state"] not in ("assigned", "running"):
+                continue
+            crew_id = metadata.get("crew_id", scheduled.get("assigned_crew_id"))
+            walker_index = self.crew_walker_by_id.get(crew_id)
+            position = metadata.get("position")
+            if (walker_index is None or not isinstance(position, (list, tuple))
+                    or len(position) != 2):
+                continue
+            walker = self.crew_walkers[walker_index]
+            walker["x"], walker["z"] = float(position[0]), float(position[1])
+            movement = metadata.get("movement", {})
+            walker["level"] = int(movement.get("level", 0)) if isinstance(movement, dict) else 0
+
     def _restore_torpedo_reload_task(self):
         active = self.crew_scheduler.list_tasks(states=("assigned", "running"))
         for scheduled in active:
@@ -677,6 +713,120 @@ class SubmarineInteriorRenderer:
                 "scheduler_task_id": scheduled["task_id"],
             }
             break
+        self._save_crew_scheduler()
+
+    def queue_crew_to_station(self, station_key):
+        """Umieszcza żądanie dojścia marynarza do stanowiska w schedulerze."""
+        if station_key not in layout.STATION_BY_KEY:
+            return None
+        task_number = len(self.crew_scheduler.tasks) + 1
+        task_id = f"station-move-{station_key}-{task_number}"
+        while task_id in self.crew_scheduler.tasks:
+            task_number += 1
+            task_id = f"station-move-{station_key}-{task_number}"
+        self.crew_scheduler.add_task(
+            task_id, "station_movement", station_key,
+            metadata={"station_key": station_key},
+        )
+        self._save_crew_scheduler()
+        return task_id
+
+    def _reserved_crew_walker_indices(self):
+        """Indeksy marynarzy zajętych zadaniem lub stojących przy stanowisku."""
+        reserved = {
+            self.crew_walker_by_id[crew_id]
+            for crew_id in self.crew_scheduler.reservations
+            if crew_id in self.crew_walker_by_id
+        }
+        reserved.update(
+            index for index, walker in enumerate(self.crew_walkers)
+            if walker.get("station_key")
+        )
+        return reserved
+
+    def _update_crew_station_tasks(self, delta_time):
+        """Przydziela i prowadzi ruch NPC; scheduler rezerwuje marynarza i stanowisko."""
+        occupied = {}
+        for scheduled in self.crew_scheduler.tasks.values():
+            metadata = scheduled.get("metadata", {})
+            if scheduled.get("task_type") == "station_movement":
+                key = metadata.get("station_key", scheduled.get("target"))
+                if key and (scheduled.get("state") in ("assigned", "running")
+                            or metadata.get("occupying")):
+                    occupied[key] = metadata.get(
+                        "occupant_crew_id", metadata.get("crew_id")
+                    )
+
+        for scheduled in self.crew_scheduler.list_tasks(states=("queued",)):
+            if scheduled["task_type"] != "station_movement":
+                continue
+            metadata = scheduled.get("metadata", {})
+            station_key = metadata.get("station_key", scheduled["target"])
+            station = layout.STATION_BY_KEY.get(station_key)
+            if station is None or station_key in occupied:
+                continue
+            reserved_indices = {
+                self.crew_walker_by_id[crew_id]
+                for crew_id in self.crew_scheduler.reservations
+                if crew_id in self.crew_walker_by_id
+            }
+            movement = create_station_movement_task(
+                self.crew_walkers, station, reserved_indices=reserved_indices
+            )
+            if movement is None:
+                continue
+            walker_index = movement["walker_index"]
+            walker = self.crew_walkers[walker_index]
+            crew_id = walker.get("crew_id")
+            if crew_id not in self.crew_scheduler.crew:
+                continue
+            try:
+                self.crew_scheduler.assign(scheduled["task_id"], crew_id)
+                self.crew_scheduler.start(scheduled["task_id"])
+            except CrewTaskError:
+                continue
+            for previous in self.crew_scheduler.tasks.values():
+                previous_metadata = previous.get("metadata", {})
+                if (previous.get("task_type") == "station_movement"
+                        and previous_metadata.get("occupying")
+                        and previous_metadata.get("occupant_crew_id") == crew_id):
+                    previous_metadata["occupying"] = False
+            current = self.crew_scheduler.tasks[scheduled["task_id"]]
+            walker.pop("station_key", None)
+            current["metadata"].update({
+                "station_key": station_key,
+                "crew_id": crew_id,
+                "movement": movement,
+            })
+            occupied[station_key] = crew_id
+
+        for scheduled in self.crew_scheduler.list_tasks(states=("running",)):
+            if scheduled["task_type"] != "station_movement":
+                continue
+            metadata = self.crew_scheduler.tasks[scheduled["task_id"]]["metadata"]
+            movement = metadata.get("movement")
+            crew_id = metadata.get("crew_id")
+            walker_index = self.crew_walker_by_id.get(crew_id)
+            if (not isinstance(movement, dict) or walker_index is None
+                    or not 0 <= walker_index < len(self.crew_walkers)):
+                self.crew_scheduler.cancel(scheduled["task_id"])
+                continue
+            completed = advance_station_movement_task(
+                self.crew_walkers, movement, delta_time,
+                other_walkers=self.crew_walkers,
+            )
+            walker = self.crew_walkers[walker_index]
+            metadata["position"] = [walker["x"], walker["z"]]
+            if completed:
+                self.crew_scheduler.complete(scheduled["task_id"])
+                metadata["occupying"] = True
+                metadata["occupant_crew_id"] = crew_id
+                self.crew_walkers[walker_index]["station_key"] = metadata["station_key"]
+                self._say(
+                    f"{self.crew_walkers[walker_index]['name']} zajmuje stanowisko "
+                    f"{layout.STATION_BY_KEY[metadata['station_key']].name}.",
+                    4.0,
+                )
         self._save_crew_scheduler()
 
     def start_torpedo_reload(self, side):
@@ -958,11 +1108,8 @@ class SubmarineInteriorRenderer:
         if self.message_timer > 0:
             self.message_timer = max(0.0, self.message_timer - delta_time)
         self.deck_gun_recoil = max(0.0, self.deck_gun_recoil - delta_time * 2.8)
-        reserved_crew = {
-            self.crew_walker_by_id[crew_id]
-            for crew_id in self.crew_scheduler.reservations
-            if crew_id in self.crew_walker_by_id
-        }
+        self._update_crew_station_tasks(delta_time)
+        reserved_crew = self._reserved_crew_walker_indices()
         advance_crew_walkers(
             self.crew_walkers, delta_time, -13.2, 13.2,
             blocked_x=self.position[0] if self.level == 0 else None,

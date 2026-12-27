@@ -71,3 +71,69 @@ class TorpedoReloadCrewTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StationNavigationTests(unittest.TestCase):
+    def setUp(self):
+        from interior_layout import STATION_BY_KEY
+        self.station = STATION_BY_KEY["deck_gun"]
+        self.walkers = [
+            {"name": "Marynarz A", "x": -8.0, "z": 0.0, "level": 2},
+            {"name": "Marynarz B", "x": 7.0, "z": 1.0, "level": 2},
+        ]
+
+    def test_station_task_uses_nearest_unreserved_sailor(self):
+        from crew_movement import create_station_movement_task
+        task = create_station_movement_task(
+            self.walkers, self.station, reserved_indices={1}
+        )
+        self.assertIsNotNone(task)
+        self.assertEqual(task["walker_index"], 0)
+        self.assertEqual(task["station_key"], "deck_gun")
+
+    def test_station_task_returns_none_when_all_sailors_are_reserved(self):
+        from crew_movement import create_station_movement_task
+        self.assertIsNone(create_station_movement_task(
+            self.walkers, self.station, reserved_indices={0, 1}
+        ))
+
+    def test_station_task_ignores_sailors_on_other_levels(self):
+        from crew_movement import create_station_movement_task
+        self.walkers[0]["level"] = 0
+        self.walkers[1]["level"] = 1
+        self.assertIsNone(create_station_movement_task(self.walkers, self.station))
+
+    def test_sailor_reaches_deck_station_without_crossing_obstacles(self):
+        from crew_movement import (
+            advance_station_movement_task,
+            create_station_movement_task,
+        )
+        from interior_layout import is_free
+        task = create_station_movement_task(self.walkers, self.station)
+        self.assertIsNotNone(task)
+        completed = False
+        for _ in range(5000):
+            completed = advance_station_movement_task(
+                self.walkers, task, 0.05
+            )
+            self.assertTrue(is_free(
+                self.walkers[task["walker_index"]]["x"],
+                self.walkers[task["walker_index"]]["z"],
+                level=2,
+            ))
+            if completed:
+                break
+        self.assertTrue(completed)
+        walker = self.walkers[task["walker_index"]]
+        self.assertAlmostEqual(walker["x"], self.station.stand[0])
+        self.assertAlmostEqual(walker["z"], self.station.stand[1])
+        self.assertEqual(task["phase"], "complete")
+
+    def test_station_task_rejects_negative_delta(self):
+        from crew_movement import (
+            advance_station_movement_task,
+            create_station_movement_task,
+        )
+        task = create_station_movement_task(self.walkers, self.station)
+        with self.assertRaises(ValueError):
+            advance_station_movement_task(self.walkers, task, -0.1)
