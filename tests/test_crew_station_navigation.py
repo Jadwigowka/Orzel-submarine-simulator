@@ -190,6 +190,13 @@ class StationNavigationRegressionTests(unittest.TestCase):
         self.assertAlmostEqual(walker["x"], station.stand[0], places=6)
         self.assertAlmostEqual(walker["z"], station.stand[1], places=6)
         self.assertTrue(layout.is_free(walker["x"], walker["z"], level=0))
+        self.assertEqual(renderer._reserved_crew_walker_indices(), {0})
+        before = (walker["x"], walker["z"])
+        advance_crew_walkers(
+            renderer.crew_walkers, 1.0,
+            reserved_indices=renderer._reserved_crew_walker_indices(),
+        )
+        self.assertEqual((walker["x"], walker["z"]), before)
 
     def test_runtime_keeps_a_station_reserved_after_arrival(self):
         renderer = self._runtime_renderer()
