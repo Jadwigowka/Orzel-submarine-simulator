@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from campaign_management import advance_crew, ensure_campaign_data, field_repair, repair_system
 from damage_model import ensure_damage_state
