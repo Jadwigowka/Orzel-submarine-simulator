@@ -89,6 +89,9 @@ class CrewTaskScheduler:
 
     def _restore_reservations(self):
         """Odtwarza tylko poprawne, jednoznaczne przydziały."""
+        # Reconciliation can run after the crew roster changes, not only on load.
+        # Clear old entries first so removed crew members cannot remain reserved.
+        self.reservations.clear()
         for task in self.tasks.values():
             crew_id = task.get("assigned_crew_id")
             if task["state"] not in ACTIVE_STATES:
