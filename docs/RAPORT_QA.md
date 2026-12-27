@@ -871,3 +871,62 @@ Wszystkie porównania używają tego samego base i merge-base: `c40608bf26d21b0e
 - **#73 — BLOCKED do czasu PASS obu workflow na nowym HEAD dokumentacji.**
 
 **READY FOR MERGE: 0.** Nie wykonano merge, nie zmieniono branchy pracowników i nie zamknięto Issues wymagających testu GUI.
+
+
+---
+
+# Niezależne przeglądy AI-5 — uzupełnienie 27.12.2026, 12:45 CET
+
+To uzupełnienie zastępuje wcześniejsze werdykty #63 i #72 w poprzednim snapshotcie raportu. Przeglądy wykonano na dokładnych SHA wskazanych poniżej. GitHub nie pozwolił na REQUEST_CHANGES/APPROVE, ponieważ konto audytujące jest autorem tych PR; opublikowano formalne review typu COMMENT. Nie są to approvals.
+
+## PR #63 — TDC ręczny
+
+- HEAD: `89f2865e6bdc8cbc81575503ee0d9439401a60ef`; compare: 28 ahead / 0 behind.
+- CI: Python checks #52108652353 PASS; Python tests #52108652377 PASS.
+- Review AI-5: COMMENTED, review #6521334096.
+- Potwierdzono: MANUAL blokuje strzał po utracie wykrycia/selekcji; brak przejścia do strzału prostego; `fire_torpedo()` dodatkowo wymaga aktywnego wykrytego celu. AUTO korzysta z raportu obserwacji, a helper rozwiązania nie czyta ukrytego kursu/prędkości/pozycji celu. Odczyt raportu nie resetuje wieku; testy obejmują starzenie, sanitację i starsze zapisy.
+- **Blocker 1:** brak dostępnej ścieżki MANUAL → AUTO. Jedyną komendą TDC jest `tdc_manual_data`, która ustawia MANUAL; nie ma komendy/akcji powrotu do AUTO. Po wejściu w MANUAL tryb pozostaje aktywny.
+- **Blocker 2:** `torpedo_tdc._finite()` akceptuje bool przez `float(True/False)`; setter może zapisać bool jako prawidłowe liczby, omijając walidację typu. Sanitizer nie naprawia tego, ponieważ bool jest już zamieniony na float.
+- **Werdykt: BLOCKED** do jawnego powrotu MANUAL → AUTO i odrzucania bool w walidatorze wraz z testami. Test GUI/runtime: NOT TESTED.
+
+## PR #72 — naprawy i wspólny scheduler
+
+- HEAD: `2935c79f9948ae4a2cc36a9871df8c728021a8f4`; compare: 29 ahead / 0 behind.
+- CI: Python checks #52105230997 PASS; Python tests #52105230925 PASS.
+- Review AI-5: COMMENTED, review #6521330097.
+- Potwierdzono testy exactly-once portu, alarmu lotniczego, pauzy/wznowienia, rezerwacji pompy istniejącej przed naprawą, zwrotu zasobów po anulowaniu, save/load i migracji starszych kampanii.
+- **Blocker:** odwrócona kolejność przydziału nie jest obsłużona. `advance_crew()` uruchamia `advance_repair_tasks()` przed `advance_systems()` w pętli rejsu. Jeśli jedyny mechanik rozpocznie naprawę, a dopiero potem pojawi się zalanie, później utworzone zadanie pompy (priorytet 80) nie może przejąć marynarza zarezerwowanego przez naprawę (priorytet 60). Scheduler nie wykonuje preempcji. Obecny test sprawdza tylko sytuację odwrotną — pompa rezerwuje mechanika przed zleceniem naprawy.
+- **Werdykt: BLOCKED** do obsługi priorytetu krytycznej pompy oraz testu regresyjnego naprawa → nowe zalanie → pompa przejmuje mechanika; naprawa zachowuje postęp i zasoby. Test GUI/runtime: NOT TESTED.
+
+## PR #62 — nawigacja NPC
+
+- HEAD: `31a5078b8de587b8328bd681be46d09cde522ee0`; compare: 28 ahead / 0 behind; CI PASS/PASS.
+- Kontrola AI-5 wykazała błąd w `advance_station_movement_task()`: `delta_time` jest przekazywany do `_advance_station_walk_segment()` jako dystans zamiast przeliczenia przez `task["speed"]`. Ruch poziomy ma zatem efektywnie 1 jednostkę/s niezależnie od prędkości zapisanej w zadaniu.
+- Menedżer zlecił AI-2 poprawę wyłącznie na branchu PR #62 i test proporcjonalności prędkości. AI-5 nie modyfikował tego brancha.
+- **Werdykt: BLOCKED** do poprawki i regresji; formalne review nadal 0. Test GUI/runtime: NOT TESTED.
+
+## PR #74 — uzgadnianie rezerwacji schedulera
+
+- HEAD: `3bd18a7c48c81e924ee95dc303b47eb4a400e248`; compare: 2 ahead / 0 behind; CI PASS/PASS.
+- Formalne review AI-3: COMMENTED, review #6521313216; wynik BLOCKED.
+- Kod czyszczenia i odtwarzania rezerwacji jest logicznie uzasadniony, ale nadal brakuje regresji mieszanych rezerwacji, konfliktu dwóch aktywnych zadań jednego marynarza i zmiany składu podczas aktywnych napraw/pomp.
+- **Werdykt: BLOCKED** do testów wskazanych w review AI-3 i niezależnej akceptacji.
+
+## PR #73 — status dokumentacji
+
+- Poprzedni HEAD: `a00ef5fc6d83bda3d1e6ff5ef2d6bfaa90ffbeaa`; compare 8 ahead / 0 behind.
+- CI na tym SHA było IN PROGRESS; nie przypisuj tych wyników kolejnemu commitowi.
+- Po niniejszej aktualizacji wymagane jest nowe CI na końcowym HEAD.
+- Formalne review dokumentacji: wymagane.
+
+## Zbiorcza decyzja QA
+
+| PR | Werdykt po niezależnej kontroli |
+|---|---|
+| #62 | BLOCKED — błąd prędkości ruchu NPC |
+| #63 | BLOCKED — brak MANUAL → AUTO i bool w walidacji TDC |
+| #72 | BLOCKED — brak preempcji naprawy przez krytyczną pompę |
+| #74 | BLOCKED — brakujące testy mieszanych rezerwacji |
+| #73 | BLOCKED do PASS/PASS na nowym HEAD i niezależnego review |
+
+**READY FOR MERGE: 0.** Żadnego PR nie scalono. Issues #9/#53 nadal wymagają ręcznego testu GUI.
