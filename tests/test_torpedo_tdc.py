@@ -348,5 +348,62 @@ class TorpedoTdcIntegrationTests(unittest.TestCase):
         self.assertIn("speed_knots", message)
         self.assertNotIn("tdc_manual", data.campaign_state)
 
+    def test_manual_fire_refuses_when_selected_contact_loses_detection(self):
+        data = self.make_data()
+        execute(data, "tdc_manual_data", {
+            "bearing_degrees": 0.0, "range_nm": 4.0,
+            "course_degrees": 0.0, "speed_knots": 0.0,
+        })
+        self.assertTrue(execute(data, "tubes_flood_forward")[0])
+        self.assertTrue(execute(data, "tubes_arm")[0])
+        data.sonar_contacts[0]["detected"] = False
+
+        success, message = execute(data, "torpedo_fire_forward")
+        self.assertFalse(success)
+        self.assertIn("MANUAL", message)
+        self.assertEqual(data.active_torpedoes, [])
+        self.assertEqual(data.torpedos_in_magazine, 20)
+
+    def test_manual_fire_refuses_when_target_selection_is_cleared(self):
+        data = self.make_data()
+        execute(data, "tdc_manual_data", {
+            "bearing_degrees": 0.0, "range_nm": 4.0,
+            "course_degrees": 0.0, "speed_knots": 0.0,
+        })
+        self.assertTrue(execute(data, "tubes_flood_forward")[0])
+        self.assertTrue(execute(data, "tubes_arm")[0])
+        data.selected_target_id = None
+
+        success, message = execute(data, "torpedo_fire_forward")
+        self.assertFalse(success)
+        self.assertIn("MANUAL", message)
+        self.assertEqual(data.active_torpedoes, [])
+
+    def test_malformed_manual_tdc_is_rejected_without_key_error(self):
+        data = self.make_data()
+        data.campaign_state["tdc_mode"] = "MANUAL"
+        data.campaign_state["tdc_manual"] = {"target_id": "C-01", "bearing_degrees": 0.0}
+        self.assertIsNone(manual_tdc_solution(data, data.sonar_contacts[0]))
+        success, message = execute(data, "torpedo_fire_forward")
+        self.assertFalse(success)
+        self.assertEqual(data.active_torpedoes, [])
+
+    def test_save_discards_incomplete_manual_tdc_without_crashing(self):
+        data = self.make_data()
+        data.campaign_state["tdc_mode"] = "MANUAL"
+        data.campaign_state["tdc_manual"] = {"target_id": "C-01", "bearing_degrees": 0.0}
+        restored = from_dict(to_dict(data))
+        self.assertNotIn("tdc_manual", restored.campaign_state)
+        self.assertIsNone(manual_tdc_solution(restored, restored.sonar_contacts[0]))
+
+    def test_legacy_save_without_tdc_fields_remains_loadable(self):
+        data = self.make_data()
+        payload = to_dict(data)
+        payload["campaign_state"].pop("tdc_mode", None)
+        payload["campaign_state"].pop("tdc_manual", None)
+        restored = from_dict(payload)
+        self.assertNotIn("tdc_manual", restored.campaign_state)
+        self.assertEqual(restored.campaign_state.get("tdc_mode", "AUTO"), "AUTO")
+
 if ( __name__ == "__main__" ):
     unittest.main()
