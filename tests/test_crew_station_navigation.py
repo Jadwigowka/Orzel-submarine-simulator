@@ -199,6 +199,27 @@ class StationNavigationRegressionTests(unittest.TestCase):
         )
         self.assertEqual((walker["x"], walker["z"]), before)
 
+    def test_runtime_restores_occupied_station_after_campaign_load(self):
+        from crew_task_scheduler import CrewTaskScheduler
+
+        renderer = self._runtime_renderer()
+        task_id = renderer.queue_crew_to_station("ballast")
+        for _ in range(1200):
+            renderer._update_crew_station_tasks(0.05)
+            if renderer.crew_scheduler.tasks[task_id]["state"] == "completed":
+                break
+
+        restored = self._runtime_renderer()
+        restored.crew_scheduler = CrewTaskScheduler.from_dict(
+            {"sailor-1": {}}, renderer.crew_scheduler.to_dict()
+        )
+        restored._restore_station_movement_tasks()
+        walker = restored.crew_walkers[0]
+        self.assertEqual(walker["station_key"], "ballast")
+        self.assertEqual(restored._reserved_crew_walker_indices(), {0})
+        self.assertAlmostEqual(walker["x"], layout.STATION_BY_KEY["ballast"].stand[0])
+        self.assertAlmostEqual(walker["z"], layout.STATION_BY_KEY["ballast"].stand[1])
+
     def test_runtime_keeps_a_station_reserved_after_arrival(self):
         renderer = self._runtime_renderer()
         first_id = renderer.queue_crew_to_station("ballast")
