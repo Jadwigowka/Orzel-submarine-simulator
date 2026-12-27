@@ -4,7 +4,7 @@ from campaign_management import ensure_campaign_data, field_repair, repair_syste
 from damage_model import ensure_damage_state
 from game_core import GameData, advance_systems
 from pump_system import get_crew_task_scheduler
-from repair_system import cancel_repair_task
+from repair_system import advance_repair_tasks, cancel_repair_task
 from save_system import from_dict, to_dict
 from ship_inventory import ensure_inventory
 
@@ -185,7 +185,7 @@ class RepairCrewIntegrationTests(unittest.TestCase):
         ok, _ = field_repair(data)
         self.assertTrue(ok)
         self.assertEqual(data.hull_integrity, 60.0)
-        advance_systems(data, 60.0)
+        advance_repair_tasks(data, 60.0)
 
         self.assertEqual(data.hull_integrity, 70.0)
         self.assertEqual(data.flooding_percent, 10.0)
