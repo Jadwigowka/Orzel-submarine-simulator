@@ -410,7 +410,7 @@ class PeriscopeRuntimeTests(GuiTestCase):
         # Z zanurzenia: wynurzony okręt spłoszyłby cel i torpeda by chybiła.
         self.data.depth, self.data.ballast_level = 10.0, 5.0
         target = self.data.sonar_contacts[0]
-        target.update(x_nm=10.0, y_nm=-1.5, speed=0.0)
+        target.update(x_nm=10.0, y_nm=-1.5, speed=0.0, detected=True, confidence=100.0)
         self.press(K.P)
         self.assertFalse(self.view.periscope_active)
         self.press(K.F, K.P)
