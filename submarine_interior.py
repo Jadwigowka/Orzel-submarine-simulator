@@ -652,11 +652,26 @@ class SubmarineInteriorRenderer:
         save_crew_task_scheduler(self.game_data, self.crew_scheduler)
 
     def _restore_station_movement_tasks(self):
-        """Przywraca pozycję marynarza wykonującego zapisane dojście do stanowiska."""
-        for scheduled in self.crew_scheduler.list_tasks(states=("assigned", "running")):
+        """Przywraca marsz i zajęte stanowiska po wczytaniu kampanii."""
+        for scheduled in self.crew_scheduler.list_tasks():
             if scheduled["task_type"] != "station_movement":
                 continue
             metadata = scheduled.get("metadata", {})
+            if metadata.get("occupying") and scheduled["state"] == "completed":
+                crew_id = metadata.get("occupant_crew_id")
+                walker_index = self.crew_walker_by_id.get(crew_id)
+                station_key = metadata.get("station_key")
+                station = layout.STATION_BY_KEY.get(station_key)
+                if walker_index is None or station is None:
+                    continue
+                walker = self.crew_walkers[walker_index]
+                position = metadata.get("position", station.stand)
+                walker["x"], walker["z"] = float(position[0]), float(position[1])
+                walker["level"] = station.level
+                walker["station_key"] = station_key
+                continue
+            if scheduled["state"] not in ("assigned", "running"):
+                continue
             crew_id = metadata.get("crew_id", scheduled.get("assigned_crew_id"))
             walker_index = self.crew_walker_by_id.get(crew_id)
             position = metadata.get("position")
