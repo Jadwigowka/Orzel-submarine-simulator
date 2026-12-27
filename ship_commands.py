@@ -192,6 +192,11 @@ def _tdc_manual_data(data, values):
     target_id = values.get("target_id", data.selected_target_id)
     if target_id is None:
         return False, "WYBIERZ KONTAKT PRZED WPROWADZENIEM DANYCH TDC."
+    contact = next((item for item in data.sonar_contacts
+                    if item.get("id") == target_id and item.get("detected")
+                    and not item.get("sunk", False)), None)
+    if contact is None:
+        return False, "DANE TDC MOŻNA PRZYPISAĆ TYLKO DO WYKRYTEGO, AKTYWNEGO KONTAKTU."
     try:
         set_manual_tdc_data(
             data, target_id,
