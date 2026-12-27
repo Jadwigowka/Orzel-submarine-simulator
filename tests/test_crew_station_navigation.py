@@ -120,6 +120,61 @@ class StationNavigationRegressionTests(unittest.TestCase):
         self.assertEqual(task["phase"], "cancelled")
         self.assertEqual((walkers[0]["x"], walkers[0]["z"]), before)
 
+    def _runtime_renderer(self, station_key="ballast"):
+        from submarine_interior import SubmarineInteriorRenderer
+        from crew_task_scheduler import CrewTaskScheduler
+
+        renderer = SubmarineInteriorRenderer.__new__(SubmarineInteriorRenderer)
+        renderer.crew_walkers = [{
+            "crew_id": "sailor-1",
+            "name": "Marynarz runtime",
+            "x": -8.0,
+            "z": 0.0,
+            "level": 0,
+            "direction": 1,
+            "walk_phase": 0.0,
+        }]
+        renderer.crew_walker_by_id = {"sailor-1": 0}
+        renderer.crew_scheduler = CrewTaskScheduler(crew={"sailor-1": {}})
+        renderer.game_data = None
+        renderer.message = ""
+        renderer.message_timer = 0.0
+        return renderer
+
+    def test_renderer_runtime_dispatches_and_completes_station_navigation(self):
+        renderer = self._runtime_renderer()
+        task_id = renderer.queue_crew_to_station("ballast")
+        self.assertIsNotNone(task_id)
+
+        for _ in range(1200):
+            renderer._update_crew_station_tasks(0.05)
+            if renderer.crew_scheduler.tasks[task_id]["state"] == "completed":
+                break
+
+        task = renderer.crew_scheduler.tasks[task_id]
+        walker = renderer.crew_walkers[0]
+        station = layout.STATION_BY_KEY["ballast"]
+        self.assertEqual(task["state"], "completed")
+        self.assertEqual(task["metadata"]["occupant_crew_id"], "sailor-1")
+        self.assertEqual(walker["station_key"], "ballast")
+        self.assertAlmostEqual(walker["x"], station.stand[0], places=6)
+        self.assertAlmostEqual(walker["z"], station.stand[1], places=6)
+        self.assertTrue(layout.is_free(walker["x"], walker["z"], level=0))
+
+    def test_runtime_keeps_a_station_reserved_after_arrival(self):
+        renderer = self._runtime_renderer()
+        first_id = renderer.queue_crew_to_station("ballast")
+        for _ in range(1200):
+            renderer._update_crew_station_tasks(0.05)
+            if renderer.crew_scheduler.tasks[first_id]["state"] == "completed":
+                break
+
+        second_id = renderer.queue_crew_to_station("ballast")
+        renderer._update_crew_station_tasks(0.05)
+        self.assertEqual(renderer.crew_scheduler.tasks[first_id]["state"], "completed")
+        self.assertEqual(renderer.crew_scheduler.tasks[second_id]["state"], "queued")
+        self.assertEqual(renderer.crew_scheduler.tasks[first_id]["metadata"]["occupying"], True)
+
     def test_invalid_delta_time_is_rejected(self):
         for delta_time in (-0.1, float("nan"), float("inf")):
             with self.subTest(delta_time=delta_time):
