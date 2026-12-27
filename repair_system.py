@@ -97,9 +97,11 @@ def _enqueue_repair(data, task_type, target, specialties, duration, metadata,
     existing = _active_task(scheduler, task_type, target)
     if existing is not None:
         return True, f"Naprawa {target} jest już w kolejce lub trwa."
-    ok, reason = _reserve_cost(data, money, kit_count)
-    if not ok:
-        return False, reason
+    inventory = ensure_inventory(data)
+    if inventory.get("zestawy naprawcze", 0) < kit_count:
+        return False, "Brak zestawów naprawczych w magazynie."
+    if data.money < money:
+        return False, f"Naprawa wymaga {money} zł."
     task_id = _next_task_id(scheduler)
     try:
         scheduler.add_task(
@@ -114,13 +116,11 @@ def _enqueue_repair(data, task_type, target, specialties, duration, metadata,
                 **metadata,
                 "reserved_money": int(money),
                 "reserved_kits": int(kit_count),
+                "resources_reserved": False,
                 "completion_applied": False,
             },
         )
     except (CrewTaskError, TypeError, ValueError):
-        if kit_count:
-            add_item(data, "zestawy naprawcze", kit_count)
-        data.money += money
         raise
     save_crew_task_scheduler(data, scheduler)
     return True, f"Zlecono naprawę: {target}. Oczekiwanie na wykwalifikowanego marynarza."
@@ -199,9 +199,10 @@ def cancel_repair_task(data, task_id):
     metadata = task.get("metadata", {})
     kits = max(0, int(metadata.get("reserved_kits", 0)))
     money = max(0, int(metadata.get("reserved_money", 0)))
-    if kits:
-        add_item(data, "zestawy naprawcze", kits)
-    data.money += money
+    if metadata.get("resources_reserved"):
+        if kits:
+            add_item(data, "zestawy naprawcze", kits)
+        data.money += money
     save_crew_task_scheduler(data, scheduler)
     return True
 
@@ -266,9 +267,25 @@ def advance_repair_tasks(data, delta_time):
             candidates = _eligible_crew(scheduler, task_id)
             if not candidates:
                 continue
+            metadata = scheduler.tasks[task_id]["metadata"]
+            if not metadata.get("resources_reserved"):
+                ok, _reason = _reserve_cost(
+                    data,
+                    max(0, int(metadata.get("reserved_money", 0))),
+                    max(0, int(metadata.get("reserved_kits", 0))),
+                )
+                if not ok:
+                    continue
+                metadata["resources_reserved"] = True
             try:
                 scheduler.assign(task_id, candidates[0][3])
             except CrewTaskError:
+                kits = max(0, int(metadata.get("reserved_kits", 0)))
+                money = max(0, int(metadata.get("reserved_money", 0)))
+                if kits:
+                    add_item(data, "zestawy naprawcze", kits)
+                data.money += money
+                metadata["resources_reserved"] = False
                 continue
             task = scheduler.start(task_id)
         elif task["state"] == "assigned":
