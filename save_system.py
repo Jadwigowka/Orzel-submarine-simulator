@@ -130,36 +130,6 @@ def _clean_campaign_state(raw: dict) -> dict:
     state["mission_history"] = [item for item in history if isinstance(item, dict)
                                 ] if isinstance(history, list) else []
 
-    # Ręczne TDC jest opcjonalnym fragmentem kampanii. Usuwamy uszkodzone
-    # dane ze starszych/edytowanych zapisów zamiast dopuścić do crasha przy strzale.
-    manual = state.get("tdc_manual")
-    if manual is not None:
-        required = ("target_id", "bearing_degrees", "range_nm", "course_degrees", "speed_knots")
-        valid = isinstance(manual, dict) and isinstance(manual.get("target_id"), str) and bool(manual["target_id"])
-        if valid:
-            valid = all(_is_number(manual.get(key)) for key in required[1:])
-        if valid:
-            bearing = float(manual["bearing_degrees"])
-            distance = float(manual["range_nm"])
-            course = float(manual["course_degrees"])
-            speed = float(manual["speed_knots"])
-            age = manual.get("age_seconds", 0.0)
-            valid = (
-                all(math.isfinite(value) for value in (bearing, distance, course, speed))
-                and 0.0 <= bearing < 360.0 and distance > 0.0
-                and 0.0 <= course < 360.0 and 0.0 <= speed <= 50.0
-                and _is_number(age) and math.isfinite(float(age)) and float(age) >= 0.0
-            )
-        if valid:
-            for key in ("own_x_nm", "own_y_nm"):
-                if key in manual and (not _is_number(manual[key]) or not math.isfinite(float(manual[key]))):
-                    valid = False
-                    break
-        if not valid:
-            state.pop("tdc_manual", None)
-
-    if state.get("tdc_mode") not in (None, "AUTO", "MANUAL"):
-        state["tdc_mode"] = "AUTO"
     return state
 
 
