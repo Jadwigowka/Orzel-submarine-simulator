@@ -148,18 +148,35 @@ def manual_tdc_solution(data: Any, contact: dict,
     campaign = getattr(data, "campaign_state", None)
     manual = campaign.get("tdc_manual", {}) if isinstance(campaign, dict) else {}
     if use_manual_data:
-        if not isinstance(manual, dict) or manual.get("target_id") != contact.get("id"):
+        required = ("target_id", "bearing_degrees", "range_nm", "course_degrees", "speed_knots")
+        if not isinstance(manual, dict) or any(key not in manual for key in required):
+            return None
+        if not isinstance(manual.get("target_id"), str) or manual["target_id"] != contact.get("id"):
+            return None
+        try:
+            bearing = _finite(manual["bearing_degrees"], "namiar ręczny")
+            distance = _finite(manual["range_nm"], "odległość ręczna")
+            course = _finite(manual["course_degrees"], "kurs ręczny")
+            speed = _finite(manual["speed_knots"], "prędkość ręczna")
+            age = _finite(manual.get("age_seconds", 0.0), "wiek ręcznych danych")
+            own_x = _finite(manual.get("own_x_nm", getattr(data, "position_x_nm", 0.0)), "pozycja własna TDC")
+            own_y = _finite(manual.get("own_y_nm", getattr(data, "position_y_nm", 0.0)), "pozycja własna TDC")
+        except (TypeError, ValueError, OverflowError):
+            return None
+        if not (0.0 <= bearing < 360.0 and distance > 0.0
+                and 0.0 <= course < 360.0 and 0.0 <= speed <= MAX_TARGET_SPEED_KNOTS
+                and age >= 0.0):
             return None
         report = {
-            "bearing_degrees": manual["bearing_degrees"],
-            "range_nm": manual["range_nm"],
-            "course_degrees": manual["course_degrees"],
-            "speed_knots": manual["speed_knots"],
+            "bearing_degrees": bearing,
+            "range_nm": distance,
+            "course_degrees": course,
+            "speed_knots": speed,
             "velocity_known": True,
-            "age_seconds": max(0.0, _finite(manual.get("age_seconds", 0.0), "wiek ręcznych danych")),
+            "age_seconds": age,
             "confidence": 100.0,
-            "own_x_nm": _finite(manual.get("own_x_nm", data.position_x_nm), "pozycja własna TDC"),
-            "own_y_nm": _finite(manual.get("own_y_nm", data.position_y_nm), "pozycja własna TDC"),
+            "own_x_nm": own_x,
+            "own_y_nm": own_y,
         }
     else:
         report = contact_report(contact)
