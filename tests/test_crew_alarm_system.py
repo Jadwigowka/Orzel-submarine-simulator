@@ -3,6 +3,7 @@ import unittest
 from types import SimpleNamespace
 
 from crew_alarm_system import advance_crew_alarm_response
+from game_core import GameData, advance_systems
 from pump_system import get_crew_task_scheduler
 
 
@@ -77,6 +78,21 @@ class CrewAlarmResponseTests(unittest.TestCase):
         scheduler.assign("repair-engine", "mechanic")
         scheduler.start("repair-engine")
         self.assertEqual(scheduler.get_task("repair-engine")["state"], "running")
+
+    def test_game_simulation_applies_alarm_response_before_station_adapters(self):
+        data = GameData()
+        data.set_boat("orzel")
+        data.crew = {
+            "mechanic": {"id": "mechanic", "specialty": "mechanika", "health": 100, "fatigue": 10},
+        }
+        data.campaign_state["world"] = {"air_alert": 5.0}
+        scheduler = get_crew_task_scheduler(data)
+        self.start_task(scheduler, "repair-engine", "repair", "mechanic")
+
+        advance_systems(data, 1.0)
+
+        self.assertEqual(scheduler.get_task("repair-engine")["state"], "paused")
+        self.assertEqual(scheduler.reservations, {})
 
     def test_no_alarm_does_not_initialize_or_modify_scheduler(self):
         data = self.make_data(alert=0.0)
