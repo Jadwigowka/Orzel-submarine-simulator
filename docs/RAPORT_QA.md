@@ -830,3 +830,44 @@ TDC jest względnie odseparowany od schedulera, ale dotyka game_core.py, seriali
 **READY FOR MERGE: 0 PR-ów.**
 
 Nie wykonano merge. Nie ominięto branch protection. Nie zmieniono branchy pracowników. Nie zamknięto Issues wymagających testu ręcznego.
+
+
+---
+
+# Aktualizacja menedżerska — 27.12.2026, 12:39 CET
+
+**Źródło polecenia:** komentarz menedżera w PR #73: https://github.com/Jadwigowka/Orzel-submarine-simulator/pull/73#issuecomment-8120514173
+
+**Punkt odniesienia:** `main` = `c40608bf26d21b0e23bf3fd5bd099601d85f2e10`. Poniższe dane zostały odczytane ponownie z GitHub; zastępują wcześniejsze snapshoty w tym raporcie.
+
+## Aktualny stan PR i CI
+
+| PR | HEAD | Ahead / behind | Python checks | Python tests | Werdykt QA |
+|---|---|---:|---|---|---|
+| #62 — Z-11 NPC | `31a5078b8de587b8328bd681be46d09cde522ee0` | 28 / 0 | #52105238384 — PASS | #52105238428 — PASS | READY FOR REVIEW |
+| #63 — Z-42 TDC | `89f2865e6bdc8cbc81575503ee0d9439401a60ef` | 28 / 0 | #52108652353 — PASS | #52108652377 — PASS | READY FOR REVIEW |
+| #72 — Z-47 naprawy | `2935c79f9948ae4a2cc36a9871df8c728021a8f4` | 29 / 0 | #52105230997 — PASS | #52105230925 — PASS | READY FOR REVIEW |
+| #74 — scheduler reconciliation | `3bd18a7c48c81e924ee95dc303b47eb4a400e248` | 2 / 0 | #52096360169 — PASS | #52096360217 — PASS | BLOCKED |
+| #73 — raport QA | `f3ca87ae5b899163c4a2a69e8472aedaeb93a476` | 7 / 0 | #52108254124 — PASS | #52108254126 — PASS | Wymaga ponownego CI po tej aktualizacji |
+
+Wszystkie porównania używają tego samego base i merge-base: `c40608bf26d21b0e23bf3fd5bd099601d85f2e10`. Żaden z branchy nie jest behind.
+
+## Korekty i potwierdzenia
+
+- **PR #63:** bieżący HEAD to `89f2865e6bdc8cbc81575503ee0d9439401a60ef`; oba workflow PASS na tym dokładnym SHA. Poprzedni SHA `f3bf904...` jest historyczny i nie może być prezentowany jako aktualny. Kod i testy obejmują zabezpieczenie MANUAL przy utracie wykrycia/wyboru kontaktu, walidację uszkodzonego pomiaru i starszy zapis bez pól TDC. Pozostaje do omówienia kompletność jawnego przełączania MANUAL → AUTO.
+- **PR #62:** oba workflow PASS na HEAD `31a5078...`; trasy wielopoziomowe, drabinki/włazy i integracja renderera są obecne w aktualnym opisie i patchu. Nadal wymaga formalnego, niezależnego review.
+- **PR #72:** oba workflow PASS na HEAD `2935c79...`; potwierdzone exactly-once aktualizacje portu, współdzielenie rezerwacji z pompami oraz reakcja na alarm. Nadal wymaga formalnego, niezależnego review.
+- **PR #74:** oba workflow PASS na HEAD `3bd18a7...`. Kod czyści i odtwarza rezerwacje po zmianie składu, ale zakres regresji pozostaje niepełny: brakuje testów zachowania innej poprawnej rezerwacji przy sprzątaniu osieroconej, konfliktu dwóch aktywnych zadań o tego samego marynarza oraz zmian składu podczas aktywnych pomp/napraw z kontrolą braku ponownego pobrania zasobów. **BLOCKED** do uzupełnienia testów i niezależnego review.
+- **PR #74 — opis:** uzupełniono opis PR o dokładny HEAD, compare 2/0 i wyniki obu workflow PASS.
+- **Formalne review:** API GitHub zwraca 0 formalnych reviews dla każdego z PR #62/#63/#72/#74; brak APPROVE i REQUEST_CHANGES. Nie ma otwartych inline review threads. Komentarze QA nie są formalnymi approvals.
+- **Issues #9 i #53:** nadal OPEN; ręczny test w normalnym GUI pozostaje NOT TESTED. Nie wolno zastępować go wynikiem CI.
+
+## Decyzja QA
+
+- **#62 — READY FOR REVIEW**; formalne niezależne review wymagane.
+- **#63 — READY FOR REVIEW**; formalne niezależne review wymagane, do omówienia jawny powrót MANUAL → AUTO.
+- **#72 — READY FOR REVIEW**; formalne niezależne review wymagane.
+- **#74 — BLOCKED**; brakujące testy mieszanych rezerwacji i scenariuszy pomp/napraw po zmianie składu.
+- **#73 — BLOCKED do czasu PASS obu workflow na nowym HEAD dokumentacji.**
+
+**READY FOR MERGE: 0.** Nie wykonano merge, nie zmieniono branchy pracowników i nie zamknięto Issues wymagających testu GUI.
