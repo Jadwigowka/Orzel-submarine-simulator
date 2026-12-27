@@ -27,6 +27,7 @@ from periscope import (PeriscopeView, can_use_periscope, compass_bearing, contac
                        measure_range, MAX_FOV_DEGREES)
 from mine_warfare import ensure_mine_inventory, advance_minefields
 from chart_view import FACTION_COLORS, ChartView, format_position
+from station_panel_layout import visible_status_rows, status_row_y
 from world_map import (PORTS, distance_and_bearing, dock_at, ensure_world_position, keep_contacts_at_sea, nearby_port,
                        port_position, rhumb_bearing, world_to_local,
                        ensure_campaign_calendar, advance_campaign_calendar)
@@ -2438,10 +2439,12 @@ class GameView(arcade.View):
             add(title, left + 18, top - 58, gold, 20, bold=True, key="panel-title")
             arcade.draw_line(left + 16, top - 77, right - 16, top - 77, (75, 125, 135, 180), 1)
             self._draw_station_instrument(interior.active_station, right - 68, top - 137)
-            rows = self._panel_rows(interior.active_station)
-            for index, row in enumerate(rows[:3]):
+            rows = visible_status_rows(
+                interior.active_station, self._panel_rows(interior.active_station)
+            )
+            for index, row in enumerate(rows):
                 fitted, size = fit_text(row, 13 if index == 0 else 11, panel_width - 142)
-                add(fitted, left + 18, top - 105 - index * 25,
+                add(fitted, left + 18, status_row_y(top, index),
                     text if index == 0 else muted, size, key=("panel-row", index))
 
             if interior.active_station in ("torpedoes", "torpedoes_aft", "deck_gun", "sonar"):
