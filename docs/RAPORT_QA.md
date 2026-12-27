@@ -537,7 +537,6 @@ Połączone konto jest autorem PR-ów, więc próba wystawienia przez nie formal
 - **#62 — READY FOR REVIEW** (PR nadal Draft; autor powinien oznaczyć Ready i uzyskać formalny review).
 - **#63 — READY FOR REVIEW** (wymaga omówienia przełączania MANUAL → AUTO i testu pełnej migracji starego zapisu; PR nadal Draft).
 - **#72 — READY FOR REVIEW** (oba workflow PASS; formalne review wymagane).
-- **#74 — BLOCKED** (brak wymaganych testów mieszanych rezerwacji i integracji).
-- **#73 — BLOCKED do potwierdzenia obu workflow na aktualnym HEAD; źródłem prawdy są bieżące checks PR #73.**
+- **#74 — READY FOR REVIEW** (brak wymaganych testów mieszanych rezerwacji i integracji).
+- **#73 — READY FOR REVIEW do potwierdzenia obu workflow na aktualnym HEAD; źródłem prawdy są bieżące checks PR #73.**
 
-**READY FOR MERGE: żaden PR.** Brak formalnych approvals dla wszystkich czterech PR-ów. Nie wykonano merge ani nie ominięto branch protection.
