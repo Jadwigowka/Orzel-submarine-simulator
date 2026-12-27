@@ -373,6 +373,29 @@ def from_dict(payload: Any) -> GameData:
             raise SaveError("Nieprawidłowy stan zatopienia kontaktu.")
         clean["identified"] = contact.get("identified") is True
         clean["discovered"] = contact.get("discovered") is True or detected
+        report_numeric = (
+            "report_bearing_degrees", "report_range_nm", "report_course_degrees",
+            "report_speed_knots", "report_age_seconds", "report_confidence",
+            "report_own_x_nm", "report_own_y_nm",
+            "report_previous_x_nm", "report_previous_y_nm",
+        )
+        for field in report_numeric:
+            if field not in contact:
+                continue
+            value = _finite_number(contact[field], "sonar_contacts." + field)
+            if field in {"report_bearing_degrees", "report_course_degrees"}:
+                value %= 360.0
+            elif field in {"report_range_nm", "report_age_seconds"} and value < 0:
+                raise SaveError(f"Nieprawidłowe pole raportu: {field}")
+            elif field == "report_confidence" and not 0 <= value <= 100:
+                raise SaveError("Nieprawidłowa pewność raportu kontaktu.")
+            elif field == "report_speed_knots" and not 0 <= value <= 50:
+                raise SaveError("Nieprawidłowa prędkość raportu kontaktu.")
+            clean[field] = value
+        if "report_velocity_known" in contact:
+            if not isinstance(contact["report_velocity_known"], bool):
+                raise SaveError("Nieprawidłowy stan estymacji prędkości kontaktu.")
+            clean["report_velocity_known"] = contact["report_velocity_known"]
         for field in ("range_nm", "bearing"):
             if field in contact:
                 clean[field] = max(0.0, _finite_number(contact[field], f"sonar_contacts.{field}"))
