@@ -141,6 +141,31 @@ class StationNavigationRegressionTests(unittest.TestCase):
         renderer.message_timer = 0.0
         return renderer
 
+    def test_station_movement_waits_instead_of_overlapping_another_sailor(self):
+        walkers = [
+            {"x": 0.0, "z": 0.0, "level": 0, "walk_phase": 0.0},
+            {"x": 0.4, "z": 0.0, "level": 0, "walk_phase": 0.0},
+        ]
+        task = {
+            "walker_index": 0,
+            "level": 0,
+            "path": [[1.0, 0.0]],
+            "waypoint_index": 0,
+            "target": [1.0, 0.0],
+            "speed": 1.0,
+            "phase": "moving",
+        }
+        self.assertFalse(advance_station_movement_task(
+            walkers, task, 0.1, other_walkers=walkers
+        ))
+        self.assertEqual((walkers[0]["x"], walkers[0]["z"]), (0.0, 0.0))
+
+        walkers[1]["x"] = -1.0
+        self.assertFalse(advance_station_movement_task(
+            walkers, task, 0.1, other_walkers=walkers
+        ))
+        self.assertGreater(walkers[0]["x"], 0.0)
+
     def test_renderer_runtime_dispatches_and_completes_station_navigation(self):
         renderer = self._runtime_renderer()
         task_id = renderer.queue_crew_to_station("ballast")
