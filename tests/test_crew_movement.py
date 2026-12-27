@@ -97,10 +97,42 @@ class StationNavigationTests(unittest.TestCase):
             self.walkers, self.station, reserved_indices={0, 1}
         ))
 
-    def test_station_task_ignores_sailors_on_other_levels(self):
+    def test_station_task_routes_sailors_from_other_levels_through_connectors(self):
+        import interior_layout as layout
         from crew_movement import create_station_movement_task
-        self.walkers[0]["level"] = 0
-        self.walkers[1]["level"] = 1
+
+        cases = (
+            (0, layout.SPAWN, [(0, 1), (1, 2)]),
+            (1, layout.STATION_BY_KEY["hatch"].stand, [(1, 2)]),
+        )
+        for source_level, start, expected_transitions in cases:
+            with self.subTest(source_level=source_level):
+                walkers = [{
+                    "name": f"Marynarz poziom {source_level}",
+                    "x": float(start[0]),
+                    "z": float(start[1]),
+                    "level": source_level,
+                }]
+                task = create_station_movement_task(walkers, self.station)
+                self.assertIsNotNone(task)
+
+                transitions = [
+                    segment for segment in task["segments"]
+                    if segment["kind"] == "transition"
+                ]
+                self.assertEqual(
+                    [(item["from_level"], item["to_level"]) for item in transitions],
+                    expected_transitions,
+                )
+                self.assertTrue(all(
+                    item["connector"] in ("ladder", "hatch")
+                    for item in transitions
+                ))
+
+    def test_station_task_rejects_sailors_on_unsupported_levels(self):
+        from crew_movement import create_station_movement_task
+        self.walkers[0]["level"] = 9
+        self.walkers[1]["level"] = -1
         self.assertIsNone(create_station_movement_task(self.walkers, self.station))
 
     def test_sailor_reaches_deck_station_without_crossing_obstacles(self):
