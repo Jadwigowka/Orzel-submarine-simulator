@@ -149,7 +149,7 @@ def _station_route_segments(walker, station, speed):
         return True
 
     while level != target_level:
-        lower = min(level, target_level)
+        lower = level if level < target_level else level - 1
         if lower not in connectors:
             return None
         lower_key, upper_key, duration, transition_kind = connectors[lower]
