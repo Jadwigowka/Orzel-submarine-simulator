@@ -1,4 +1,7 @@
-# Raport QA — 27.12.2026
+# Raport QA — historia audytów z 27.12.2026
+
+
+> **Uwaga — aktualność:** sekcje poniżej opisują wcześniejsze audyty historyczne. Ich statusy PR i numery workflow zostały zastąpione przez najnowszy audyt końcowy na końcu pliku. W szczególności nie należy traktować dawnych SHA, liczników ahead/behind ani wyników CI jako bieżących.
 
 Repozytorium: `Jadwigowka/Orzel-submarine-simulator`  
 Branch bazowy: `main`  
@@ -208,3 +211,109 @@ Ta kolejność jest rekomendacją, nie zgodą na automatyczne scalanie. Każdy P
 ## Testy ręczne
 
 Issues #9 i #53 pozostają **NOT TESTED**. Ten audyt nie uruchamiał gry w normalnym środowisku graficznym. Testy CI (w tym headless/Xvfb) nie zastępują ręcznego sprawdzenia wejścia do kiosku, włazów, drabinek, kamery, peryskopu, sterowania, przeładunku, balastu, napraw, alarmów i zapisu kampanii.
+
+
+---
+
+# Audyt końcowy przed integracją — 27.12.2026
+
+**Repozytorium:** `Jadwigowka/Orzel-submarine-simulator`  
+**Aktualny `main`:** `c40608bf26d21b0e23bf3fd5bd099601d85f2e10`  
+**Workflow `main`:** Python checks #771 — PASS; Python tests #680 — PASS.  
+**Zakres:** PR #62, #63, #72, #73 oraz dodatkowa kontrola wpływu PR #74 na wspólny scheduler.  
+**Zasady:** brak merge; brak deklaracji wykonania ręcznych testów GUI.
+
+## Stan branchy i CI
+
+| PR | Aktualny HEAD | Porównanie z main | Python checks | Python tests | Decyzja |
+|---|---|---:|---|---|---|
+| #62 Z-11 NPC | `fa7a380aa0905b7d95a13481494377c24dd550b7` | 23 ahead / 0 behind | #786 — IN PROGRESS | #695 — IN PROGRESS | **BLOCKED** |
+| #63 Z-42 TDC | `80074ffe6cefe49bbe0cc382db357cd0a6e9a619` | 17 ahead / 0 behind | #783 — IN PROGRESS | #692 — IN PROGRESS | **BLOCKED** |
+| #72 Z-47 naprawy | `4e9a0148e8c6ee984e4f42d222a899b6af866e3f` | 27 ahead / 0 behind | #775 — PASS | #684 — PASS | **BLOCKED** |
+| #73 dokumentacja QA | `59bdcae0d8d6adbd1283ee1998e3c5610c3be077` | 1 ahead / 0 behind | #779 — PASS | #688 — PASS | **BLOCKED** — raport wymaga tej aktualizacji; CI trzeba ponowić po commicie |
+| #74 scheduler reconciliation (kontrola dodatkowa) | `3bd18a7c48c81e924ee95dc303b47eb4a400e248` | 2 ahead / 0 behind | #785 — IN PROGRESS | #694 — IN PROGRESS | **BLOCKED** |
+
+Wszystkie cztery wskazane PR-y #62, #63, #72 i #73 mają merge-base równy aktualnemu `main`. Nie są już behind. W żadnym z nich nie wykonano merge.
+
+## PR #62 — Z-11, nawigacja NPC
+
+**Potwierdzone:**
+- Runtime wnętrza jest podłączony: `queue_crew_to_station()`, dispatch zadań oraz `_update_crew_station_tasks()` są obecne w `submarine_interior.py`.
+- Testy integracyjne wywołują `SubmarineInteriorRenderer.update()` i sprawdzają dispatch, dojście, rezerwację oraz odtworzenie zajętego stanowiska.
+- Workflow `Python checks` instaluje teraz `arcade==3.3.3`; oba workflow dla aktualnego HEAD zostały uruchomione i pozostają w toku.
+
+**Bloker funkcjonalny:** `create_station_movement_task()` wybiera wyłącznie marynarzy znajdujących się już na poziomie stanowiska. `advance_station_movement_task()` anuluje trasę, jeżeli poziom marynarza się zmieni. Docstring helpera wprost pozostawia przejścia między poziomami osobnemu systemowi drabinek/włazów. Obecne testy ustawiają marynarza od razu na poziomie celu; nie dowodzą przejścia z poziomu 0 do kiosku ani na pokład. Załoga jest inicjalizowana na poziomie 0.
+
+**Wymagane:** dodać rzeczywiste planowanie przejścia przez drabinki/włazy albo jawnie ograniczyć zakres i rozdzielić funkcję na follow-up. Dodać test integracyjny startujący z poziomu 0 i kończący przy stanowisku na innym poziomie. Poczekać na PASS obu bieżących workflow.  
+**Ręczny runtime GUI:** NOT TESTED.
+
+## PR #63 — Z-42, ręczny TDC i raporty kontaktów
+
+**Potwierdzone zmiany na aktualnym branchu:**
+- `tdc_manual_data` jest zarejestrowane w `COMMANDS` i dozwolone dla dziobowego oraz rufowego stanowiska torpedowego.
+- Testy obejmują kontrakt komendy, odmowę strzału w MANUAL bez ręcznego pomiaru, zapis/odczyt raportu kontaktu, starzenie raportu, brak `campaign_state`, dokładną granicę 600 s i pustą listę torped.
+- Branch jest oparty na aktualnym `main`; porównanie wykazuje 17 commits ahead / 0 behind.
+- Python checks #783 i Python tests #692 nadal są IN PROGRESS. Nie ma jeszcze aktualnego wyniku PASS ani FAIL.
+
+**Ryzyko przeglądu:** TDC zmienia `game_core.py`, `save_system.py`, `ship_commands.py` i logikę torped. Nie wykryto bezpośredniego nakładania plików z #62 ani #72, ale trzeba ocenić przepływ obserwacja → raport → rozwiązanie → strzał, zachowanie MANUAL i kompatybilność starych zapisów. Nie osłabiać wymogu aktualnego raportu obserwacji, aby przepuścić stare fixture'y.
+
+**Wymagane:** oba bieżące workflow muszą zakończyć się PASS; po ich zakończeniu przejrzeć logi i wyniki testów, zwłaszcza atak torpedowy, GUI, serializację i ręczny TDC.  
+**Ręczny runtime GUI:** NOT TESTED.
+
+## PR #72 — Z-47, naprawy przez scheduler
+
+**Potwierdzone:**
+- Aktualny HEAD jest oparty na `main`, 27 commits ahead / 0 behind.
+- Python checks #775 i Python tests #684 zakończyły się PASS.
+- `advance_repair_tasks()` jest wywoływane z `advance_crew()`; widok portu deleguje update do `advance_crew()`, bez widocznego drugiego wywołania updatera napraw.
+- Testy obejmują alarm, zachowanie postępu, zapis/odczyt, kwalifikacje oraz rezerwacje pochodzące z innych zadań schedulera.
+
+**Bloker:** opis PR deklaruje `test_port_update_advances_repair_once_per_frame` i `test_port_update_invokes_repair_advancement_once`, ale żaden z tych testów nie występuje w aktualnym `tests/test_repair_system.py`. Testy obecne na branchu sprawdzają adapter i scheduler, nie rzeczywisty `on_update` portu ani dokładnie jeden krok postępu na klatkę.
+
+**Ryzyko wspólnego schedulera:** PR #74 wykrywa osierocone rezerwacje, gdy `GameData.crew` zostaje zastąpione nowym słownikiem. Aktualny `main` w `_restore_reservations()` nie czyści istniejącej mapy rezerwacji przed rekonstrukcją. To może blokować dostępność marynarzy po zmianie składu i dotyczy semantycznie zarówno napraw (#72), jak i nawigacji NPC (#62). Poprawka jest w osobnym PR #74 i jej CI pozostaje w toku.
+
+**Wymagane:** dodać test rzeczywistego update portu exactly-once; zweryfikować współpracę z poprawką #74 i z nawigacją NPC; ponowić CI #72 po zmianach integracyjnych.  
+**Ręczny runtime GUI:** NOT TESTED.
+
+## PR #73 — dokumentacja QA
+
+- Branch: `docs/qa-audit-2026-12-27-current`, 1 ahead / 0 behind.
+- Poprzedni head miał oba workflow PASS (#779, #688).
+- Raport w tej gałęzi zawierał nieaktualny snapshot #62/#63/#72 (stare heady, stare liczniki behind i stare wyniki CI).
+- Niniejsza aktualizacja zastępuje statusy historyczne i dodaje bieżące heady, CI, bloker cross-level NPC, brak testu portu oraz wpływ PR #74.
+- Po commicie tej aktualizacji wymagane jest ponowne CI dokumentacyjnego PR.
+
+**Decyzja:** BLOCKED do czasu commitu i zielonego CI na nowym HEAD.
+
+## Konflikty bezpośrednie i semantyczne
+
+1. **Bezpośrednie pliki:** porównania branchy z aktualnym main nie wskazują konfliktu merge; #62, #63 i #72 zmieniają odrębne pliki względem siebie.
+2. **#62 ↔ #72:** wspólny `CrewTaskScheduler`, rezerwacje i przydział marynarzy. Należy sprawdzić, czy NPC zmierzający do stanowiska nie jest równolegle przydzielany do naprawy.
+3. **#74 ↔ #62/#72:** naprawa czyszczenia osieroconych rezerwacji zmienia wspólny scheduler. Do czasu potwierdzenia CI #74 nie należy zakładać, że problem jest rozwiązany.
+4. **#63 ↔ #72:** brak wspólnych zmienionych plików, ale obie funkcje korzystają ze stanu kampanii i zapisu. Wymagany test regresyjny zapisu po integracji.
+5. **#63 ↔ main:** branch bazuje na bieżącym main, więc wcześniejszy alarm o 10 commits behind i dawnym merge-base jest nieaktualny. Pozostaje review semantyczne zmian TDC w `game_core.py`.
+
+## Weryfikacja raportów pracowników
+
+- **AI-1 / PR #63:** brakująca komenda `tdc_manual_data` jest już zarejestrowana; testy kontraktu i MANUAL bez pomiaru istnieją. CI dla nowego HEAD nadal w toku, więc naprawa nie jest jeszcze potwierdzona zielonym wynikiem.
+- **AI-2 / PR #72:** synchronizacja z main i oba workflow PASS są potwierdzone. Deklarowane testy exactly-once portu nie występują w aktualnym pliku testowym; raport pracownika wyprzedza rzeczywisty stan testów.
+- **AI-3 / PR #62:** synchronizacja z main, runtime wiring i instalacja Arcade w checks są obecne. Nadal brak nawigacji między poziomami; testy nie pokrywają drabinek/włazów z poziomu startowego załogi.
+- **AI-4 / PR #70:** globalna reakcja załogi na alarm została scalona do main. PR #72 dodaje własną obsługę alarmu napraw. Wspólny scheduler wymaga jednak dodatkowej ochrony przed osieroconymi rezerwacjami, co zgłasza PR #74.
+
+## Testy ręczne i Issues
+
+- Issues #9 i #53 pozostają OPEN i **NOT TESTED**. Audyt nie uruchamiał gry w normalnym oknie graficznym.
+- CI headless, testy jednostkowe i kompilacja nie zastępują ręcznego sprawdzenia kiosku, włazów, drabinek, kamery, peryskopu, sterowania, przeładunku, balastu, napraw, alarmów i zapisu kampanii.
+- Nie zmieniono statusu Issues.
+
+## Decyzja końcowa
+
+- **PR #62 — BLOCKED**
+- **PR #63 — BLOCKED**
+- **PR #72 — BLOCKED**
+- **PR #73 — BLOCKED** do ponownego CI po aktualizacji dokumentacji.
+- **PR #74 — BLOCKED** do zakończenia obu workflow.
+
+**READY FOR REVIEW:** żaden PR na tym snapshotie.  
+**READY FOR MERGE:** żaden PR.  
+Nie wykonano merge żadnego PR.
