@@ -118,6 +118,30 @@ class PumpCrewIntegrationTests(unittest.TestCase):
         self.assertGreater(task["metadata"]["work_seconds"], 0.0)
         self.assertEqual(restored.reservations, {"mechanic-1": task_id})
 
+    def test_replacing_crew_roster_reconciles_scheduler_reservations(self):
+        data = self.make_flooded_data({"mechanic-1": self.mechanic()})
+        scheduler = get_crew_task_scheduler(data)
+        scheduler.add_task(
+            "crew-duty", "watch", "engine-room",
+            required_specialties=("mechanika",),
+        )
+        scheduler.assign("crew-duty", "mechanic-1")
+        scheduler.start("crew-duty")
+        self.assertEqual(scheduler.reservations, {"mechanic-1": "crew-duty"})
+
+        # Replacing the roster invalidates assignments to members no longer aboard.
+        data.crew = {
+            "sailor-2": {"id": "sailor-2", "name": "Nowy marynarz", "role": "Marynarz"}
+        }
+
+        refreshed = get_crew_task_scheduler(data)
+
+        self.assertIs(refreshed, scheduler)
+        self.assertEqual(refreshed.reservations, {})
+        task = refreshed.get_task("crew-duty")
+        self.assertEqual(task["state"], "queued")
+        self.assertIsNone(task["assigned_crew_id"])
+
     def test_old_campaign_without_scheduler_migrates_lazily(self):
         data = self.make_flooded_data()
         self.assertNotIn("crew_tasks", data.campaign_state)
