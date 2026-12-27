@@ -321,6 +321,7 @@ def advance_repair_tasks(data, delta_time):
         )
         effective_time = delta_time * efficiency
         if scheduler.advance(task_id, effective_time):
-            completed = scheduler.get_task(task_id)
-            _apply_repair(data, completed)
+            completed = scheduler.tasks.get(task_id)
+            if completed is not None:
+                _apply_repair(data, completed)
     save_crew_task_scheduler(data, scheduler)
