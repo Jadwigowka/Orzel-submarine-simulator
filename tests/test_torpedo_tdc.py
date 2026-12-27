@@ -280,5 +280,73 @@ class TorpedoTdcIntegrationTests(unittest.TestCase):
         restored = from_dict(to_dict(data))
         self.assertEqual(restored.active_torpedoes, [])
 
+    def test_manual_tdc_fire_still_requires_flooded_and_armed_forward_tube(self):
+        data = self.make_data()
+        execute(data, "tdc_manual_data", {
+            "bearing_degrees": 0.0, "range_nm": 4.0,
+            "course_degrees": 0.0, "speed_knots": 0.0,
+        })
+
+        success, message = execute(data, "torpedo_fire_forward")
+        self.assertFalse(success)
+        self.assertIn("ZABEZPIECZONE", message)
+        self.assertEqual(data.active_torpedoes, [])
+        self.assertEqual(data.torpedos_in_magazine, 20)
+
+        success, message = execute(data, "tubes_arm")
+        self.assertFalse(success)
+        self.assertIn("zalej", message.lower())
+        self.assertTrue(execute(data, "tubes_flood_forward")[0])
+        self.assertTrue(execute(data, "tubes_arm")[0])
+
+        success, message = execute(data, "torpedo_fire_forward")
+        self.assertTrue(success, message)
+        self.assertEqual(data.active_torpedoes[-1]["launcher"], "DZIÓB")
+        self.assertEqual(data.torpedos_in_magazine, 19)
+
+    def test_manual_tdc_aft_fire_consumes_only_aft_tube(self):
+        data = self.make_data()
+        execute(data, "tdc_manual_data", {
+            "bearing_degrees": 180.0, "range_nm": 4.0,
+            "course_degrees": 0.0, "speed_knots": 0.0,
+        })
+        self.assertTrue(execute(data, "tubes_flood_aft")[0])
+        self.assertTrue(execute(data, "tubes_arm")[0])
+
+        success, message = execute(data, "torpedo_fire_aft")
+        self.assertTrue(success, message)
+        self.assertEqual(data.active_torpedoes[-1]["launcher"], "RUFA")
+        tube_state = data.campaign_state["torpedo_tubes"]
+        self.assertEqual(tube_state["bow_loaded"], 4)
+        self.assertEqual(tube_state["stern_loaded"], 3)
+        self.assertEqual(data.torpedos_in_magazine, 19)
+
+    def test_manual_tdc_cannot_fire_when_magazine_is_empty(self):
+        data = self.make_data()
+        execute(data, "tdc_manual_data", {
+            "bearing_degrees": 0.0, "range_nm": 4.0,
+            "course_degrees": 0.0, "speed_knots": 0.0,
+        })
+        data.torpedos_in_magazine = 0
+        self.assertTrue(execute(data, "tubes_flood_forward")[0])
+        self.assertTrue(execute(data, "tubes_arm")[0])
+
+        success, message = execute(data, "torpedo_fire_forward")
+        self.assertFalse(success)
+        self.assertIn("BRAK TORPED", message)
+        self.assertEqual(data.active_torpedoes, [])
+        self.assertEqual(data.torpedos_in_magazine, 0)
+        self.assertEqual(data.campaign_state["torpedo_tubes"]["bow_loaded"], 4)
+
+    def test_manual_tdc_command_rejects_incomplete_measurement(self):
+        data = self.make_data()
+        success, message = execute(data, "tdc_manual_data", {
+            "bearing_degrees": 0.0, "range_nm": 4.0,
+            "course_degrees": 0.0,
+        })
+        self.assertFalse(success)
+        self.assertIn("speed_knots", message)
+        self.assertNotIn("tdc_manual", data.campaign_state)
+
 if ( __name__ == "__main__" ):
     unittest.main()
