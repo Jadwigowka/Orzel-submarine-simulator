@@ -426,10 +426,8 @@ def advance_systems(data: GameData, delta_time: float) -> None:
         data.last_system_warning = "KRYTYCZNY POZIOM TLENU"
     from damage_model import COMPARTMENT_KEYS, advance_compartment_flooding
     from pump_system import advance_pump_tasks, get_pump_condition
-    from repair_system import advance_repair_tasks
     pump_rate = (0.05 if data.battery_percent > 0 else 0.01) * get_pump_condition(data) / 100.0
     crew_pump_rates = advance_pump_tasks(data, delta_time)
-    advance_repair_tasks(data, delta_time)
     pump_rates = {
         key: pump_rate + crew_pump_rates.get(key, 0.0)
         for key in COMPARTMENT_KEYS
