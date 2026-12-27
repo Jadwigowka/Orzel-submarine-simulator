@@ -245,6 +245,32 @@ class StationNavigationRegressionTests(unittest.TestCase):
         self.assertEqual(renderer.crew_scheduler.tasks[second_id]["state"], "queued")
         self.assertEqual(renderer.crew_scheduler.tasks[first_id]["metadata"]["occupying"], True)
 
+    def test_dispatch_respects_existing_shared_scheduler_reservations(self):
+        renderer = self._runtime_renderer()
+        renderer.crew_walkers.append({
+            "crew_id": "sailor-2",
+            "name": "Drugi marynarz",
+            "x": -9.0,
+            "z": 0.0,
+            "level": 0,
+            "direction": 1,
+            "walk_phase": 0.0,
+        })
+        renderer.crew_walker_by_id["sailor-2"] = 1
+        renderer.crew_scheduler.crew["sailor-2"] = {}
+        renderer.crew_scheduler.add_task("existing-repair", "repair", "pump")
+        renderer.crew_scheduler.assign("existing-repair", "sailor-1")
+        renderer.crew_scheduler.start("existing-repair")
+
+        station_task = renderer.queue_crew_to_station("ballast")
+        renderer.update(0.05, set())
+
+        scheduled = renderer.crew_scheduler.tasks[station_task]
+        self.assertEqual(scheduled["state"], "running")
+        self.assertEqual(scheduled["assigned_crew_id"], "sailor-2")
+        self.assertEqual(renderer.crew_scheduler.reservations["sailor-1"], "existing-repair")
+        self.assertEqual(renderer.crew_scheduler.reservations["sailor-2"], station_task)
+
     def test_invalid_delta_time_is_rejected(self):
         for delta_time in (-0.1, float("nan"), float("inf")):
             with self.subTest(delta_time=delta_time):
