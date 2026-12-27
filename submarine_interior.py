@@ -681,7 +681,25 @@ class SubmarineInteriorRenderer:
             walker = self.crew_walkers[walker_index]
             walker["x"], walker["z"] = float(position[0]), float(position[1])
             movement = metadata.get("movement", {})
-            walker["level"] = int(movement.get("level", 0)) if isinstance(movement, dict) else 0
+            if isinstance(movement, dict):
+                walker["level"] = int(movement.get(
+                    "current_level", movement.get("level", 0)
+                ))
+                walker.pop("transition", None)
+                segments = movement.get("segments", [])
+                segment_index = int(movement.get("segment_index", 0))
+                if 0 <= segment_index < len(segments):
+                    segment = segments[segment_index]
+                    if segment.get("kind") == "transition":
+                        duration = max(0.01, float(segment.get("duration", 1.0)))
+                        walker["transition"] = {
+                            "from_level": int(segment["from_level"]),
+                            "to_level": int(segment["to_level"]),
+                            "progress": min(1.0, float(segment.get("elapsed", 0.0)) / duration),
+                            "connector": segment.get("connector", "ladder"),
+                        }
+            else:
+                walker["level"] = 0
 
     def _restore_torpedo_reload_task(self):
         active = self.crew_scheduler.list_tasks(states=("assigned", "running"))
@@ -1453,8 +1471,32 @@ class SubmarineInteriorRenderer:
                     self._render_deck_gun()
                 elif self.mode == "first" and self.level == 1:
                     self._render_hatch_cover((0.60, 4.14, -0.62), "tower")
-                if self.crew_geometries and self.level in (0, 2):
+                if self.crew_geometries and self.level in (0, 1, 2):
                     for walker in self.crew_walkers:
+                        transition = walker.get("transition")
+                        if transition:
+                            from_level = int(transition["from_level"])
+                            to_level = int(transition["to_level"])
+                            if self.level not in (from_level, to_level):
+                                continue
+                            progress = max(0.0, min(1.0, float(transition["progress"])))
+                            floor_by_level = {
+                                0: layout.FLOOR_Y,
+                                1: layout.TOWER_FLOOR_Y,
+                                2: 0.31,
+                            }
+                            crew_floor = (
+                                floor_by_level[from_level]
+                                + (floor_by_level[to_level] - floor_by_level[from_level]) * progress
+                            )
+                        else:
+                            if int(walker.get("level", 0)) != self.level:
+                                continue
+                            crew_floor = {
+                                0: layout.FLOOR_Y,
+                                1: layout.TOWER_FLOOR_Y,
+                                2: 0.31,
+                            }[self.level]
                         # Marynarz mijany w korytarzu nie może zasłonić całego obrazu.
                         if self.mode == "first" and math.hypot(
                                 walker["x"] - self.position[0], walker["z"] - self.position[2]) < 0.55:
@@ -1462,7 +1504,6 @@ class SubmarineInteriorRenderer:
                         phase = int((walker["walk_phase"] / (math.pi / 2)) % 4)
                         facing = 1 if walker["direction"] >= 0 else -1
                         bob = abs(math.sin(walker["walk_phase"])) * 0.035
-                        crew_floor = 0.31 if self.level == 2 else layout.FLOOR_Y
                         self.program["offset"] = walker["x"], crew_floor + bob, walker["z"]
                         self.crew_geometries[(facing, phase)].render(self.program)
                         if walker.get("carrying_torpedo") and self.torpedo_geometry is not None:
