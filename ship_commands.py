@@ -212,22 +212,29 @@ def _tdc_manual_data(data, values):
 def _torpedo_fire(data, launcher=None):
     if data.interior_systems.get("torpedoes") != "UZBROJONE":
         return False, "WYRZUTNIE ZABEZPIECZONE — uzbrój je (U)."
+    campaign = getattr(data, "campaign_state", {})
+    tdc_mode = campaign.get("tdc_mode", "AUTO") if isinstance(campaign, dict) else "AUTO"
     selected_contact = next(
         (item for item in data.sonar_contacts
          if item.get("id") == data.selected_target_id
          and item.get("detected") and not item.get("sunk", False)),
         None,
     )
-    campaign = getattr(data, "campaign_state", None)
-    tdc_mode = campaign.get("tdc_mode", "AUTO") if isinstance(campaign, dict) else "AUTO"
-    if tdc_mode == "MANUAL" and selected_contact is None:
-        return False, "TRYB MANUAL: brak aktywnego wykrytego kontaktu — strzał wstrzymany."
+
+    # MANUAL nigdy nie może przejść do strzału prostego ani korzystać z
+    # ukrytego modelu ruchu po utracie wykrycia lub pomiaru.
+    solution = None
+    if tdc_mode == "MANUAL":
+        if selected_contact is None:
+            return False, "TRYB MANUAL WYMAGA WYBRANEGO, WYKRYTEGO I AKTYWNEGO KONTAKTU."
+        solution = manual_tdc_solution(data, selected_contact, use_manual_data=True)
+        if solution is None:
+            return False, "TRYB MANUAL WYMAGA POPRAWNYCH, AKTUALNYCH RĘCZNYCH DANYCH TDC."
+
     if launcher is None:
         if selected_contact is not None:
-            tdc_mode = getattr(data, "campaign_state", {}).get("tdc_mode", "AUTO")
-            solution = manual_tdc_solution(
-                data, selected_contact, use_manual_data=(tdc_mode == "MANUAL")
-            )
+            if solution is None:
+                solution = manual_tdc_solution(data, selected_contact, use_manual_data=False)
             if solution is None:
                 return False, "NIE MOŻNA WYZNACZYĆ KURSU TORPEDY."
             relative = (solution[0] - data.heading_degrees + 180.0) % 360.0 - 180.0
@@ -245,7 +252,6 @@ def _torpedo_fire(data, launcher=None):
     if fired:
         consume_torpedo_tube(data, launcher)
     return fired, data.last_torpedo_message
-
 
 def _gun_aim(data, step):
     data.gun_bearing_degrees = max(-160.0, min(160.0, float(data.gun_bearing_degrees) + float(step)))
