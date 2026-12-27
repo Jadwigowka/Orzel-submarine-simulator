@@ -527,6 +527,8 @@ def advance_crew(data, delta_time: float) -> None:
         if member["fatigue"] > 95 and member["morale"] < 20:
             member["health"] = max(0, float(member.get("health", 100)) - delta_time * 0.00002)
     data.crew_morale = sum(float(member.get("morale", 0)) for member in members) / len(members)
+    from repair_system import advance_repair_tasks
+    advance_repair_tasks(data, delta_time)
 
 
 def advance_side_mission(data, delta_time: float) -> None:
