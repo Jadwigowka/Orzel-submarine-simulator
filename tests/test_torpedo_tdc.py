@@ -338,6 +338,61 @@ class TorpedoTdcIntegrationTests(unittest.TestCase):
         self.assertEqual(data.torpedos_in_magazine, 0)
         self.assertEqual(data.campaign_state["torpedo_tubes"]["bow_loaded"], 4)
 
+    def test_manual_mode_refuses_fire_after_contact_loses_detection_or_selection(self):
+        for lost_detection in (True, False):
+            with self.subTest(lost_detection=lost_detection):
+                data = self.make_data()
+                execute(data, "tdc_manual_data", {
+                    "bearing_degrees": 0.0, "range_nm": 4.0,
+                    "course_degrees": 90.0, "speed_knots": 0.0,
+                })
+                self.assertTrue(execute(data, "tubes_flood_forward")[0])
+                self.assertTrue(execute(data, "tubes_arm")[0])
+                if lost_detection:
+                    data.sonar_contacts[0]["detected"] = False
+                else:
+                    data.selected_target_id = None
+
+                success, message = execute(data, "torpedo_fire_forward")
+                self.assertFalse(success)
+                self.assertIn("MANUAL", message)
+                self.assertEqual(data.active_torpedoes, [])
+                self.assertEqual(data.torpedos_in_magazine, 20)
+
+    def test_malformed_manual_tdc_is_rejected_without_key_error(self):
+        data = self.make_data()
+        data.campaign_state["tdc_mode"] = "MANUAL"
+        data.campaign_state["tdc_manual"] = {
+            "target_id": "C-01",
+            "bearing_degrees": 0.0,
+            "range_nm": 4.0,
+            "course_degrees": 90.0,
+            # speed_knots intentionally missing
+        }
+        self.assertIsNone(manual_tdc_solution(data, data.sonar_contacts[0]))
+        self.assertTrue(execute(data, "tubes_flood_forward")[0])
+        self.assertTrue(execute(data, "tubes_arm")[0])
+        success, message = execute(data, "torpedo_fire_forward")
+        self.assertFalse(success)
+        self.assertIn("MANUAL", message)
+        self.assertEqual(data.active_torpedoes, [])
+
+    def test_load_discards_malformed_manual_tdc_save_data(self):
+        data = self.make_data()
+        payload = to_dict(data)
+        payload["campaign_state"]["tdc_mode"] = "MANUAL"
+        payload["campaign_state"]["tdc_manual"] = {
+            "target_id": "C-01",
+            "bearing_degrees": 0.0,
+            "range_nm": 4.0,
+            "course_degrees": 90.0,
+            # corrupted legacy/manual save: required speed is missing
+        }
+        restored = from_dict(payload)
+        self.assertNotIn("tdc_manual", restored.campaign_state)
+        self.assertEqual(restored.campaign_state["tdc_mode"], "MANUAL")
+        self.assertIsNone(manual_tdc_solution(restored, restored.sonar_contacts[0]))
+
     def test_manual_tdc_command_rejects_incomplete_measurement(self):
         data = self.make_data()
         success, message = execute(data, "tdc_manual_data", {
