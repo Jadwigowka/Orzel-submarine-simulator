@@ -422,3 +422,122 @@ Issues #9 i #53 pozostają OPEN i **NOT TESTED**. Nie uruchomiono gry w zwykłym
 **READY FOR REVIEW:** żaden PR na tym snapshotie.  
 **READY FOR MERGE:** żaden PR.  
 Nie wykonano merge żadnego PR ani nie oznaczono ręcznych testów jako wykonanych.
+
+---
+
+# OSTATECZNY AUDYT INTEGRACYJNY — 27.12.2026, 12:10 CET
+
+Ten rozdział jest nadrzędny wobec wszystkich wcześniejszych snapshotów w tym pliku. Starsze SHA, numery workflow i werdykty zachowano wyłącznie jako historię. Audyt wykonano na podstawie aktualnych branchy, diffów, kodu źródłowego, testów, workflow i formalnych review.
+
+## Punkt odniesienia
+
+- Repozytorium: `Jadwigowka/Orzel-submarine-simulator`
+- Aktualny `main`: `c40608bf26d21b0e23bf3fd5bd099601d85f2e10`
+- Porównania wszystkich branchy wykonano względem `main`; każdy ma merge-base równy temu SHA.
+- CI aktualnego `main`: Python checks #771 PASS; Python tests #680 PASS.
+- Żaden PR nie został scalony podczas audytu.
+
+## Zbiorcze wyniki
+
+| PR | HEAD | Zmiany względem main | Ahead / behind | Python checks | Python tests | Werdykt QA |
+|---|---|---|---:|---|---|---|
+| #62 — Z-11 nawigacja NPC | `31a5078b8de587b8328bd681be46d09cde522ee0` | 6 plików: workflow, ruch załogi, layout, renderer, 2 pliki testów | 28 / 0 | #796 PASS | #705 PASS | READY FOR REVIEW |
+| #63 — Z-42 ręczny TDC | `f3bf904b06cf06fd9ff587ea0930fd6b1736e9ab` | 9 plików: core, zapis, dispatcher, model TDC, testy | 26 / 0 | #799 PASS | #708 PASS | READY FOR REVIEW |
+| #72 — Z-47 naprawy | `2935c79f9948ae4a2cc36a9871df8c728021a8f4` | 5 plików: kampania, system napraw, 3 pliki testów | 29 / 0 | #795 PASS | #704 PASS | READY FOR REVIEW |
+| #74 — uzgadnianie rezerwacji | `3bd18a7c48c81e924ee95dc303b47eb4a400e248` | 2 pliki: scheduler i test pomp | 2 / 0 | #785 PASS | #694 PASS | BLOCKED |
+| #73 — ten raport QA | `d0142fc1f7b60c2ef6eac7fd12fec34eb34aa062` | 1 plik: `docs/RAPORT_QA.md` | 3 / 0 | #794 PASS | #703 PASS | BLOCKED do CI po niniejszym commicie |
+
+Wszystkie wartości ahead/behind pochodzą z porównania commitów, a nie z opisów PR. Wszystkie workflow wymienione powyżej zakończyły się na wskazanych HEAD-ach. Po zapisaniu niniejszej aktualizacji HEAD PR #73 ulegnie zmianie i oba workflow muszą zostać ponownie sprawdzone.
+
+## PR #62 — Z-11, nawigacja NPC
+
+**Zweryfikowane w kodzie:**
+- `create_station_movement_task()` buduje segmenty marszu A* oraz odrębne segmenty przejścia przez łączniki `ladder` i `hatch`.
+- `advance_station_movement_task()` interpoluje pozycję podczas przejścia; poziom NPC zmienia się dopiero po zakończeniu segmentu. Nie ma natychmiastowego przestawienia pozycji na docelowy poziom.
+- Odcinki marszu sprawdzają kolizje przez `interior_layout._segment_is_free()`; ruch uwzględnia innych marynarzy na tym samym poziomie.
+- `submarine_interior.py` podłącza planowanie i postęp zadania do aktualizacji renderera, odtwarza zajęte stanowiska i trwające przejście po odczycie stanu schedulera.
+- Testy obejmują trasę z poziomu 0 do kiosku i pokładu oraz powrót, segmenty przejścia, brak teleportacji, kolizje, rezerwacje i odtworzenie przejścia po save/load. Testy runtime wywołują `SubmarineInteriorRenderer.update()`.
+- Workflow `Python checks` instaluje Arcade 3.3.3, więc testy renderera nie są pomijane z powodu brakującej zależności.
+
+**Wynik:** oba workflow PASS (#796/#705), branch 28 ahead / 0 behind. Wcześniejszy błąd starej asercji dla marynarza na innym poziomie został usunięty przez zastąpienie testami nowego kontraktu oraz osobnym testem nieobsługiwanych poziomów.
+
+**Werdykt: READY FOR REVIEW.** PR nadal jest Draft; autor powinien oznaczyć go jako Ready for review i uzyskać niezależne review. Nie wykonano ręcznego testu gry w zwykłym oknie graficznym — Issues #9 i #53 pozostają NOT TESTED.
+
+## PR #63 — Z-42, ręczny TDC i raporty kontaktów
+
+**Zweryfikowane w kodzie:**
+- Publiczny dispatcher rejestruje `tdc_manual_data`; komenda wymaga aktywnego wykrytego kontaktu i waliduje wszystkie cztery pola pomiaru.
+- W `ship_commands._torpedo_fire()` tryb MANUAL ma jawny guard przed wyborem wyrzutni i przed ścieżką `fire_torpedo_straight()`. Brak wykrytego/aktywnego kontaktu albo brak poprawnego ręcznego rozwiązania zwraca odmowę.
+- Testy publicznego `execute()` obejmują utratę wykrycia i wyczyszczenie selekcji; w obu przypadkach nie powstaje torpeda i nie jest zużywana amunicja.
+- `manual_tdc_solution()` sprawdza typ i komplet wymaganych kluczy oraz bezpiecznie zwraca `None` dla niekompletnych lub nieprawidłowych danych zamiast indeksować brakujący klucz.
+- `save_system._clean_campaign_state()` usuwa nieprawidłowy fragment `tdc_manual`; test ładuje uszkodzony zapis, potwierdza odrzucenie danych i bezpieczny brak rozwiązania.
+- Zachowano kontrole zalania, uzbrojenia, sektorów, niezależnej dziobowej/rufowej wyrzutni i zużycia magazynu.
+- Raporty obserwacji i ręczne pomiary starzeją się wraz z czasem symulacji; odczyt rozwiązania nie zeruje wieku ani confidence.
+
+**Pozostałe ryzyko / uwaga review:** nie znaleziono publicznej komendy przełączającej MANUAL z powrotem na AUTO. W tym PR ręczne wprowadzenie danych ustawia tryb MANUAL, ale dispatcher nie oferuje jawnego powrotu do AUTO. Należy potwierdzić, czy przełącznik jest dostarczany przez osobną ścieżkę UI; jeżeli nie, dodać jawny rozkaz i test. Brakuje również osobnego testu pełnej migracji starej kampanii pozbawionej jednocześnie pól `report_*`, `tdc_mode` i `tdc_manual`; istnieją testy kontaktu bez raportu i uszkodzonego zapisu TDC.
+
+**Wynik:** oba workflow PASS (#799/#708), branch 26 ahead / 0 behind.
+
+**Werdykt: READY FOR REVIEW**, z obowiązkowym sprawdzeniem przez reviewera ścieżki powrotu do AUTO i zgodności starszych zapisów. Nie oznacza to READY FOR MERGE. PR nadal jest Draft. Ręczny test GUI pozostaje NOT TESTED.
+
+## PR #72 — Z-47, naprawy i scheduler
+
+**Zweryfikowane w kodzie i testach:**
+- `campaign_management.advance_crew()` wywołuje `advance_repair_tasks()` w jednym miejscu. `PortManagementView.on_update()` deleguje do `advance_crew()` i nie uruchamia drugiego updatera napraw.
+- `tests/test_campaign_management.py` zawiera `test_port_update_advances_repair_once_per_frame` (sprawdza dokładnie jeden krok `delta_time × efficiency`) oraz `test_port_update_invokes_repair_advancement_once` (sprawdza pojedyncze wywołanie).
+- `test_repair_respects_actual_pump_task_reservation` uruchamia rzeczywisty `advance_systems()` i potwierdza, że mechanik zarezerwowany do pompy nie zostaje przydzielony do naprawy.
+- `test_global_air_alarm_interrupts_pump_and_repair_once` sprawdza dokładnie jedno przerwanie pompy i naprawy, zachowanie postępu i zwolnienie rezerwacji.
+- `resources_reserved` chroni przed ponownym pobraniem pieniędzy i zestawów przy wznowieniu; anulowanie zwraca zasoby. Test obejmuje również zapis/odczyt i stare kampanie bez stanu schedulera.
+- Naprawa jest stosowana po zakończeniu pracy; `completion_applied` chroni przed ponownym zastosowaniem efektu.
+
+**Wynik:** oba workflow PASS (#795/#704), branch 29 ahead / 0 behind. Wcześniejszy błąd `NameError: patch` został usunięty przez import `unittest.mock.patch`; bieżące workflow potwierdzają naprawę.
+
+**Werdykt: READY FOR REVIEW.** Nie znaleziono aktualnego blokera funkcjonalnego w zakresie PR. Wymagane niezależne formalne review oraz test integracyjny po połączeniu z PR #74. Ręczny test GUI pozostaje NOT TESTED.
+
+## PR #74 — uzgadnianie rezerwacji po zmianie składu
+
+**Zweryfikowane w kodzie:**
+- `_restore_reservations()` czyści starą mapę rezerwacji i odtwarza przydziały aktywnych zadań tylko dla obecnych i kwalifikowanych członków załogi.
+- Zadanie przypisane do nieobecnego członka albo do marynarza już zarezerwowanego przez wcześniejsze aktywne zadanie wraca do `queued`, a jego `assigned_crew_id` jest czyszczone.
+- Iteracja po kolejności zadań zapewnia deterministyczne zachowanie przy duplikacie: pierwsze kwalifikowane zadanie zachowuje rezerwację, kolejne wraca do kolejki.
+
+**Blokery testowe:**
+1. Jedyny nowy test sprawdza pojedynczą osieroconą rezerwację po usunięciu marynarza.
+2. Brakuje testu, w którym osierocona rezerwacja jest usuwana, a inna poprawna rezerwacja aktywnego zadania pozostaje zachowana.
+3. Brakuje testu dwóch aktywnych zadań przypisanych do tego samego marynarza.
+4. Brakuje testów zmiany składu podczas aktywnej pompy i naprawy, w tym potwierdzenia, że po requeue nie dochodzi do ponownego pobrania już zarezerwowanych pieniędzy/zestawów ani do podwójnej rezerwacji. Brakuje także sprawdzenia zadania ruchu NPC w takim scenariuszu.
+
+**Wynik:** oba workflow PASS (#785/#694), branch 2 ahead / 0 behind.
+
+**Werdykt: BLOCKED.** Kod wygląda poprawnie w podstawowym przypadku, ale wymagane testy mieszanych rezerwacji i integracji nie istnieją. Poprzedni komentarz QA #8118797966 oraz najnowsze polecenie menedżera #8119763186 pozostają nierozwiązane. AI-5 nie modyfikował tego brancha.
+
+## Formalne reviews i approvals
+
+Dla PR #62, #63, #72 i #74 API GitHub zwróciło pustą listę formalnych reviews; brak formalnych APPROVE i brak approvals. Nie ma również otwartych inline review threads w tych czterech PR-ach. Komentarze konwersacji zawierają ustalenia QA, ale nie są formalnym zatwierdzeniem review.
+
+Połączone konto jest autorem PR-ów, więc próba wystawienia przez nie formalnego APPROVE lub REQUEST_CHANGES jest niedozwolona przez GitHub. Każdy PR wymagający akceptacji musi otrzymać review od innego uprawnionego konta.
+
+## Konflikty i kolejność integracji
+
+- Porównania z aktualnym `main` wykazują 0 commits behind dla każdego badanego PR; nie wykryto rozjazdu bazowego.
+- PR #62 i #72 współdzielą semantykę rezerwacji `CrewTaskScheduler`: marynarz idący do stanowiska nie może być jednocześnie przypisany do naprawy/pompy.
+- PR #74 wpływa na oba powyższe systemy; przed scaleniem #74 należy uzupełnić testy, a po jego integracji ponownie uruchomić testy #62 i #72.
+- PR #63 ma odrębny zakres plików, ale należy sprawdzić ręczny przełącznik AUTO/MANUAL oraz starsze zapisy.
+- Rekomendowana kolejność: najpierw niezależne review i ewentualna integracja #72; następnie #62; potem #63. PR #74 pozostaje zablokowany do uzupełnienia testów, a jego integracja powinna nastąpić przed końcowym wspólnym testem #62/#72. Nie scalać na podstawie samego zielonego CI.
+
+## Testy ręczne i Issues
+
+- Issues #9 i #53: OPEN / NOT TESTED.
+- Nie uruchomiono gry w zwykłym oknie graficznym i nie wykonano ręcznego testu myszy, kamery, drabinek, włazów, peryskopu ani pełnej kampanii.
+- CI i testy headless nie zastępują ręcznego testu GUI.
+- Nie zmieniono stanu Issues i nie scalono żadnego PR.
+
+## Końcowa rekomendacja
+
+- **#62 — READY FOR REVIEW** (PR nadal Draft; autor powinien oznaczyć Ready i uzyskać formalny review).
+- **#63 — READY FOR REVIEW** (wymaga omówienia przełączania MANUAL → AUTO i testu pełnej migracji starego zapisu; PR nadal Draft).
+- **#72 — READY FOR REVIEW** (oba workflow PASS; formalne review wymagane).
+- **#74 — BLOCKED** (brak wymaganych testów mieszanych rezerwacji i integracji).
+- **#73 — BLOCKED do potwierdzenia obu workflow na commicie niniejszego raportu**.
+
+**READY FOR MERGE: żaden PR.** Brak formalnych approvals dla wszystkich czterech PR-ów. Nie wykonano merge ani nie ominięto branch protection.
