@@ -107,10 +107,95 @@ class StationNavigationRegressionTests(unittest.TestCase):
         self.assertTrue(advance_station_movement_task(walkers, task, 0.0))
         self.assertEqual(walkers[0]["walk_phase"], 1.0)
 
-    def test_no_sailor_on_the_station_level_means_no_task(self):
+    def test_sailor_on_level_zero_gets_a_route_to_the_deck_through_ladders(self):
         station = layout.STATION_BY_KEY["deck_gun"]
-        walkers = [{"x": -0.4, "z": 0.0, "level": 0}]
-        self.assertIsNone(create_station_movement_task(walkers, station))
+        walkers = [{
+            "crew_id": "sailor-1",
+            "x": layout.SPAWN[0],
+            "z": layout.SPAWN[1],
+            "level": 0,
+            "walk_phase": 0.0,
+        }]
+        task = create_station_movement_task(walkers, station)
+        self.assertIsNotNone(task)
+        transitions = [
+            segment for segment in task["segments"]
+            if segment["kind"] == "transition"
+        ]
+        self.assertEqual(
+            [(item["from_level"], item["to_level"]) for item in transitions],
+            [(0, 1), (1, 2)],
+        )
+        self.assertEqual(
+            [item["connector"] for item in transitions],
+            ["ladder", "hatch"],
+        )
+
+    def test_cross_level_route_uses_animated_transitions_without_teleporting(self):
+        station = layout.STATION_BY_KEY["deck_gun"]
+        walkers = [{
+            "x": layout.SPAWN[0],
+            "z": layout.SPAWN[1],
+            "level": 0,
+            "walk_phase": 0.0,
+        }]
+        task = create_station_movement_task(walkers, station)
+        self.assertIsNotNone(task)
+        saw_transition = False
+        previous = (walkers[0]["x"], walkers[0]["z"])
+        completed = False
+        for _ in range(12000):
+            old_level = walkers[0]["level"]
+            completed = advance_station_movement_task(
+                walkers, task, 0.05, other_walkers=walkers
+            )
+            walker = walkers[0]
+            current = (walker["x"], walker["z"])
+            self.assertLessEqual(math.dist(previous, current), 0.09)
+            if walker.get("transition"):
+                saw_transition = True
+                self.assertEqual(walker["level"], old_level)
+            if walker["level"] != old_level:
+                self.assertFalse(walker.get("transition"))
+            previous = current
+            if completed:
+                break
+        self.assertTrue(saw_transition)
+        self.assertTrue(completed)
+        self.assertEqual(walkers[0]["level"], 2)
+        self.assertEqual(task["phase"], "complete")
+        self.assertAlmostEqual(walkers[0]["x"], station.stand[0], places=6)
+        self.assertAlmostEqual(walkers[0]["z"], station.stand[1], places=6)
+
+    def test_cross_level_route_can_return_from_deck_to_interior(self):
+        station = layout.STATION_BY_KEY["ballast"]
+        walkers = [{
+            "x": layout.STATION_BY_KEY["deck_hatch"].stand[0],
+            "z": layout.STATION_BY_KEY["deck_hatch"].stand[1],
+            "level": 2,
+            "walk_phase": 0.0,
+        }]
+        task = create_station_movement_task(walkers, station)
+        self.assertIsNotNone(task)
+        transitions = [
+            segment for segment in task["segments"]
+            if segment["kind"] == "transition"
+        ]
+        self.assertEqual(
+            [(item["from_level"], item["to_level"]) for item in transitions],
+            [(2, 1), (1, 0)],
+        )
+        completed = False
+        for _ in range(12000):
+            completed = advance_station_movement_task(
+                walkers, task, 0.05, other_walkers=walkers
+            )
+            if completed:
+                break
+        self.assertTrue(completed)
+        self.assertEqual(walkers[0]["level"], 0)
+        self.assertAlmostEqual(walkers[0]["x"], station.stand[0], places=6)
+        self.assertAlmostEqual(walkers[0]["z"], station.stand[1], places=6)
 
     def test_changing_level_cancels_the_route_without_moving_sailor(self):
         station, walkers = self._walkers_for("deck_gun", (0.60, -1.20))
@@ -270,6 +355,87 @@ class StationNavigationRegressionTests(unittest.TestCase):
         self.assertEqual(scheduled["assigned_crew_id"], "sailor-2")
         self.assertEqual(renderer.crew_scheduler.reservations["sailor-1"], "existing-repair")
         self.assertEqual(renderer.crew_scheduler.reservations["sailor-2"], station_task)
+
+    def test_runtime_dispatches_from_level_zero_to_kiosk_and_returns(self):
+        renderer = self._runtime_renderer()
+        outbound_id = renderer.queue_crew_to_station("tower_helm")
+        self.assertIsNotNone(outbound_id)
+        for _ in range(12000):
+            renderer.update(0.05, set())
+            if renderer.crew_scheduler.tasks[outbound_id]["state"] == "completed":
+                break
+
+        walker = renderer.crew_walkers[0]
+        self.assertEqual(renderer.crew_scheduler.tasks[outbound_id]["state"], "completed")
+        self.assertEqual(walker["level"], 1)
+        self.assertEqual(walker["station_key"], "tower_helm")
+        self.assertNotIn("sailor-1", renderer.crew_scheduler.reservations)
+
+        return_id = renderer.queue_crew_to_station("ballast")
+        for _ in range(12000):
+            renderer.update(0.05, set())
+            if renderer.crew_scheduler.tasks[return_id]["state"] == "completed":
+                break
+
+        self.assertEqual(renderer.crew_scheduler.tasks[return_id]["state"], "completed")
+        self.assertEqual(renderer.crew_walkers[0]["level"], 0)
+        self.assertEqual(renderer.crew_walkers[0]["station_key"], "ballast")
+        self.assertFalse(renderer.crew_scheduler.tasks[outbound_id]["metadata"]["occupying"])
+        self.assertEqual(renderer.crew_scheduler.reservations, {})
+
+    def test_runtime_dispatches_from_level_zero_to_deck_and_returns(self):
+        renderer = self._runtime_renderer()
+        outbound_id = renderer.queue_crew_to_station("deck_gun")
+        self.assertIsNotNone(outbound_id)
+        for _ in range(16000):
+            renderer.update(0.05, set())
+            if renderer.crew_scheduler.tasks[outbound_id]["state"] == "completed":
+                break
+
+        walker = renderer.crew_walkers[0]
+        self.assertEqual(renderer.crew_scheduler.tasks[outbound_id]["state"], "completed")
+        self.assertEqual(walker["level"], 2)
+        self.assertEqual(walker["station_key"], "deck_gun")
+        self.assertNotIn("sailor-1", renderer.crew_scheduler.reservations)
+
+        return_id = renderer.queue_crew_to_station("ballast")
+        for _ in range(16000):
+            renderer.update(0.05, set())
+            if renderer.crew_scheduler.tasks[return_id]["state"] == "completed":
+                break
+
+        self.assertEqual(renderer.crew_scheduler.tasks[return_id]["state"], "completed")
+        self.assertEqual(renderer.crew_walkers[0]["level"], 0)
+        self.assertEqual(renderer.crew_walkers[0]["station_key"], "ballast")
+        self.assertEqual(renderer.crew_scheduler.reservations, {})
+
+    def test_runtime_restores_an_in_progress_ladder_transition_after_save_load(self):
+        from crew_task_scheduler import CrewTaskScheduler
+
+        renderer = self._runtime_renderer()
+        task_id = renderer.queue_crew_to_station("tower_helm")
+        for _ in range(12000):
+            renderer.update(0.05, set())
+            movement = renderer.crew_scheduler.tasks[task_id]["metadata"].get("movement", {})
+            segment_index = movement.get("segment_index", 0)
+            segments = movement.get("segments", [])
+            if (segment_index < len(segments)
+                    and segments[segment_index].get("kind") == "transition"
+                    and segments[segment_index].get("elapsed", 0.0) > 0.1):
+                break
+
+        saved = renderer.crew_scheduler.to_dict()
+        restored = self._runtime_renderer()
+        restored.crew_scheduler = CrewTaskScheduler.from_dict(
+            {"sailor-1": {}}, saved
+        )
+        restored._restore_station_movement_tasks()
+        walker = restored.crew_walkers[0]
+        self.assertEqual(walker["level"], 0)
+        self.assertEqual(walker["transition"]["from_level"], 0)
+        self.assertEqual(walker["transition"]["to_level"], 1)
+        self.assertGreater(walker["transition"]["progress"], 0.0)
+        self.assertLess(walker["transition"]["progress"], 1.0)
 
     def test_invalid_delta_time_is_rejected(self):
         for delta_time in (-0.1, float("nan"), float("inf")):
