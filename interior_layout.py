@@ -250,9 +250,9 @@ def _segment_is_free(start, end, level, step=0.045):
     )
 
 
-def _deck_path(x, z, goal):
-    """A* po siatce pokładu; obchodzi kiosk i działo zamiast wpychać gracza w kolizję."""
-    level, step = 2, 0.12
+def _grid_path(x, z, goal, level=0):
+    """A* na siatce danego poziomu; omija wyposażenie, grodzie i przeszkody pokładu."""
+    level, step = int(level), 0.12
     x0, x1, z0, z1 = bounds(level)
     columns = math.floor((x1 - x0) / step) + 1
     rows = math.floor((z1 - z0) / step) + 1
@@ -352,17 +352,13 @@ def _deck_path(x, z, goal):
 
 
 def path_to(x, z, station: Station):
-    """Trasa do stanowiska; na pokładzie omija przeszkody algorytmem A*."""
+    """Wyznacza bezkolizyjną trasę A* do stanowiska na tym samym poziomie."""
     stand_x, stand_z = station.stand
     if math.hypot(stand_x - x, stand_z - z) < 0.05:
         return []
-    if station.level == 2:
-        return _deck_path(x, z, (stand_x, stand_z))
-    if station.level == 1:
-        # Górny pas przejścia omija pulpit sterowy oraz kolumnę peryskopu.
-        lane_z = 0.55
-        return [(x, lane_z), (stand_x, lane_z), (stand_x, stand_z)]
-    return [(x, 0.0), (stand_x, 0.0), (stand_x, stand_z)]
+    if not is_free(stand_x, stand_z, station.level):
+        return []
+    return _grid_path(x, z, (stand_x, stand_z), station.level)
 
 
 def room_name(x, level=0):
