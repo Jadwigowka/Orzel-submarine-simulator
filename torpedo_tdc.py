@@ -39,7 +39,8 @@ def advance_manual_tdc_age(data: Any, delta_time: float) -> None:
     delta = _finite(delta_time, "delta_time")
     if delta < 0:
         raise ValueError("delta_time nie może być ujemny.")
-    manual = getattr(data, "campaign_state", {}).get("tdc_manual")
+    campaign = getattr(data, "campaign_state", None)
+    manual = campaign.get("tdc_manual") if isinstance(campaign, dict) else None
     if isinstance(manual, dict):
         manual["age_seconds"] = max(
             0.0, _finite(manual.get("age_seconds", 0.0), "wiek ręcznych danych") + delta
@@ -144,7 +145,8 @@ def manual_tdc_solution(data: Any, contact: dict,
     max_age = _finite(max_age_seconds, "maksymalny wiek raportu")
     if max_age < 0:
         raise ValueError("Maksymalny wiek raportu nie może być ujemny.")
-    manual = getattr(data, "campaign_state", {}).get("tdc_manual", {})
+    campaign = getattr(data, "campaign_state", None)
+    manual = campaign.get("tdc_manual", {}) if isinstance(campaign, dict) else {}
     if use_manual_data:
         if not isinstance(manual, dict) or manual.get("target_id") != contact.get("id"):
             return None
