@@ -100,8 +100,8 @@ class RepairCrewIntegrationTests(unittest.TestCase):
 
         repair_system(fast, "Silniki diesla")
         repair_system(slow, "Silniki diesla")
-        advance_systems(fast, 10.0)
-        advance_systems(slow, 10.0)
+        advance_crew(fast, 10.0)
+        advance_crew(slow, 10.0)
 
         fast_task = get_crew_task_scheduler(fast).list_tasks(states=("running",))[0]
         slow_task = get_crew_task_scheduler(slow).list_tasks(states=("running",))[0]
@@ -171,7 +171,7 @@ class RepairCrewIntegrationTests(unittest.TestCase):
         self.assertEqual(restored_task["state"], "running")
         self.assertEqual(restored_task["progress"], progress)
         self.assertEqual(restored_scheduler.reservations, {"mechanic": task_id})
-        advance_systems(restored_data, 40.0)
+        advance_crew(restored_data, 40.0)
         self.assertEqual(
             restored_data.campaign_state["maintenance"]["Silniki diesla"], 85.0
         )
@@ -216,7 +216,7 @@ class RepairCrewIntegrationTests(unittest.TestCase):
         restored = from_dict(payload)
         self.assertNotIn("crew_tasks", restored.campaign_state)
         self.assertTrue(repair_system(restored, "Silniki diesla")[0])
-        advance_systems(restored, 60.0)
+        advance_crew(restored, 60.0)
 
         self.assertEqual(restored.campaign_state["maintenance"]["Silniki diesla"], 85.0)
         self.assertIn("crew_tasks", restored.campaign_state)
