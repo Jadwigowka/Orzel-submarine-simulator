@@ -46,6 +46,19 @@ def _crew_condition(member):
     return health, fatigue, skill, available
 
 
+def _has_required_specialties(member, task):
+    required = set(task.get("required_specialties", ()))
+    specialties = member.get("specialties", ())
+    if isinstance(specialties, str):
+        specialties = (specialties,)
+    available = {str(item) for item in specialties if str(item)}
+    for field in ("specialty", "role"):
+        value = member.get(field)
+        if value:
+            available.add(str(value))
+    return required.issubset(available)
+
+
 def _eligible_crew(scheduler, task_id):
     candidates = []
     for crew_id in scheduler.available_crew(task_id):
@@ -311,6 +324,10 @@ def advance_repair_tasks(data, delta_time):
             scheduler.interrupt(task_id, "crew_missing")
             continue
         health, fatigue, skill, available = _crew_condition(member)
+        current_task = scheduler.tasks.get(task_id, {})
+        if not _has_required_specialties(member, current_task):
+            scheduler.interrupt(task_id, "qualification_lost")
+            continue
         if not available or health < MIN_REPAIR_HEALTH or fatigue >= MAX_REPAIR_FATIGUE:
             scheduler.interrupt(task_id, "crew_unavailable")
             continue
