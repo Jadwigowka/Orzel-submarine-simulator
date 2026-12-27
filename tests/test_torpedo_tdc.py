@@ -359,7 +359,7 @@ class TorpedoTdcIntegrationTests(unittest.TestCase):
                 self.assertEqual(data.active_torpedoes, [])
                 self.assertEqual(data.torpedos_in_magazine, 20)
 
-    def test_malformed_manual_tdc_is_rejected_without_key_error(self):
+    def test_incomplete_manual_tdc_refuses_armed_fire_without_key_error(self):
         data = self.make_data()
         data.campaign_state["tdc_mode"] = "MANUAL"
         data.campaign_state["tdc_manual"] = {
