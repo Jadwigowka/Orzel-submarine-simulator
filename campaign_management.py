@@ -387,49 +387,17 @@ def treat_crew(data) -> tuple[bool, str]:
 
 
 def field_repair(data) -> tuple[bool, str]:
-    """Naprawa siłami załogi na morzu; słabsza niż w stoczni i zużywa zestaw."""
-    ensure_campaign_data(data)
-    inventory = ensure_inventory(data)
-    if inventory["zestawy naprawcze"] <= 0:
-        return False, "Brak zestawów naprawczych w magazynie."
-    if inventory["narzędzia"] <= 0:
-        return False, "Brak narzędzi — naprawa niemożliwa."
-    maintenance = data.campaign_state["maintenance"]
-    system = min(maintenance, key=maintenance.get)
-    if data.flooding_percent > 0 or data.hull_integrity < 75:
-        consume_item(data, "zestawy naprawcze")
-        data.flooding_percent = max(0.0, data.flooding_percent - 20.0)
-        data.hull_integrity = max(data.hull_integrity, min(75.0, data.hull_integrity + 10.0))
-        from damage_model import repair_compartments
-        repair_compartments(data, 10.0)
-        return True, (f"Uszczelniono kadłub: {data.hull_integrity:.0f}%, "
-                      f"zalanie {data.flooding_percent:.0f}%.")
-    if maintenance[system] < 90:
-        consume_item(data, "zestawy naprawcze")
-        maintenance[system] = min(90.0, maintenance[system] + 20.0)
-        return True, f"Naprawiono: {system} ({maintenance[system]:.0f}%)."
-    return False, "Nic nie wymaga naprawy, której załoga może dokonać na morzu."
+    """Zleca naprawę polową; postęp wykonuje wykwalifikowany członek załogi."""
+    from repair_system import schedule_field_repair
+
+    return schedule_field_repair(data)
 
 
 def repair_system(data, system: str) -> tuple[bool, str]:
-    ensure_campaign_data(data)
-    maintenance = data.campaign_state["maintenance"]
-    if system not in maintenance:
-        return False, "Nieznany system okrętu."
-    current = float(maintenance[system])
-    missing = math.ceil(100 - current)
-    if missing <= 0:
-        return False, "Ten system nie wymaga naprawy."
-    if ensure_inventory(data)["zestawy naprawcze"] <= 0:
-        return False, "Brak zestawów naprawczych. Zamów je w zaopatrzeniu."
-    restored = min(35, missing)
-    cost = restored * 12
-    if data.money < cost:
-        return False, f"Naprawa wymaga {cost} zł."
-    data.money -= cost
-    consume_item(data, "zestawy naprawcze")
-    maintenance[system] = min(100, current + restored)
-    return True, f"Naprawiono {system}: +{restored}%."
+    """Zleca naprawę systemu, zachowując dotychczasowe API (bool, komunikat)."""
+    from repair_system import schedule_system_repair
+
+    return schedule_system_repair(data, system)
 
 
 def service_ship(data, action: str) -> tuple[bool, str]:
@@ -559,6 +527,8 @@ def advance_crew(data, delta_time: float) -> None:
         if member["fatigue"] > 95 and member["morale"] < 20:
             member["health"] = max(0, float(member.get("health", 100)) - delta_time * 0.00002)
     data.crew_morale = sum(float(member.get("morale", 0)) for member in members) / len(members)
+    from repair_system import advance_repair_tasks
+    advance_repair_tasks(data, delta_time)
 
 
 def advance_side_mission(data, delta_time: float) -> None:
@@ -821,6 +791,10 @@ class PortManagementView(arcade.View):
                 return
 
     def on_update(self, delta_time):
+        if getattr(self, "data", None) is not None:
+            # Port i rejs korzystają z jednego wejścia symulacji załogi.
+            # advance_crew wywołuje advance_repair_tasks dokładnie raz.
+            advance_crew(self.data, delta_time)
         blend = min(1.0, max(0.0, delta_time) * 14.0)
         keys = set(self.hover_amounts)
         if self.hover_target is not None:

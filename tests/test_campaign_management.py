@@ -164,7 +164,47 @@ class CampaignManagementTests(unittest.TestCase):
         self.assertTrue(ok)
         ok, _ = repair_system(data, "Silniki diesla")
         self.assertTrue(ok)
+        self.assertEqual(data.campaign_state["maintenance"]["Silniki diesla"], 50)
+        from repair_system import advance_repair_tasks
+        advance_repair_tasks(data, 120.0)
         self.assertEqual(data.campaign_state["maintenance"]["Silniki diesla"], 85)
+
+    def test_workshop_repairs_progress_while_port_view_is_open(self):
+        data = self.make_game()
+        data.campaign_state["maintenance"]["Silniki diesla"] = 50.0
+        ok, _ = repair_system(data, "Silniki diesla")
+        self.assertTrue(ok)
+        view = PortManagementView.__new__(PortManagementView)
+        view.data = data
+        view.hover_target = None
+        view.hover_amounts = {}
+
+        view.on_update(60.0)
+
+        self.assertEqual(data.campaign_state["maintenance"]["Silniki diesla"], 85.0)
+
+    def test_port_update_advances_repair_once_per_frame(self):
+        from pump_system import get_crew_task_scheduler
+
+        data = self.make_game()
+        data.campaign_state["maintenance"]["Silniki diesla"] = 50.0
+        self.assertTrue(repair_system(data, "Silniki diesla")[0])
+        view = PortManagementView.__new__(PortManagementView)
+        view.data = data
+        view.hover_target = None
+        view.hover_amounts = {}
+
+        view.on_update(10.0)
+
+        task = get_crew_task_scheduler(data).list_tasks(states=("running",))[0]
+        member = data.crew[task["assigned_crew_id"]]
+        efficiency = (
+            (0.5 + float(member.get("skill", 45)) / 100.0)
+            * (0.5 + float(member.get("health", 100)) / 200.0)
+            * max(0.25, 1.0 - float(member.get("fatigue", 0)) / 125.0)
+        )
+        # Jedno wywołanie on_update ma naliczyć dokładnie jeden delta_time.
+        self.assertAlmostEqual(task["progress"], 10.0 * efficiency)
 
     def test_hydraulics_are_available_in_workshop_repairs(self):
         data = self.make_game()
@@ -174,6 +214,9 @@ class CampaignManagementTests(unittest.TestCase):
         self.assertTrue(ok)
         ok, _ = repair_system(data, "Hydraulika")
         self.assertTrue(ok)
+        self.assertEqual(data.campaign_state["maintenance"]["Hydraulika"], 50.0)
+        from repair_system import advance_repair_tasks
+        advance_repair_tasks(data, 120.0)
         self.assertEqual(data.campaign_state["maintenance"]["Hydraulika"], 85.0)
 
     def test_dock_repairs_hull_flooding_and_oxygen(self):
@@ -304,6 +347,25 @@ class CampaignManagementTests(unittest.TestCase):
         self.assertEqual(restored.campaign_state["mission_id"], "recon")
         self.assertEqual(restored.campaign_state["sea_seconds"], 4567.0)
         self.assertEqual(restored.campaign_state["patrol_start_sea_seconds"], 1234.0)
+
+
+    def test_port_update_invokes_repair_advancement_once(self):
+        from repair_system import advance_repair_tasks
+
+        data = self.make_game()
+        view = PortManagementView.__new__(PortManagementView)
+        view.data = data
+        view.hover_target = None
+        view.hover_amounts = {}
+
+        with patch(
+            "repair_system.advance_repair_tasks",
+            wraps=advance_repair_tasks,
+        ) as advance_repairs:
+            view.on_update(1.0)
+
+        self.assertEqual(advance_repairs.call_count, 1)
+        self.assertEqual(advance_repairs.call_args.args, (data, 1.0))
 
 
 if __name__ == "__main__":

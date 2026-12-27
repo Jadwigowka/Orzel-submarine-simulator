@@ -43,9 +43,12 @@ class ShipInventoryTests(unittest.TestCase):
         self.assertEqual(ensure_inventory(data)["apteczki"], 3)
         data.campaign_state["maintenance"]["Peryskop"] = 50
         self.assertTrue(repair_system(data, "Peryskop")[0])
+        from repair_system import advance_repair_tasks
+        advance_repair_tasks(data, 120.0)
         self.assertEqual(ensure_inventory(data)["zestawy naprawcze"], 5)
         data.flooding_percent = 30.0
         self.assertTrue(field_repair(data)[0])
+        advance_repair_tasks(data, 120.0)
         self.assertEqual((ensure_inventory(data)["zestawy naprawcze"], data.flooding_percent), (4, 10.0))
         data.position_x_nm = 5.0
         self.assertTrue(deploy_minefield(data)[0])
@@ -68,7 +71,8 @@ class ShipInventoryTests(unittest.TestCase):
             field_repair(data)
             deploy_minefield(data)
         stock = ensure_inventory(data)
-        self.assertEqual((stock["apteczki"], stock["zestawy naprawcze"], stock["miny morskie"]), (0, 0, 0))
+        # Ranny personel nie może rozpocząć naprawy ani zużyć zarezerwowanych zasobów.
+        self.assertEqual((stock["apteczki"], stock["zestawy naprawcze"], stock["miny morskie"]), (0, 6, 0))
 
     def test_old_supply_counters_are_migrated_and_saved(self):
         from campaign_management import ensure_campaign_data
