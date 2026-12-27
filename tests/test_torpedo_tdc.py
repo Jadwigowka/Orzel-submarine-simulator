@@ -257,6 +257,21 @@ class TorpedoTdcIntegrationTests(unittest.TestCase):
         self.assertEqual(data.campaign_state["tdc_manual"]["age_seconds"], age_before)
         self.assertEqual(age_before, 45.0)
 
+    def test_manual_tdc_age_handles_missing_campaign_state(self):
+        data = SimpleNamespace(position_x_nm=0.0, position_y_nm=0.0, campaign_state=None)
+        advance_sonar_data = data
+        from torpedo_tdc import advance_manual_tdc_age
+        advance_manual_tdc_age(advance_sonar_data, 0.25)
+        self.assertIsNone(manual_tdc_solution(data, {"id": "C-01"}))
+
+    def test_manual_tdc_solution_accepts_exact_age_limit_but_rejects_older_data(self):
+        data = self.make_data()
+        set_manual_tdc_data(data, "C-01", 0.0, 4.0, 90.0, 8.0)
+        data.campaign_state["tdc_manual"]["age_seconds"] = 600.0
+        self.assertIsNotNone(manual_tdc_solution(data, data.sonar_contacts[0]))
+        data.campaign_state["tdc_manual"]["age_seconds"] = 600.001
+        self.assertIsNone(manual_tdc_solution(data, data.sonar_contacts[0]))
+
     def test_empty_active_torpedo_list_is_safe(self):
         data = self.make_data()
         data.active_torpedoes = []
