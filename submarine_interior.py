@@ -716,6 +716,19 @@ class SubmarineInteriorRenderer:
         self._save_crew_scheduler()
         return task_id
 
+    def _reserved_crew_walker_indices(self):
+        """Indeksy marynarzy zajętych zadaniem lub stojących przy stanowisku."""
+        reserved = {
+            self.crew_walker_by_id[crew_id]
+            for crew_id in self.crew_scheduler.reservations
+            if crew_id in self.crew_walker_by_id
+        }
+        reserved.update(
+            index for index, walker in enumerate(self.crew_walkers)
+            if walker.get("station_key")
+        )
+        return reserved
+
     def _update_crew_station_tasks(self, delta_time):
         """Przydziela i prowadzi ruch NPC; scheduler rezerwuje marynarza i stanowisko."""
         occupied = {}
@@ -764,6 +777,7 @@ class SubmarineInteriorRenderer:
                         and previous_metadata.get("occupant_crew_id") == crew_id):
                     previous_metadata["occupying"] = False
             current = self.crew_scheduler.tasks[scheduled["task_id"]]
+            walker.pop("station_key", None)
             current["metadata"].update({
                 "station_key": station_key,
                 "crew_id": crew_id,
@@ -1080,11 +1094,7 @@ class SubmarineInteriorRenderer:
             self.message_timer = max(0.0, self.message_timer - delta_time)
         self.deck_gun_recoil = max(0.0, self.deck_gun_recoil - delta_time * 2.8)
         self._update_crew_station_tasks(delta_time)
-        reserved_crew = {
-            self.crew_walker_by_id[crew_id]
-            for crew_id in self.crew_scheduler.reservations
-            if crew_id in self.crew_walker_by_id
-        }
+        reserved_crew = self._reserved_crew_walker_indices()
         advance_crew_walkers(
             self.crew_walkers, delta_time, -13.2, 13.2,
             blocked_x=self.position[0] if self.level == 0 else None,
