@@ -9,6 +9,7 @@ import interior_layout as layout
 from torpedo_system import flood_torpedo_tubes
 from torpedo_system import tube_status
 from ship_inventory import weapon_state
+from torpedo_tdc import record_observation
 
 try:
     # Arcade 3.x używa klawiszy Pyglet; import bezpośredni działa również,
@@ -185,6 +186,7 @@ class FirstPersonTests(GuiTestCase):
         self.press(K.F, K.H)
         self.assertEqual(self.data.sonar_mode, "PASSIVE")
         self.data.sonar_contacts[0].update(x_nm=3.0, y_nm=0.0, detected=True, confidence=100.0)
+        record_observation(self.data, self.data.sonar_contacts[0])
         self.press(K.T, K.F)
         self.draw()
         self.interior.place_at("torpedoes")
@@ -256,6 +258,7 @@ class FirstPersonTests(GuiTestCase):
         self.assertIn("SPACJA  RUFOWA", buttons)
         target = self.data.sonar_contacts[0]
         target.update(x_nm=-3.0, y_nm=0.0, detected=True, confidence=100.0, sunk=False)
+        record_observation(self.data, target)
         self.data.sonar_contacts = [target]
         panel_left, panel_bottom, *_ = self.view._station_panel_geometry()
         self.view._panel_click(panel_left + 120, panel_bottom + 183)
@@ -407,7 +410,7 @@ class PeriscopeRuntimeTests(GuiTestCase):
         # Z zanurzenia: wynurzony okręt spłoszyłby cel i torpeda by chybiła.
         self.data.depth, self.data.ballast_level = 10.0, 5.0
         target = self.data.sonar_contacts[0]
-        target.update(x_nm=10.0, y_nm=-1.5, speed=0.0)
+        target.update(x_nm=10.0, y_nm=-1.5, speed=0.0, detected=True, confidence=100.0)
         self.press(K.P)
         self.assertFalse(self.view.periscope_active)
         self.press(K.F, K.P)
@@ -419,6 +422,7 @@ class PeriscopeRuntimeTests(GuiTestCase):
         self.event("on_mouse_press", 640, 360, 1, 0)
         self.assertAlmostEqual(target["range_nm"], 1.5, delta=0.1)
         self.assertAlmostEqual(target["bearing"], 180.0)
+        record_observation(self.data, target)
         self.assertTrue(flood_torpedo_tubes(self.data, "DZIÓB")[0])
         self.press(K.T, K.U, K.SPACE)
         self.draw()

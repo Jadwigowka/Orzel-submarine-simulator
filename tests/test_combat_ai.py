@@ -8,6 +8,7 @@ from game_core import (GameData, autopilot_goal, advance_navigation, advance_son
 from mine_warfare import advance_minefields
 from save_system import from_dict, to_dict
 from world_map import PORTS, advance_position, ensure_world_position, is_sea, keep_contacts_at_sea, local_to_world
+from torpedo_tdc import record_observation
 
 
 class CombatTests(unittest.TestCase):
@@ -57,7 +58,12 @@ class CombatTests(unittest.TestCase):
 
     def test_torpedo_leads_moving_target(self):
         target = self.data.sonar_contacts[0]
-        target.update(x_nm=13.0, y_nm=0.0, course=90.0, speed=10.0, detected=True)
+        target.update(x_nm=13.0, y_nm=0.0, course=90.0, speed=10.0, detected=True, confidence=100.0)
+        self.data.active_ping_timer = 8.0
+        # Dwie rzeczywiste obserwacje pozwalają wyestymować ruch bez odczytu
+        # ukrytego kursu i prędkości celu przez TDC.
+        advance_sonar(self.data, 1.0)
+        advance_sonar(self.data, 1.0)
         self.data.selected_target_id = target["id"]
         self.assertTrue(fire_torpedo(self.data))
         money = self.data.money

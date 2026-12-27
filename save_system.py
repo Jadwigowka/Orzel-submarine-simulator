@@ -56,6 +56,31 @@ def _clean_campaign_state(raw: dict) -> dict:
         if key in state and not isinstance(state[key], dict):
             del state[key]
 
+    if "tdc_mode" in state and state["tdc_mode"] not in {"AUTO", "MANUAL"}:
+        del state["tdc_mode"]
+    manual_tdc = state.get("tdc_manual")
+    if manual_tdc is not None:
+        required_manual = ("target_id", "bearing_degrees", "range_nm", "course_degrees", "speed_knots")
+        valid_manual = (
+            isinstance(manual_tdc, dict)
+            and isinstance(manual_tdc.get("target_id"), str)
+            and bool(manual_tdc.get("target_id"))
+            and all(_is_number(manual_tdc.get(field)) for field in required_manual[1:])
+            and _is_number(manual_tdc.get("age_seconds", 0.0))
+            and _is_number(manual_tdc.get("own_x_nm", 0.0))
+            and _is_number(manual_tdc.get("own_y_nm", 0.0))
+        )
+        if valid_manual:
+            valid_manual = (
+                0.0 <= manual_tdc["bearing_degrees"] < 360.0
+                and manual_tdc["range_nm"] > 0.0
+                and 0.0 <= manual_tdc["course_degrees"] < 360.0
+                and 0.0 <= manual_tdc["speed_knots"] <= 50.0
+                and manual_tdc.get("age_seconds", 0.0) >= 0.0
+            )
+        if not valid_manual:
+            state.pop("tdc_manual", None)
+
     world = state.get("world")
     if world is not None:
         texts = {"weather", "day_phase", "active_watch"}
@@ -104,6 +129,7 @@ def _clean_campaign_state(raw: dict) -> dict:
     history = state.get("mission_history", [])
     state["mission_history"] = [item for item in history if isinstance(item, dict)
                                 ] if isinstance(history, list) else []
+
     return state
 
 
@@ -373,6 +399,29 @@ def from_dict(payload: Any) -> GameData:
             raise SaveError("Nieprawidłowy stan zatopienia kontaktu.")
         clean["identified"] = contact.get("identified") is True
         clean["discovered"] = contact.get("discovered") is True or detected
+        report_numeric = (
+            "report_bearing_degrees", "report_range_nm", "report_course_degrees",
+            "report_speed_knots", "report_age_seconds", "report_confidence",
+            "report_own_x_nm", "report_own_y_nm",
+            "report_previous_x_nm", "report_previous_y_nm",
+        )
+        for field in report_numeric:
+            if field not in contact:
+                continue
+            value = _finite_number(contact[field], "sonar_contacts." + field)
+            if field in {"report_bearing_degrees", "report_course_degrees"}:
+                value %= 360.0
+            elif field in {"report_range_nm", "report_age_seconds"} and value < 0:
+                raise SaveError(f"Nieprawidłowe pole raportu: {field}")
+            elif field == "report_confidence" and not 0 <= value <= 100:
+                raise SaveError("Nieprawidłowa pewność raportu kontaktu.")
+            elif field == "report_speed_knots" and not 0 <= value <= 50:
+                raise SaveError("Nieprawidłowa prędkość raportu kontaktu.")
+            clean[field] = value
+        if "report_velocity_known" in contact:
+            if not isinstance(contact["report_velocity_known"], bool):
+                raise SaveError("Nieprawidłowy stan estymacji prędkości kontaktu.")
+            clean["report_velocity_known"] = contact["report_velocity_known"]
         for field in ("range_nm", "bearing"):
             if field in contact:
                 clean[field] = max(0.0, _finite_number(contact[field], f"sonar_contacts.{field}"))

@@ -14,6 +14,7 @@ from world_map import PORTS
 from ship_inventory import equip_vis, fire_vis, holster_weapon, reload_vis
 from torpedo_system import (can_reload_torpedo, consume_torpedo_tube, flood_torpedo_tubes,
                              ready_torpedo, reload_torpedo, tube_status)
+from torpedo_tdc import manual_tdc_solution, set_manual_tdc_data
 
 DEPTH_STEP_METERS = 1.0
 
@@ -185,18 +186,55 @@ def _torpedo_reload(data, launcher):
     return reload_torpedo(data, launcher)
 
 
+def _tdc_manual_data(data, values):
+    if not isinstance(values, dict):
+        return False, "DANE TDC MUSZĄ BYĆ PRZEKAZANE W POSTACI SŁOWNIKA."
+    target_id = values.get("target_id", data.selected_target_id)
+    if target_id is None:
+        return False, "WYBIERZ KONTAKT PRZED WPROWADZENIEM DANYCH TDC."
+    contact = next((item for item in data.sonar_contacts
+                    if item.get("id") == target_id and item.get("detected")
+                    and not item.get("sunk", False)), None)
+    if contact is None:
+        return False, "DANE TDC MOŻNA PRZYPISAĆ TYLKO DO WYKRYTEGO, AKTYWNEGO KONTAKTU."
+    try:
+        set_manual_tdc_data(
+            data, target_id,
+            values["bearing_degrees"], values["range_nm"],
+            values["course_degrees"], values["speed_knots"],
+        )
+    except (KeyError, TypeError, ValueError) as exc:
+        return False, f"NIEPRAWIDŁOWE DANE TDC: {exc}"
+    data.campaign_state["tdc_mode"] = "MANUAL"
+    return True, "RĘCZNE DANE TDC ZAPISANE — TRYB MANUAL."
+
+
 def _torpedo_fire(data, launcher=None):
     if data.interior_systems.get("torpedoes") != "UZBROJONE":
         return False, "WYRZUTNIE ZABEZPIECZONE — uzbrój je (U)."
+    campaign = getattr(data, "campaign_state", {})
+    tdc_mode = campaign.get("tdc_mode", "AUTO") if isinstance(campaign, dict) else "AUTO"
     selected_contact = next(
         (item for item in data.sonar_contacts
          if item.get("id") == data.selected_target_id
          and item.get("detected") and not item.get("sunk", False)),
         None,
     )
+
+    # MANUAL nigdy nie może przejść do strzału prostego ani korzystać z
+    # ukrytego modelu ruchu po utracie wykrycia lub pomiaru.
+    solution = None
+    if tdc_mode == "MANUAL":
+        if selected_contact is None:
+            return False, "TRYB MANUAL WYMAGA WYBRANEGO, WYKRYTEGO I AKTYWNEGO KONTAKTU."
+        solution = manual_tdc_solution(data, selected_contact, use_manual_data=True)
+        if solution is None:
+            return False, "TRYB MANUAL WYMAGA POPRAWNYCH, AKTUALNYCH RĘCZNYCH DANYCH TDC."
+
     if launcher is None:
         if selected_contact is not None:
-            solution = intercept_solution(data, selected_contact)
+            if solution is None:
+                solution = manual_tdc_solution(data, selected_contact, use_manual_data=False)
             if solution is None:
                 return False, "NIE MOŻNA WYZNACZYĆ KURSU TORPEDY."
             relative = (solution[0] - data.heading_degrees + 180.0) % 360.0 - 180.0
@@ -214,7 +252,6 @@ def _torpedo_fire(data, launcher=None):
     if fired:
         consume_torpedo_tube(data, launcher)
     return fired, data.last_torpedo_message
-
 
 def _gun_aim(data, step):
     data.gun_bearing_degrees = max(-160.0, min(160.0, float(data.gun_bearing_degrees) + float(step)))
@@ -292,6 +329,7 @@ COMMANDS = {
     "tubes_flood_aft": lambda data, _: _tubes_flood(data, "RUFA"),
     "torpedo_reload_forward": lambda data, _: _torpedo_reload(data, "DZIÓB"),
     "torpedo_reload_aft": lambda data, _: _torpedo_reload(data, "RUFA"),
+    "tdc_manual_data": _tdc_manual_data,
     "torpedo_fire": _torpedo_fire,
     "torpedo_fire_forward": lambda data, _: _torpedo_fire(data, "DZIÓB"),
     "torpedo_fire_aft": lambda data, _: _torpedo_fire(data, "RUFA"),
@@ -315,8 +353,8 @@ STATION_COMMANDS = {
     "ballast": {"ballast_forward_step", "ballast_aft_step", "ballast_both_step", "ballast_hold", "ballast_quick_dive", "ballast_emergency_blow"},
     "engines": {"engine_toggle", "propulsion_toggle", "telegraph", "telegraph_step", "reverse_toggle"},
     "sonar": {"sonar_toggle", "sonar_ping", "target_next"},
-    "torpedoes": {"tubes_arm", "tubes_flood_forward", "torpedo_reload_forward", "torpedo_fire_forward", "target_next"},
-    "torpedoes_aft": {"tubes_arm", "tubes_flood_aft", "torpedo_reload_aft", "torpedo_fire_aft", "target_next"},
+    "torpedoes": {"tubes_arm", "tubes_flood_forward", "torpedo_reload_forward", "torpedo_fire_forward", "tdc_manual_data", "target_next"},
+    "torpedoes_aft": {"tubes_arm", "tubes_flood_aft", "torpedo_reload_aft", "torpedo_fire_aft", "tdc_manual_data", "target_next"},
     "deck_gun": {"gun_aim", "gun_elevation", "gun_fire", "target_next"},
     "periscope": {"periscope_toggle", "target_next", "torpedo_fire"},
     "radio": {"radio_toggle"},

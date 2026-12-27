@@ -11,6 +11,7 @@ from typing import Final
 
 from historical_data import commander_matches_boat
 from world_map import advance_rhumb_position, is_sea, local_to_world
+from torpedo_tdc import advance_manual_tdc_age, advance_report_age, contact_report, manual_tdc_solution, record_observation
 
 
 @dataclass(frozen=True)
@@ -586,11 +587,13 @@ def advance_sonar(data: GameData, delta_time: float) -> None:
     if not math.isfinite(delta_time) or delta_time < 0:
         raise ValueError("delta_time sonaru musi być skończonym, nieujemnym czasem")
     initialize_sonar_contacts(data)
+    advance_manual_tdc_age(data, delta_time)
     data.active_ping_timer = max(0.0, data.active_ping_timer - delta_time)
     data.self_detectable_timer = max(0.0, data.self_detectable_timer - delta_time)
     data.sonar_scan_timer += delta_time
 
     for contact in data.sonar_contacts:
+        advance_report_age(contact, delta_time)
         if contact.get("sunk", False):
             continue
         heading = math.radians(float(contact["course"]))
@@ -639,6 +642,10 @@ def advance_sonar(data: GameData, delta_time: float) -> None:
         if contact["detected"]:
             # Rozpoznanie zostaje zapamiętane także po utracie kontaktu.
             contact["discovered"] = True
+            # Raport odświeża wyłącznie bieżący, rzeczywisty pomiar — nie sam
+            # fakt, że confidence utrzymuje kontakt ponad progiem wykrycia.
+            if active_detected or passive_detected or sighted:
+                record_observation(data, contact)
 
 
 def set_sonar_mode(data: GameData, mode: str) -> None:
@@ -716,11 +723,27 @@ def fire_torpedo(data: GameData, launcher_preference: str | None = None) -> bool
     if data.torpedos_in_magazine <= 0:
         data.last_torpedo_message = "BRAK TORPED W MAGAZYNIE"
         return False
-    dx = float(target["x_nm"]) - data.position_x_nm
-    dy = float(target["y_nm"]) - data.position_y_nm
-    distance = math.hypot(dx, dy)
-    solution = intercept_solution(data, target)
-    if solution is None or solution[1] > TORPEDO_RUN_SECONDS:
+    tdc_mode = getattr(data, "campaign_state", {}).get("tdc_mode", "AUTO")
+    use_manual_data = tdc_mode == "MANUAL"
+    manual_data = getattr(data, "campaign_state", {}).get("tdc_manual", {})
+    has_manual_data = (
+        isinstance(manual_data, dict)
+        and manual_data.get("target_id") == target.get("id")
+    )
+    report = contact_report(target)
+    solution = manual_tdc_solution(data, target, use_manual_data=use_manual_data)
+    if solution is None:
+        data.last_torpedo_message = (
+            "BRAK AKTUALNYCH DANYCH TDC — odśwież obserwację"
+            + (" lub wprowadź dane ręcznie." if use_manual_data else ".")
+        )
+        return False
+    distance = (
+        float(manual_data["range_nm"])
+        if use_manual_data and has_manual_data
+        else report["range_nm"] if report is not None else 0.0
+    )
+    if solution[1] > TORPEDO_RUN_SECONDS:
         data.last_torpedo_message = "CEL POZA ZASIĘGIEM: %.1f Mm" % distance
         return False
     if len(data.active_torpedoes) >= MAX_ACTIVE_TORPEDOES:

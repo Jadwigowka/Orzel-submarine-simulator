@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from game_core import GameData, SHIPS, advance_navigation, fire_deck_gun, set_engine_state, advance_systems, apply_damage, set_propulsion_mode, advance_sonar, set_sonar_mode, trigger_active_sonar, initialize_sonar_contacts, select_sonar_target, fire_torpedo, advance_torpedoes, current_max_speed, teleport_near_nearest_enemy
 import ship_models
+from torpedo_tdc import record_observation
 
 
 class EnemyTeleportCheatTests(unittest.TestCase):
@@ -515,6 +516,8 @@ class TorpedoCombatTests(unittest.TestCase):
         target["course"] = 0.0
         target["speed"] = 0.0
         target["detected"] = True
+        target["confidence"] = 100.0
+        record_observation(self.data, target)
 
     def test_select_and_fire_torpedo(self):
         target = select_sonar_target(self.data)
@@ -570,6 +573,7 @@ class TorpedoCombatTests(unittest.TestCase):
         target = self.data.sonar_contacts[0]
         target["x_nm"] = 5.0
         target["y_nm"] = 0.0
+        record_observation(self.data, target)
         select_sonar_target(self.data)
         self.assertTrue(fire_torpedo(self.data))
         target["y_nm"] = 0.02
@@ -602,6 +606,7 @@ class TorpedoCombatTests(unittest.TestCase):
         target = self.data.sonar_contacts[0]
         target["x_nm"] = 5.0
         target["y_nm"] = 4.0
+        record_observation(self.data, target)
         select_sonar_target(self.data)
         self.assertTrue(fire_torpedo(self.data))
         expected = math.degrees(math.atan2(-4.0, 5.0)) % 360.0
@@ -611,6 +616,7 @@ class TorpedoCombatTests(unittest.TestCase):
         target = self.data.sonar_contacts[0]
         target["x_nm"] = -5.0
         target["y_nm"] = 0.0
+        record_observation(self.data, target)
         select_sonar_target(self.data)
         self.assertTrue(fire_torpedo(self.data))
         self.assertEqual(self.data.active_torpedoes[0]["launcher"], "RUFA")
@@ -622,18 +628,22 @@ class TorpedoCombatTests(unittest.TestCase):
         target["x_nm"] = -5.0
         target["y_nm"] = 0.0
         target["detected"] = True
+        target["confidence"] = 100.0
+        record_observation(self.data, target)
         select_sonar_target(self.data)
         self.assertFalse(fire_torpedo(self.data))
 
     def test_torpedo_rejects_target_beyond_maximum_range(self):
         self.data.sonar_contacts[0]["x_nm"] = 20.0
         self.data.sonar_contacts[0]["y_nm"] = 0.0
+        record_observation(self.data, self.data.sonar_contacts[0])
         select_sonar_target(self.data)
         self.assertFalse(fire_torpedo(self.data))
 
     def test_torpedo_rejects_target_outside_front_arc(self):
         self.data.sonar_contacts[0]["x_nm"] = 0.0
         self.data.sonar_contacts[0]["y_nm"] = 5.0
+        record_observation(self.data, self.data.sonar_contacts[0])
         select_sonar_target(self.data)
         self.assertFalse(fire_torpedo(self.data))
 
@@ -653,8 +663,10 @@ class TorpedoCombatTests(unittest.TestCase):
         target = self.data.sonar_contacts[0]
         select_sonar_target(self.data)
         target["x_nm"] = 14.0
+        record_observation(self.data, target)
         self.assertFalse(fire_torpedo(self.data))
         target["x_nm"] = 13.3
+        record_observation(self.data, target)
         self.assertTrue(fire_torpedo(self.data))
         for _ in range(1200):
             advance_torpedoes(self.data, 1.0)

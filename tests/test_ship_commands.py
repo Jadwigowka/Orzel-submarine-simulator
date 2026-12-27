@@ -2,6 +2,7 @@ import unittest
 
 from campaign_management import ensure_campaign_data
 from game_core import GameData, initialize_sonar_contacts
+from torpedo_tdc import record_observation
 from ship_commands import COMMANDS, STATION_COMMANDS, execute
 
 
@@ -33,7 +34,8 @@ class ShipCommandTests(unittest.TestCase):
 
     def test_torpedo_needs_armed_tubes(self):
         target = self.data.sonar_contacts[0]
-        target.update(x_nm=3.0, y_nm=0.0, detected=True)
+        target.update(x_nm=3.0, y_nm=0.0, detected=True, confidence=100.0)
+        record_observation(self.data, target)
         execute(self.data, "target_next")
         success, message = execute(self.data, "torpedo_fire")
         self.assertFalse(success)
@@ -63,6 +65,7 @@ class ShipCommandTests(unittest.TestCase):
     def test_aft_launcher_fires_only_into_rear_sector(self):
         target = self.data.sonar_contacts[0]
         target.update(x_nm=-3.0, y_nm=0.0, detected=True, confidence=100.0)
+        record_observation(self.data, target)
         self.data.selected_target_id = target["id"]
         execute(self.data, "tubes_flood_aft")
         execute(self.data, "tubes_arm")
@@ -73,6 +76,7 @@ class ShipCommandTests(unittest.TestCase):
     def test_aft_launcher_rejects_forward_target(self):
         target = self.data.sonar_contacts[0]
         target.update(x_nm=3.0, y_nm=0.0, detected=True, confidence=100.0)
+        record_observation(self.data, target)
         self.data.selected_target_id = target["id"]
         execute(self.data, "tubes_flood_aft")
         execute(self.data, "tubes_arm")
