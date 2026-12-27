@@ -120,3 +120,91 @@ Oba Issues pozostają otwarte. Nie wykonano testu gry w zwykłym oknie graficzny
 - **FAIL** — test uruchomiony i wykazał błąd.
 - **NOT TESTED** — nie wykonano wymaganej czynności; nie zastępować wynikiem CI.
 - CI i ręczny test runtime raportować osobno.
+
+
+---
+
+# Aktualizacja audytu — 27.12.2026, 11:24 CET
+
+**Aktualny `main`:** `c40608bf26d21b0e23bf3fd5bd099601d85f2e10`  
+**Zakres:** otwarte PR #62, #63, #72; CI; porównania branchy; regresje; Issues #9, #53, #58–#60.  
+**Wynik CI dla aktualnego main:** Python checks run #771 — PASS; Python tests run #680 — PASS.
+
+## Aktualny stan PR
+
+| PR | Head | Porównanie z main | Python checks | Python tests | Decyzja QA |
+|---|---|---:|---|---|---|
+| #62 Z-11 NPC | `50fdfe47ee1d3c1b7f78f0b6c7d4ed7068c8121a` | 17 ahead / 10 behind | FAIL — 3 errors | PASS — 429 tests | Blokada: synchronizacja i środowisko testów |
+| #63 Z-42 TDC | `dd16e76252f42938b8a203e8c4eb02978ea3cb42` | 22 ahead / 10 behind | FAIL — 9 failures + 5 errors | FAIL — 11 failures + 6 errors | Blokada funkcjonalna i regresje strzału |
+| #72 Z-47 naprawy | `2831dc756c57389d89cc894dca71d7f83b422b29` | 25 ahead / 10 behind | PASS — 425 tests, 43 skipped | PASS — 425 tests | Warunkowo najlepszy kandydat po synchronizacji i uzupełnieniu testu |
+
+Wszystkie trzy branche mają wspólny merge-base `2b2be4803eef0378ba8ab4e7ac0d983214238f69`. Aktualny main zawiera 10 commitów więcej niż ten merge-base. Opisy PR deklarujące 0 behind lub synchronizację z wcześniejszym SHA są nieaktualne. Żaden PR nie został scalony podczas tego audytu.
+
+## PR #62 — Z-11, nawigacja NPC
+
+Porównanie wykazuje zmiany w `crew_movement.py`, `interior_layout.py`, `submarine_interior.py` i testach nawigacji. W przeciwieństwie do wcześniejszego audytu, branch zawiera już rzeczywiste podłączenie: `queue_crew_to_station()`, dispatch zadań schedulera i aktualizację ruchu przez `_update_crew_station_tasks()` w rendererze wnętrza. Testy integracyjne obejmują dispatch, dojście do stanowiska, rezerwację po przybyciu i odtworzenie zajętego stanowiska po wczytaniu.
+
+**CI:**
+- Python tests run #678 — PASS; 429 testów.
+- Python checks run #769 — FAIL; 429 testów, 3 errors.
+- Wszystkie trzy błędy pochodzą z testów renderera i mają tę samą przyczynę: `ImportError: cannot import name 'gl' from 'arcade'` podczas importu `submarine_interior.py`. Workflow Python tests instaluje Arcade 3.3.3 i przechodzi; Python checks uruchamia testy bez tego samego zestawu zależności. Testy integracyjne nie powinny być wyciszane ani automatycznie pomijane — należy ujednolicić środowisko CI albo odizolować zależność renderera w teście.
+
+**Status:** integracja runtime jest obecna w branchu, ale nie jest zatwierdzona. Wymagana synchronizacja z main, naprawa testu/środowiska i ponowne oba workflow. Ręczny runtime GUI: NOT TESTED.
+
+## PR #63 — Z-42, ręczny TDC i raporty kontaktów
+
+Zmiany obejmują `game_core.py`, `save_system.py`, `torpedo_tdc.py` i testy. Main również zmienił `game_core.py) po merge-base, więc istnieje bezpośrednie nakładanie się pliku; przed synchronizacją należy sprawdzić hunk po hunku, zwłaszcza integrację alarmu/aktualizacji sonaru. Nie ma podstaw, by zakładać konflikt tekstowy, ale konflikt semantyczny jest możliwy.
+
+**CI:**
+- Python checks run #763 — FAIL; 432 testy, 9 failures + 5 errors.
+- Python tests run #672 — FAIL; 432 testy, 11 failures + 6 errors.
+
+**Potwierdzone blokery:**
+1. Pięć testów TDC kończy się błędem, bo wywołują `execute(data, "tdc_manual_data", ...)`, a `ship_commands.py` nie rejestruje komendy `tdc_manual_data` w `COMMANDS`. Brakuje publicznego wejścia komendowego do deklarowanej ręcznej obsługi TDC albo testy opisują nieistniejący kontrakt.
+2. Nadal nie przechodzą regresyjne testy ataku torpedowego i GUI, m.in. `test_torpedo_leads_moving_target`, `test_firing_range_matches_torpedo_run`, `test_select_and_fire_torpedo`, `test_torpedo_needs_armed_tubes`, `test_sonar_and_torpedo_stations_control_the_real_systems` i `test_full_attack_through_the_periscope`. Wspólny objaw: strzał odrzucony z powodu braku aktualnego raportu obserwacji.
+3. `save_system.py` na branchu zawiera już jawne pola `report_*` w allowliście serializacji. Jednak test round-trip w obecnym CI zatrzymuje się wcześniej na brakującej komendzie, zatem zachowanie zapisu/odczytu wymaga ponownego potwierdzenia po naprawie.
+
+Nie wolno usuwać wymogu świeżego raportu TDC tylko po to, aby stare testy strzału przeszły. Należy poprawić fixture'y i rzeczywisty przepływ obserwacja → raport → rozwiązanie → strzał oraz dodać/utrzymać testy MANUAL bez pomiaru, starzenia i round-trip. Wymagana synchronizacja z main i oba zielone workflow. GUI ręczne: NOT TESTED.
+
+## PR #72 — Z-47, naprawy przez scheduler
+
+Zmiany branchu obejmują `campaign_management.py`, `repair_system.py`, testy kampanii, napraw i ekwipunku. Aktualny main nie modyfikuje tych samych plików po merge-base, więc nie wykryto bezpośredniego nakładania się ścieżek z PR #62 ani #63. Istnieje jednak wspólny kontrakt semantyczny: wszystkie mechaniki korzystają z `campaign_state["crew_tasks"]` i rezerwacji jednego `CrewTaskScheduler`.
+
+**CI dla head `2831dc756c57389d89cc894dca71d7f83b422b29`:**
+- Python checks run #761 — PASS; 425 testów, 43 skipped.
+- Python tests run #670 — PASS; 425 testów.
+
+Inspekcja kodu potwierdza, że `advance_repair_tasks()` jest wywoływane na końcu `advance_crew()`, a `on_update()` widoku portu deleguje aktualizację do `advance_crew()` zamiast osobno wywoływać updater napraw. Jednak opis PR deklaruje test `test_port_update_advances_repair_once_per_frame`, którego nie ma w `tests/test_repair_system.py` ani w wynikach wyszukiwania repozytorium. Należy dodać test rzeczywistej ścieżki aktualizacji portu i potwierdzić dokładnie jeden krok postępu na klatkę. Dodatkowo po synchronizacji potrzebny jest test współdzielenia rezerwacji z zadaniami pomp i nawigacji NPC.
+
+**Status:** najlepszy kandydat do pierwszego scalania dopiero po synchronizacji z main, uzupełnieniu brakującego testu portu i ponownym PASS obu workflow. Ręczny runtime GUI: NOT TESTED.
+
+## Konflikty i ryzyko integracyjne między pracownikami
+
+- **Bezpośrednie nakładanie plików między PR-ami #62, #63, #72:** nie wykryto w listach zmian branchy.
+- **PR #63 vs aktualny main:** oba zmieniają `game_core.py`. Wymagany ręczny przegląd nakładających się fragmentów po synchronizacji.
+- **PR #62 vs aktualny main:** nie ma wspólnej zmienionej ścieżki z 10 commitami main po merge-base, ale testy zależą od instalacji Arcade w CI.
+- **PR #72 vs aktualny main:** brak wspólnych zmienionych ścieżek w porównaniu od merge-base; pozostaje ryzyko semantyczne w schedulerze, rezerwacjach i obsłudze alarmu.
+- **PR #62 ↔ PR #72:** oba wykorzystują scheduler i rezerwacje marynarzy. Po połączeniu należy sprawdzić, czy NPC przy stanowisku i marynarz naprawiający system nie mogą być przydzieleni równolegle.
+- **PR #63 ↔ PR #72:** brak bezpośredniego współdzielenia plików; oba jednak korzystają z kampanii i zapisu stanu. Wymagany pełny zestaw regresyjny po obu merge.
+
+## Issues — zgodność z aktualnym stanem
+
+- **#9 — runtime kiosk/włazy/drabinki/kolizje:** OPEN, zgodnie ze stanem. Nadal wymaga rzeczywistego testu w zwykłym oknie gry; nie zamykać na podstawie CI.
+- **#53 — ręczny test całej zintegrowanej gry:** OPEN, zgodnie ze stanem. Checklistę należy wykonać na aktualnym main po zakończeniu integracji PR-ów; nie zamykać na podstawie headów branchy.
+- **#58 — pompy:** CLOSED jako completed. Zgodne ze scalonym PR #65 i zielonym CI po scaleniu.
+- **#59 — naprawy:** OPEN, odpowiada PR #72. Zamknąć automatycznie dopiero po scaleniu i spełnieniu kryteriów; obecnie branch jest 10 commits behind.
+- **#60 — działo pokładowe:** OPEN, nie ma wskazanego aktywnego PR w zakresie tego audytu. Pozostaje zależne od ustabilizowania pomp i napraw.
+
+Nie zmieniono stanu żadnego Issue. Nie zamknięto żadnego zadania wymagającego ręcznego testu.
+
+## Zalecana kolejność scalania
+
+1. **PR #72** — po aktualizacji z main, dodaniu testu port update exactly-once i ponownym PASS obu workflow. Najmniejszy obecnie potwierdzony blok ryzyka; brak bezpośredniego konfliktu plików z main.
+2. **PR #62** — po synchronizacji, naprawie błędu importu Arcade w Python checks i potwierdzeniu trzech testów integracyjnych runtime. Następnie wykonać testy współdziałania rezerwacji z naprawami z #72.
+3. **PR #63** — na końcu, po dodaniu brakującej komendy TDC, naprawie przepływu raportu obserwacji i wszystkich regresji ataku, walidacji save/load oraz pełnym zielonym CI. To obecnie największy bloker funkcjonalny.
+
+Ta kolejność jest rekomendacją, nie zgodą na automatyczne scalanie. Każdy PR pozostaje otwarty i draft do osobnego review. Nie scalono żadnego PR.
+
+## Testy ręczne
+
+Issues #9 i #53 pozostają **NOT TESTED**. Ten audyt nie uruchamiał gry w normalnym środowisku graficznym. Testy CI (w tym headless/Xvfb) nie zastępują ręcznego sprawdzenia wejścia do kiosku, włazów, drabinek, kamery, peryskopu, sterowania, przeładunku, balastu, napraw, alarmów i zapisu kampanii.
