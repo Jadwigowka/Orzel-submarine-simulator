@@ -87,8 +87,34 @@ class RepairCrewIntegrationTests(unittest.TestCase):
 
         member["health"] = 100
         member["fatigue"] = 0
+        member["available"] = False
+        advance_crew(data, 20.0)
+        self.assertEqual(
+            get_crew_task_scheduler(data).list_tasks(states=("queued",))[0]["state"],
+            "queued",
+        )
+
+        member["available"] = True
         advance_crew(data, 60.0)
         self.assertEqual(data.campaign_state["maintenance"]["Silniki diesla"], 85.0)
+
+    def test_losing_specialty_interrupts_active_repair(self):
+        data = self.make_data()
+        data.campaign_state["maintenance"]["Silniki diesla"] = 50.0
+        repair_system(data, "Silniki diesla")
+        advance_crew(data, 1.0)
+        scheduler = get_crew_task_scheduler(data)
+        task = scheduler.list_tasks(states=("running",))[0]
+        member = data.crew["mechanic"]
+        member["specialty"] = "sonar"
+        member["role"] = "Sonarzysta"
+
+        advance_crew(data, 1.0)
+
+        paused = scheduler.get_task(task["task_id"])
+        self.assertEqual(paused["state"], "paused")
+        self.assertEqual(paused["interrupt_reason"], "qualification_lost")
+        self.assertEqual(scheduler.reservations, {})
 
     def test_skill_changes_repair_progress_rate(self):
         fast = self.make_data()
