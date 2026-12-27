@@ -122,14 +122,7 @@ class StationNavigationRegressionTests(unittest.TestCase):
         self.assertEqual((walkers[0]["x"], walkers[0]["z"]), before)
 
     def _runtime_renderer(self, station_key="ballast"):
-        try:
-            from submarine_interior import SubmarineInteriorRenderer
-        except ImportError as error:
-            # Python checks uruchamia core suite z lekkim stubem Arcade bez arcade.gl.
-            # Pełny workflow Python tests instaluje Arcade 3.3.3 i wykonuje te testy.
-            if "arcade" in str(error).lower():
-                raise unittest.SkipTest("Test runtime wymaga pełnego Arcade 3.3.3.")
-            raise
+        from submarine_interior import SubmarineInteriorRenderer
         from crew_task_scheduler import CrewTaskScheduler
 
         renderer = SubmarineInteriorRenderer.__new__(SubmarineInteriorRenderer)
