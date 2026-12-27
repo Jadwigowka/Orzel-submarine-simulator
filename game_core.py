@@ -425,7 +425,9 @@ def advance_systems(data: GameData, delta_time: float) -> None:
         data.crew_morale = _clamp_percent(data.crew_morale - delta_time * 0.01)
         data.last_system_warning = "KRYTYCZNY POZIOM TLENU"
     from damage_model import COMPARTMENT_KEYS, advance_compartment_flooding
+    from crew_alarm_system import advance_crew_alarm_response
     from pump_system import advance_pump_tasks, get_pump_condition
+    advance_crew_alarm_response(data)
     pump_rate = (0.05 if data.battery_percent > 0 else 0.01) * get_pump_condition(data) / 100.0
     crew_pump_rates = advance_pump_tasks(data, delta_time)
     pump_rates = {

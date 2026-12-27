@@ -161,7 +161,7 @@ Poniższe zadania usunięto z listy prac do wykonania. Ich implementacje znajduj
 - [ ] Dopracować przydziały stanowisk, rozkazy i współpracę załogi podczas alarmów.
 - [x] Zrealizować fundament wspólnego schedulera: zadania, kwalifikacje, rezerwacje, kolejka, przerwanie/wznowienie i zapis/odtworzenie — PR #52.
 - [x] Zintegrować ręczny przeładunek torped ze schedulerem, zachowując fazy animacji i zapis kampanii — PR #57; [Issue #14 zamknięte jako zakończony etap bazowy](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/14).
-- [ ] Z-46: podłączyć pompy do schedulera — W TRAKCIE na `feat/crew-task-scheduler-pump-integration`; [Issue #58](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/58). Implementacja adaptera, współdzielonego schedulera i testów rozpoczęta; oczekuje na CI i review.
+- [x] Z-46: podłączyć pompy do schedulera — PR #65 scalony; CI po scaleniu PASS; [Issue #58](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/58) zamknięte.
 - [ ] Z-47: podłączyć naprawy do schedulera — [Issue #59](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/59).
 - [ ] Z-48: podłączyć obsługę działa pokładowego do schedulera — [Issue #60](https://github.com/Jadwigowka/Orzel-submarine-simulator/issues/60).
 - [ ] Rozbudować reakcje załogi na awarie, pożary i zalania.
