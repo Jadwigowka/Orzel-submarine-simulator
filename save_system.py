@@ -56,6 +56,31 @@ def _clean_campaign_state(raw: dict) -> dict:
         if key in state and not isinstance(state[key], dict):
             del state[key]
 
+    if "tdc_mode" in state and state["tdc_mode"] not in {"AUTO", "MANUAL"}:
+        del state["tdc_mode"]
+    manual_tdc = state.get("tdc_manual")
+    if manual_tdc is not None:
+        required_manual = ("target_id", "bearing_degrees", "range_nm", "course_degrees", "speed_knots")
+        valid_manual = (
+            isinstance(manual_tdc, dict)
+            and isinstance(manual_tdc.get("target_id"), str)
+            and bool(manual_tdc.get("target_id"))
+            and all(_is_number(manual_tdc.get(field)) for field in required_manual[1:])
+            and _is_number(manual_tdc.get("age_seconds", 0.0))
+            and _is_number(manual_tdc.get("own_x_nm", 0.0))
+            and _is_number(manual_tdc.get("own_y_nm", 0.0))
+        )
+        if valid_manual:
+            valid_manual = (
+                0.0 <= manual_tdc["bearing_degrees"] < 360.0
+                and manual_tdc["range_nm"] > 0.0
+                and 0.0 <= manual_tdc["course_degrees"] < 360.0
+                and 0.0 <= manual_tdc["speed_knots"] <= 50.0
+                and manual_tdc.get("age_seconds", 0.0) >= 0.0
+            )
+        if not valid_manual:
+            state.pop("tdc_manual", None)
+
     world = state.get("world")
     if world is not None:
         texts = {"weather", "day_phase", "active_watch"}
