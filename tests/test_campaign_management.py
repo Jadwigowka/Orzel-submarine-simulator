@@ -197,8 +197,14 @@ class CampaignManagementTests(unittest.TestCase):
         view.on_update(10.0)
 
         task = get_crew_task_scheduler(data).list_tasks(states=("running",))[0]
-        # Skill 100, health 100, fatigue 0 => efficiency 1.5; jeden tick = 15 s.
-        self.assertAlmostEqual(task["progress"], 15.0)
+        member = data.crew[task["assigned_crew_id"]]
+        efficiency = (
+            (0.5 + float(member.get("skill", 45)) / 100.0)
+            * (0.5 + float(member.get("health", 100)) / 200.0)
+            * max(0.25, 1.0 - float(member.get("fatigue", 0)) / 125.0)
+        )
+        # Jedno wywołanie on_update ma naliczyć dokładnie jeden delta_time.
+        self.assertAlmostEqual(task["progress"], 10.0 * efficiency)
 
     def test_hydraulics_are_available_in_workshop_repairs(self):
         data = self.make_game()
