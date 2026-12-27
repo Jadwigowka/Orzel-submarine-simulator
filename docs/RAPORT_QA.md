@@ -445,9 +445,9 @@ Ten rozdział jest nadrzędny wobec wszystkich wcześniejszych snapshotów w tym
 | #63 — Z-42 ręczny TDC | `f3bf904b06cf06fd9ff587ea0930fd6b1736e9ab` | 9 plików: core, zapis, dispatcher, model TDC, testy | 26 / 0 | #799 PASS | #708 PASS | READY FOR REVIEW |
 | #72 — Z-47 naprawy | `2935c79f9948ae4a2cc36a9871df8c728021a8f4` | 5 plików: kampania, system napraw, 3 pliki testów | 29 / 0 | #795 PASS | #704 PASS | READY FOR REVIEW |
 | #74 — uzgadnianie rezerwacji | `3bd18a7c48c81e924ee95dc303b47eb4a400e248` | 2 pliki: scheduler i test pomp | 2 / 0 | #785 PASS | #694 PASS | BLOCKED |
-| #73 — ten raport QA | `d0142fc1f7b60c2ef6eac7fd12fec34eb34aa062` | 1 plik: `docs/RAPORT_QA.md` | 3 / 0 | #794 PASS | #703 PASS | BLOCKED do CI po niniejszym commicie |
+| #73 — ten raport QA | bieżący HEAD PR #73 (autorytatywny w nagłówku PR) | 1 plik: `docs/RAPORT_QA.md` | bieżący compare w PR | bieżące checks PR #73 | bieżące checks PR #73 | BLOCKED do potwierdzenia aktualnych checks |
 
-Wszystkie wartości ahead/behind pochodzą z porównania commitów, a nie z opisów PR. Wszystkie workflow wymienione powyżej zakończyły się na wskazanych HEAD-ach. Po zapisaniu niniejszej aktualizacji HEAD PR #73 ulegnie zmianie i oba workflow muszą zostać ponownie sprawdzone.
+Wszystkie wartości ahead/behind pochodzą z porównania commitów, a nie z opisów PR. Dla #62, #63, #72 i #74 numery workflow dotyczą dokładnie wskazanych SHA. PR #73 jest samym nośnikiem tego raportu, dlatego jego własny SHA, compare i wyniki CI są celowo odsyłane do bieżącego nagłówka PR i zakładki Checks zamiast utrwalać samoodnoszący się, szybko nieaktualny snapshot.
 
 ## PR #62 — Z-11, nawigacja NPC
 
@@ -538,6 +538,6 @@ Połączone konto jest autorem PR-ów, więc próba wystawienia przez nie formal
 - **#63 — READY FOR REVIEW** (wymaga omówienia przełączania MANUAL → AUTO i testu pełnej migracji starego zapisu; PR nadal Draft).
 - **#72 — READY FOR REVIEW** (oba workflow PASS; formalne review wymagane).
 - **#74 — BLOCKED** (brak wymaganych testów mieszanych rezerwacji i integracji).
-- **#73 — BLOCKED do potwierdzenia obu workflow na commicie niniejszego raportu**.
+- **#73 — BLOCKED do potwierdzenia obu workflow na aktualnym HEAD; źródłem prawdy są bieżące checks PR #73.**
 
 **READY FOR MERGE: żaden PR.** Brak formalnych approvals dla wszystkich czterech PR-ów. Nie wykonano merge ani nie ominięto branch protection.
