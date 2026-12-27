@@ -169,6 +169,20 @@ class CampaignManagementTests(unittest.TestCase):
         advance_repair_tasks(data, 120.0)
         self.assertEqual(data.campaign_state["maintenance"]["Silniki diesla"], 85)
 
+    def test_workshop_repairs_progress_while_port_view_is_open(self):
+        data = self.make_game()
+        data.campaign_state["maintenance"]["Silniki diesla"] = 50.0
+        ok, _ = repair_system(data, "Silniki diesla")
+        self.assertTrue(ok)
+        view = PortManagementView.__new__(PortManagementView)
+        view.data = data
+        view.hover_target = None
+        view.hover_amounts = {}
+
+        view.on_update(60.0)
+
+        self.assertEqual(data.campaign_state["maintenance"]["Silniki diesla"], 85.0)
+
     def test_hydraulics_are_available_in_workshop_repairs(self):
         data = self.make_game()
         self.assertIn("Hydraulika", data.campaign_state["maintenance"])
