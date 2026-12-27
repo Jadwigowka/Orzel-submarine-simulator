@@ -218,6 +218,10 @@ def _torpedo_fire(data, launcher=None):
          and item.get("detected") and not item.get("sunk", False)),
         None,
     )
+    campaign = getattr(data, "campaign_state", None)
+    tdc_mode = campaign.get("tdc_mode", "AUTO") if isinstance(campaign, dict) else "AUTO"
+    if tdc_mode == "MANUAL" and selected_contact is None:
+        return False, "TRYB MANUAL: brak aktywnego wykrytego kontaktu — strzał wstrzymany."
     if launcher is None:
         if selected_contact is not None:
             tdc_mode = getattr(data, "campaign_state", {}).get("tdc_mode", "AUTO")
