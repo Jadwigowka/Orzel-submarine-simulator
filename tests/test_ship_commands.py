@@ -34,7 +34,7 @@ class ShipCommandTests(unittest.TestCase):
 
     def test_torpedo_needs_armed_tubes(self):
         target = self.data.sonar_contacts[0]
-        target.update(x_nm=3.0, y_nm=0.0, detected=True)
+        target.update(x_nm=3.0, y_nm=0.0, detected=True, confidence=100.0)
         record_observation(self.data, target)
         execute(self.data, "target_next")
         success, message = execute(self.data, "torpedo_fire")
