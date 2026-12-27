@@ -349,5 +349,24 @@ class CampaignManagementTests(unittest.TestCase):
         self.assertEqual(restored.campaign_state["patrol_start_sea_seconds"], 1234.0)
 
 
+    def test_port_update_invokes_repair_advancement_once(self):
+        from repair_system import advance_repair_tasks
+
+        data = self.make_game()
+        view = PortManagementView.__new__(PortManagementView)
+        view.data = data
+        view.hover_target = None
+        view.hover_amounts = {}
+
+        with patch(
+            "repair_system.advance_repair_tasks",
+            wraps=advance_repair_tasks,
+        ) as advance_repairs:
+            view.on_update(1.0)
+
+        self.assertEqual(advance_repairs.call_count, 1)
+        self.assertEqual(advance_repairs.call_args.args, (data, 1.0))
+
+
 if __name__ == "__main__":
     unittest.main()
