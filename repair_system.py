@@ -42,7 +42,7 @@ def _crew_condition(member):
         member.get("fatigue", member.get("fatigue_level", 0.0)), 0.0
     )))
     skill = max(0.0, min(100.0, _number(member.get("skill", 45.0), 45.0)))
-    available = member.get("available", True) is not False
+    available = bool(member.get("available", True))
     return health, fatigue, skill, available
 
 
