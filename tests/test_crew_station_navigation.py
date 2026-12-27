@@ -4,6 +4,7 @@ import unittest
 
 import interior_layout as layout
 from crew_movement import (
+    advance_crew_walkers,
     advance_station_movement_task,
     create_station_movement_task,
 )
