@@ -121,7 +121,12 @@ class StationNavigationRegressionTests(unittest.TestCase):
         self.assertEqual((walkers[0]["x"], walkers[0]["z"]), before)
 
     def _runtime_renderer(self, station_key="ballast"):
-        from submarine_interior import SubmarineInteriorRenderer
+        try:
+            from submarine_interior import SubmarineInteriorRenderer
+        except ModuleNotFoundError as error:
+            if error.name == "arcade":
+                raise unittest.SkipTest("Test runtime wymaga Arcade 3.3.3.")
+            raise
         from crew_task_scheduler import CrewTaskScheduler
 
         renderer = SubmarineInteriorRenderer.__new__(SubmarineInteriorRenderer)
