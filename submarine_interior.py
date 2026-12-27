@@ -703,11 +703,13 @@ class SubmarineInteriorRenderer:
         occupied = {}
         for scheduled in self.crew_scheduler.tasks.values():
             metadata = scheduled.get("metadata", {})
-            if (scheduled.get("task_type") == "station_movement"
-                    and metadata.get("occupying")):
-                key = metadata.get("station_key")
-                if key:
-                    occupied[key] = metadata.get("occupant_crew_id")
+            if scheduled.get("task_type") == "station_movement":
+                key = metadata.get("station_key", scheduled.get("target"))
+                if key and (scheduled.get("state") in ("assigned", "running")
+                            or metadata.get("occupying")):
+                    occupied[key] = metadata.get(
+                        "occupant_crew_id", metadata.get("crew_id")
+                    )
 
         for scheduled in self.crew_scheduler.list_tasks(states=("queued",)):
             if scheduled["task_type"] != "station_movement":
