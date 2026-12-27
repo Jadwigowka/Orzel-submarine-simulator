@@ -228,6 +228,17 @@ class RepairCrewIntegrationTests(unittest.TestCase):
 
         self.assertEqual(data.money, before_money - 420)
         self.assertEqual(ensure_inventory(data)["zestawy naprawcze"], before_kits - 1)
+        progress_before_alarm = task["progress"]
+        data.campaign_state["world"] = {"air_alert": 15.0}
+        advance_crew(data, 1.0)
+        paused = scheduler.get_task(task["task_id"])
+        self.assertEqual(paused["state"], "paused")
+        self.assertEqual(paused["progress"], progress_before_alarm)
+        self.assertEqual(scheduler.reservations, {})
+        # Alarm zwalnia marynarza, ale zasoby pozostają zarezerwowane do końca/anulowania.
+        self.assertEqual(data.money, before_money - 420)
+        self.assertEqual(ensure_inventory(data)["zestawy naprawcze"], before_kits - 1)
+
         self.assertTrue(cancel_repair_task(data, task["task_id"]))
         self.assertEqual(data.money, before_money)
         self.assertEqual(ensure_inventory(data)["zestawy naprawcze"], before_kits)
