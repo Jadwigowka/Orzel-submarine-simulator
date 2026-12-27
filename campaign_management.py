@@ -792,8 +792,9 @@ class PortManagementView(arcade.View):
 
     def on_update(self, delta_time):
         if getattr(self, "data", None) is not None:
-            from repair_system import advance_repair_tasks
-            advance_repair_tasks(self.data, delta_time)
+            # Port i rejs korzystają z jednego wejścia symulacji załogi.
+            # advance_crew wywołuje advance_repair_tasks dokładnie raz.
+            advance_crew(self.data, delta_time)
         blend = min(1.0, max(0.0, delta_time) * 14.0)
         keys = set(self.hover_amounts)
         if self.hover_target is not None:
