@@ -196,7 +196,7 @@ class StationNavigationRegressionTests(unittest.TestCase):
         self.assertIsNotNone(task_id)
 
         for _ in range(1200):
-            renderer._update_crew_station_tasks(0.05)
+            renderer.update(0.05, set())
             if renderer.crew_scheduler.tasks[task_id]["state"] == "completed":
                 break
 
@@ -223,7 +223,7 @@ class StationNavigationRegressionTests(unittest.TestCase):
         renderer = self._runtime_renderer()
         task_id = renderer.queue_crew_to_station("ballast")
         for _ in range(1200):
-            renderer._update_crew_station_tasks(0.05)
+            renderer.update(0.05, set())
             if renderer.crew_scheduler.tasks[task_id]["state"] == "completed":
                 break
 
@@ -242,12 +242,12 @@ class StationNavigationRegressionTests(unittest.TestCase):
         renderer = self._runtime_renderer()
         first_id = renderer.queue_crew_to_station("ballast")
         for _ in range(1200):
-            renderer._update_crew_station_tasks(0.05)
+            renderer.update(0.05, set())
             if renderer.crew_scheduler.tasks[first_id]["state"] == "completed":
                 break
 
         second_id = renderer.queue_crew_to_station("ballast")
-        renderer._update_crew_station_tasks(0.05)
+        renderer.update(0.05, set())
         self.assertEqual(renderer.crew_scheduler.tasks[first_id]["state"], "completed")
         self.assertEqual(renderer.crew_scheduler.tasks[second_id]["state"], "queued")
         self.assertEqual(renderer.crew_scheduler.tasks[first_id]["metadata"]["occupying"], True)
