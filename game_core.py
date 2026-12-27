@@ -424,9 +424,15 @@ def advance_systems(data: GameData, delta_time: float) -> None:
     if data.oxygen_percent <= 0:
         data.crew_morale = _clamp_percent(data.crew_morale - delta_time * 0.01)
         data.last_system_warning = "KRYTYCZNY POZIOM TLENU"
-    pump_rate = 0.05 if data.battery_percent > 0 else 0.01
-    from damage_model import advance_compartment_flooding
-    advance_compartment_flooding(data, delta_time, pump_rate if data.flooding_percent > 0 else 0.0)
+    from damage_model import COMPARTMENT_KEYS, advance_compartment_flooding
+    from pump_system import advance_pump_tasks, get_pump_condition
+    pump_rate = (0.05 if data.battery_percent > 0 else 0.01) * get_pump_condition(data) / 100.0
+    crew_pump_rates = advance_pump_tasks(data, delta_time)
+    pump_rates = {
+        key: pump_rate + crew_pump_rates.get(key, 0.0)
+        for key in COMPARTMENT_KEYS
+    } if data.flooding_percent > 0 else 0.0
+    advance_compartment_flooding(data, delta_time, pump_rates)
     from ballast_model import advance_tanks, normalize_tanks, target_depth as calculate_target_depth
     normalize_tanks(data)
     campaign = getattr(data, "campaign_state", None)

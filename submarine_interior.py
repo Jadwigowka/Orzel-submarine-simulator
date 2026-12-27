@@ -16,6 +16,7 @@ from ship_models import Mesh
 from crew_movement import (advance_crew_walkers, create_torpedo_reload_task,
                            advance_torpedo_reload_task)
 from crew_task_scheduler import CrewTaskError, CrewTaskScheduler
+from pump_system import get_crew_task_scheduler, save_crew_task_scheduler
 from ship_inventory import ensure_inventory
 from damage_model import COMPARTMENTS, ensure_damage_state
 
@@ -514,19 +515,13 @@ class SubmarineInteriorRenderer:
             ensure_inventory(game_data)
         self.crew_walkers = []
         self.torpedo_reload_task = None
-        campaign_state = getattr(game_data, "campaign_state", {}) if game_data is not None else {}
-        if not isinstance(campaign_state, dict):
-            campaign_state = {}
-        saved_crew_tasks = campaign_state.get("crew_tasks", {})
-        if not isinstance(saved_crew_tasks, dict):
-            saved_crew_tasks = {}
         crew_by_id = {
             crew_id: member for crew_id, member in getattr(game_data, "crew", {}).items()
             if isinstance(member, dict)
         } if game_data is not None else {}
-        self.crew_scheduler = CrewTaskScheduler(
-            crew=crew_by_id,
-            tasks=saved_crew_tasks.get("tasks", ()),
+        self.crew_scheduler = (
+            get_crew_task_scheduler(game_data)
+            if game_data is not None else CrewTaskScheduler(crew={})
         )
         self.crew_walker_by_id = {}
         for index, (crew_id, member) in enumerate(list(crew_by_id.items())[:8]):
@@ -650,11 +645,7 @@ class SubmarineInteriorRenderer:
     def _save_crew_scheduler(self):
         if self.game_data is None:
             return
-        if not isinstance(getattr(self.game_data, "campaign_state", None), dict):
-            self.game_data.campaign_state = {}
-        scheduler_state = self.crew_scheduler.to_dict()
-        if scheduler_state["tasks"] or "crew_tasks" in self.game_data.campaign_state:
-            self.game_data.campaign_state["crew_tasks"] = scheduler_state
+        save_crew_task_scheduler(self.game_data, self.crew_scheduler)
 
     def _restore_torpedo_reload_task(self):
         active = self.crew_scheduler.list_tasks(states=("assigned", "running"))
@@ -967,10 +958,11 @@ class SubmarineInteriorRenderer:
         if self.message_timer > 0:
             self.message_timer = max(0.0, self.message_timer - delta_time)
         self.deck_gun_recoil = max(0.0, self.deck_gun_recoil - delta_time * 2.8)
-        reserved_crew = (
-            {int(self.torpedo_reload_task["walker_index"])}
-            if self.torpedo_reload_task is not None else set()
-        )
+        reserved_crew = {
+            self.crew_walker_by_id[crew_id]
+            for crew_id in self.crew_scheduler.reservations
+            if crew_id in self.crew_walker_by_id
+        }
         advance_crew_walkers(
             self.crew_walkers, delta_time, -13.2, 13.2,
             blocked_x=self.position[0] if self.level == 0 else None,
