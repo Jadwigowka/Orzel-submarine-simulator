@@ -194,6 +194,17 @@ class TorpedoTdcIntegrationTests(unittest.TestCase):
         self.assertEqual(data.campaign_state["tdc_mode"], "MANUAL")
         self.assertTrue(fire_torpedo(data, "DZIÓB"))
 
+    def test_manual_tdc_command_rejects_unknown_or_undetected_contact(self):
+        data = self.make_data()
+        data.selected_target_id = None
+        ok, message = execute(data, "tdc_manual_data", {
+            "target_id": "UNKNOWN", "bearing_degrees": 0.0, "range_nm": 4.0,
+            "course_degrees": 90.0, "speed_knots": 8.0,
+        })
+        self.assertFalse(ok)
+        self.assertIn("WYKRYTEGO", message)
+        self.assertNotIn("tdc_manual", data.campaign_state)
+
     def test_tdc_state_and_contact_report_survive_save_round_trip(self):
         data = self.make_data()
         data.active_ping_timer = 8.0
