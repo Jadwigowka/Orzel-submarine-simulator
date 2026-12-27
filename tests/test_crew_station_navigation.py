@@ -124,9 +124,11 @@ class StationNavigationRegressionTests(unittest.TestCase):
     def _runtime_renderer(self, station_key="ballast"):
         try:
             from submarine_interior import SubmarineInteriorRenderer
-        except ModuleNotFoundError as error:
-            if error.name == "arcade":
-                raise unittest.SkipTest("Test runtime wymaga Arcade 3.3.3.")
+        except ImportError as error:
+            # Python checks uruchamia core suite z lekkim stubem Arcade bez arcade.gl.
+            # Pełny workflow Python tests instaluje Arcade 3.3.3 i wykonuje te testy.
+            if "arcade" in str(error).lower():
+                raise unittest.SkipTest("Test runtime wymaga pełnego Arcade 3.3.3.")
             raise
         from crew_task_scheduler import CrewTaskScheduler
 
@@ -145,6 +147,22 @@ class StationNavigationRegressionTests(unittest.TestCase):
         renderer.game_data = None
         renderer.message = ""
         renderer.message_timer = 0.0
+        renderer.mode = "first"
+        renderer.level = 0
+        renderer.position = [0.0, 0.0, 0.0]
+        renderer.deck_gun_recoil = 0.0
+        renderer.torpedo_reload_task = None
+        renderer.hatch_angle = 0.0
+        renderer.hatch_target = 0.0
+        renderer.hatch_exit_pending = False
+        renderer.hatch_entry_pending = False
+        renderer.ladder_transition = None
+        renderer.deck_entry_remaining = 0.0
+        renderer.active_station = "ballast"
+        renderer.inventory_open = False
+        renderer.move_velocity = [0.0, 0.0]
+        renderer.is_moving = False
+        renderer.is_running = False
         return renderer
 
     def test_station_movement_waits_instead_of_overlapping_another_sailor(self):
