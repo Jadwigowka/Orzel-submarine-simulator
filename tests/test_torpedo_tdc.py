@@ -225,7 +225,26 @@ class TorpedoTdcIntegrationTests(unittest.TestCase):
         advance_sonar(data, 12.0)
         self.assertEqual(contact["report_age_seconds"], 12.0)
         self.assertEqual(contact["report_confidence"], original_confidence)
-        self.assertLess(contact_report(contact)["confidence"], original_confidence)
+        age_before_read = contact["report_age_seconds"]
+        confidence_before_read = contact["report_confidence"]
+        first_read = contact_report(contact)
+        second_read = contact_report(contact)
+        self.assertEqual(first_read, second_read)
+        self.assertEqual(contact["report_age_seconds"], age_before_read)
+        self.assertEqual(contact["report_confidence"], confidence_before_read)
+        self.assertLess(first_read["confidence"], original_confidence)
+
+    def test_reading_manual_solution_does_not_reset_age(self):
+        data = self.make_data()
+        set_manual_tdc_data(data, "C-01", 0.0, 4.0, 90.0, 8.0)
+        advance_sonar(data, 45.0)
+        contact = data.sonar_contacts[0]
+        age_before = data.campaign_state["tdc_manual"]["age_seconds"]
+        first = manual_tdc_solution(data, contact)
+        second = manual_tdc_solution(data, contact)
+        self.assertEqual(first, second)
+        self.assertEqual(data.campaign_state["tdc_manual"]["age_seconds"], age_before)
+        self.assertEqual(age_before, 45.0)
 
     def test_empty_active_torpedo_list_is_safe(self):
         data = self.make_data()
