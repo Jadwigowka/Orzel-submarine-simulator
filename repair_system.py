@@ -95,8 +95,13 @@ def _enqueue_repair(data, task_type, target, specialties, duration, metadata,
                     money=0, kit_count=1):
     scheduler = get_crew_task_scheduler(data)
     existing = _active_task(scheduler, task_type, target)
+    if existing is None and task_type == HULL_REPAIR_TASK_TYPE:
+        existing = next((
+            task for task in scheduler.list_tasks(states=("queued", "assigned", "running", "paused"))
+            if task["task_type"] == HULL_REPAIR_TASK_TYPE
+        ), None)
     if existing is not None:
-        return True, f"Naprawa {target} jest już w kolejce lub trwa."
+        return True, f"Naprawa {existing['target']} jest już w kolejce lub trwa."
     inventory = ensure_inventory(data)
     if inventory.get("zestawy naprawcze", 0) < kit_count:
         return False, "Brak zestawów naprawczych w magazynie."
