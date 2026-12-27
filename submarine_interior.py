@@ -539,6 +539,7 @@ class SubmarineInteriorRenderer:
             })
             self.crew_walker_by_id[crew_id] = index
         self._restore_torpedo_reload_task()
+        self._restore_station_movement_tasks()
         self.crew_geometries = {}
         self.deck_gun_geometry = None
         self.deck_gun_state = None
@@ -649,6 +650,23 @@ class SubmarineInteriorRenderer:
         if self.game_data is None:
             return
         save_crew_task_scheduler(self.game_data, self.crew_scheduler)
+
+    def _restore_station_movement_tasks(self):
+        """Przywraca pozycję marynarza wykonującego zapisane dojście do stanowiska."""
+        for scheduled in self.crew_scheduler.list_tasks(states=("assigned", "running")):
+            if scheduled["task_type"] != "station_movement":
+                continue
+            metadata = scheduled.get("metadata", {})
+            crew_id = metadata.get("crew_id", scheduled.get("assigned_crew_id"))
+            walker_index = self.crew_walker_by_id.get(crew_id)
+            position = metadata.get("position")
+            if (walker_index is None or not isinstance(position, (list, tuple))
+                    or len(position) != 2):
+                continue
+            walker = self.crew_walkers[walker_index]
+            walker["x"], walker["z"] = float(position[0]), float(position[1])
+            movement = metadata.get("movement", {})
+            walker["level"] = int(movement.get("level", 0)) if isinstance(movement, dict) else 0
 
     def _restore_torpedo_reload_task(self):
         active = self.crew_scheduler.list_tasks(states=("assigned", "running"))
@@ -768,6 +786,8 @@ class SubmarineInteriorRenderer:
                 self.crew_walkers, movement, delta_time,
                 other_walkers=self.crew_walkers,
             )
+            walker = self.crew_walkers[walker_index]
+            metadata["position"] = [walker["x"], walker["z"]]
             if completed:
                 self.crew_scheduler.complete(scheduled["task_id"])
                 metadata["occupying"] = True
