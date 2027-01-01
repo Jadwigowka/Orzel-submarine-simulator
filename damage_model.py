@@ -81,10 +81,10 @@ def compartment_for_contact(data, contact):
 
 def apply_compartment_hit(data, hull_damage=0.0, flooding=0.0, compartment=None, damage=None):
     """Nakłada lokalne uszkodzenie; agregat kadłuba nadal liczy średnią okrętu."""
+    if compartment is not None and compartment not in COMPARTMENT_KEYS:
+        raise ValueError(f"Nieznany przedział okrętu: {compartment!r}")
     damage = damage if isinstance(damage, dict) else ensure_damage_state(data)
-    targets = COMPARTMENT_KEYS if compartment is None else (
-        compartment if compartment in damage else "control_room",
-    )
+    targets = COMPARTMENT_KEYS if compartment is None else (compartment,)
     scale = 1.0 if compartment is None else float(len(COMPARTMENT_KEYS))
     for key in targets:
         section = damage[key]
