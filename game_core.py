@@ -460,14 +460,10 @@ def advance_systems(data: GameData, delta_time: float) -> None:
     pump_rate = (0.05 if data.battery_percent > 0 else 0.01) * get_pump_condition(data) / 100.0
     crew_pump_rates = advance_pump_tasks(data, delta_time)
     if data.flooding_percent > 0:
-        from damage_model import ensure_damage_state
-        compartment_damage = ensure_damage_state(data)
-        pump_target = max(
-            COMPARTMENT_KEYS,
-            key=lambda key: compartment_damage[key]["flooding"],
-        )
+        # Pompy mechaniczne pracują jako wspólny układ odwadniający.
+        # Dodatkowa wydajność załogi pozostaje przypisana do konkretnego przedziału.
         pump_rates = {
-            key: crew_pump_rates.get(key, 0.0) + (pump_rate if key == pump_target else 0.0)
+            key: pump_rate + crew_pump_rates.get(key, 0.0)
             for key in COMPARTMENT_KEYS
         }
     else:
