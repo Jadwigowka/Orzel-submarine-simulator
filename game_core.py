@@ -364,6 +364,11 @@ def set_propulsion_mode(data: GameData, electric: bool) -> None:
 def apply_damage(data: GameData, hull: float = 0.0, flooding: float = 0.0,
                  compartment: str | None = None) -> None:
     """Nakłada uszkodzenia agregatu oraz wskazanego przedziału kadłuba."""
+    try:
+        hull = float(hull)
+        flooding = float(flooding)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("Uszkodzenia muszą być skończonymi, nieujemnymi wartościami") from exc
     if not math.isfinite(hull) or not math.isfinite(flooding) or hull < 0 or flooding < 0:
         raise ValueError("Uszkodzenia muszą być skończonymi, nieujemnymi wartościami")
     from damage_model import apply_compartment_hit, ensure_damage_state
