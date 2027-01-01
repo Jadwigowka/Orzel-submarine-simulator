@@ -610,6 +610,27 @@ class TorpedoCombatTests(unittest.TestCase):
         advance_torpedoes(self.data, 450)
         self.assertTrue(target["sunk"])
 
+    def test_torpedo_cannot_travel_beyond_remaining_run_time(self):
+        target = self.data.sonar_contacts[0]
+        target["x_nm"] = 0.2
+        target["y_nm"] = 0.0
+        target["speed"] = 0.0
+        self.data.active_torpedoes.append({
+            "x_nm": 0.0,
+            "y_nm": 0.0,
+            "course": 0.0,
+            "target_id": target["id"],
+            "speed": 40.0,
+            "remaining_seconds": 1.0,
+            "launcher": "DZIÓB",
+        })
+
+        advance_torpedoes(self.data, 20.0)
+
+        self.assertFalse(target["sunk"])
+        self.assertEqual(len(self.data.active_torpedoes), 0)
+        self.assertAlmostEqual(self.data.active_torpedoes[0]["x_nm"], 0.0) if self.data.active_torpedoes else None
+
     def test_torpedo_requires_detected_target(self):
         self.data.sonar_contacts[0]["detected"] = False
         select_sonar_target(self.data)
