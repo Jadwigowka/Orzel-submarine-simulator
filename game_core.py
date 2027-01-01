@@ -911,6 +911,9 @@ def fire_deck_gun(data: GameData) -> bool:
     if data.gun_ammo <= 0:
         data.last_torpedo_message = "BRAK AMUNICJI DO DZIAŁA."
         return False
+    if not math.isfinite(float(data.gun_bearing_degrees)) or not math.isfinite(float(data.gun_elevation_degrees)):
+        data.last_torpedo_message = "NIEPRAWIDŁOWE USTAWIENIE DZIAŁA."
+        return False
     target = next((item for item in data.sonar_contacts
                    if item.get("id") == data.selected_target_id
                    and item.get("detected") and not item.get("sunk")
