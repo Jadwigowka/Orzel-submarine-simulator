@@ -959,9 +959,17 @@ def fire_deck_gun(data: GameData) -> bool:
     if distance > max_range:
         data.last_torpedo_message = f"CEL POZA ZASIĘGIEM PRZY TYM PODNIESIENIU LUFY: {distance:.1f} Mm."
         return False
+    try:
+        target_hull = float(target.get("hull_percent", 100.0))
+    except (TypeError, ValueError, OverflowError):
+        data.last_torpedo_message = "DZIAŁO: NIEPRAWIDŁOWY STAN KADŁUBA CELU."
+        return False
+    if not math.isfinite(target_hull) or not 0.0 <= target_hull <= 100.0:
+        data.last_torpedo_message = "DZIAŁO: NIEPRAWIDŁOWY STAN KADŁUBA CELU."
+        return False
     data.gun_ammo -= 1
     data.gun_cooldown = 8.0
-    target["hull_percent"] = max(0.0, float(target.get("hull_percent", 100.0)) - 30.0)
+    target["hull_percent"] = max(0.0, target_hull - 30.0)
     if target["hull_percent"] <= 0:
         sink_contact(data, target)
         data.last_torpedo_message = f"DZIAŁO: {target['id']} zniszczony."
