@@ -494,6 +494,12 @@ class SonarTests(unittest.TestCase):
         advance_sonar(self.data, 2)
         self.assertTrue(any(contact["detected"] for contact in self.data.sonar_contacts))
 
+    def test_active_ping_is_processed_when_time_step_exceeds_ping_duration(self):
+        self.assertTrue(trigger_active_sonar(self.data))
+        advance_sonar(self.data, 10.0)
+        self.assertTrue(any(contact["detected"] for contact in self.data.sonar_contacts))
+        self.assertEqual(self.data.active_ping_timer, 0.0)
+
     def test_active_ping_cannot_be_spammed(self):
         self.assertTrue(trigger_active_sonar(self.data))
         self.assertFalse(trigger_active_sonar(self.data))
