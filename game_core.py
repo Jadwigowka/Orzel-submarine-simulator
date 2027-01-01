@@ -823,7 +823,9 @@ def fire_torpedo_straight(data: GameData, launcher_preference: str | None = None
 
 
 def sink_contact(data: GameData, contact: dict) -> None:
-    """Wspólny skutek zatopienia torpedą, działem i miną: nagroda i utrata celu."""
+    """Wspólny, idempotentny skutek zatopienia torpedą, działem i miną."""
+    if contact.get("sunk", False):
+        return
     contact.update(hull_percent=0.0, sunk=True, speed=0.0, detected=False)
     data.money += SINK_REWARD.get(contact.get("kind"), 0)
     if data.selected_target_id == contact["id"]:
