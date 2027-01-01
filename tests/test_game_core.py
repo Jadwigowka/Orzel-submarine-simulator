@@ -217,6 +217,34 @@ class NavigationTests(unittest.TestCase):
                     self.assertEqual(self.data.sonar_contacts[0]["hull_percent"], 100.0)
                     setattr(self.data, field, 0.0 if field == "gun_bearing_degrees" else 15.0)
 
+    def test_deck_gun_rejects_non_finite_target_coordinates(self):
+        for field in ("x_nm", "y_nm"):
+            for value in (float("nan"), float("inf"), float("-inf")):
+                with self.subTest(field=field, value=value):
+                    self.data.sonar_contacts = [{
+                        "id": "M5", "kind": "MERCHANT", "detected": True, "sunk": False,
+                        "x_nm": 0.5, "y_nm": 0.0, "hull_percent": 100.0,
+                    }]
+                    self.data.sonar_contacts[0][field] = value
+                    self.data.selected_target_id = "M5"
+                    self.assertFalse(fire_deck_gun(self.data))
+                    self.assertEqual(self.data.gun_ammo, 30)
+                    self.assertEqual(self.data.sonar_contacts[0]["hull_percent"], 100.0)
+
+    def test_deck_gun_rejects_elevation_outside_physical_limits(self):
+        self.data.sonar_contacts = [{
+            "id": "M6", "kind": "MERCHANT", "detected": True, "sunk": False,
+            "x_nm": 0.5, "y_nm": 0.0, "hull_percent": 100.0,
+        }]
+        self.data.selected_target_id = "M6"
+        for elevation in (-1.0, 46.0, 90.0):
+            with self.subTest(elevation=elevation):
+                self.data.gun_elevation_degrees = elevation
+                self.assertFalse(fire_deck_gun(self.data))
+                self.assertEqual(self.data.gun_ammo, 30)
+                self.assertEqual(self.data.sonar_contacts[0]["hull_percent"], 100.0)
+        self.data.gun_elevation_degrees = 15.0
+
     def test_deck_gun_cannot_fire_underwater(self):
         self.data.depth = 5
         self.assertFalse(fire_deck_gun(self.data))
