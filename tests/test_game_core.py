@@ -752,3 +752,39 @@ class TorpedoCombatTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DeckGunCombatTests(unittest.TestCase):
+    def setUp(self):
+        self.data = GameData()
+        self.data.set_boat("orzel")
+        self.target = {
+            "id": "GUN-TARGET", "name": "Cel działa", "kind": "MERCHANT",
+            "x_nm": 0.5, "y_nm": 0.0, "course": 0.0, "speed": 0.0,
+            "detected": True, "sunk": False, "hull_percent": 100.0,
+        }
+        self.data.sonar_contacts = [self.target]
+        self.data.selected_target_id = self.target["id"]
+        self.data.gun_bearing_degrees = 0.0
+        self.data.gun_elevation_degrees = 45.0
+
+    def test_deck_gun_rejects_invalid_target_hull_without_spending_ammunition(self):
+        for invalid_hull in (float("nan"), float("inf"), -1.0, 101.0, "damaged"):
+            with self.subTest(hull=invalid_hull):
+                self.target["hull_percent"] = invalid_hull
+                ammo_before = self.data.gun_ammo
+                self.assertFalse(fire_deck_gun(self.data))
+                self.assertEqual(self.data.gun_ammo, ammo_before)
+                self.assertIn("NIEPRAWIDŁOWY STAN KADŁUBA", self.data.last_torpedo_message)
+
+    def test_deck_gun_damage_sinks_contact_and_rewards_only_once(self):
+        initial_money = self.data.money
+        for expected_hull in (70.0, 40.0, 10.0, 0.0):
+            self.data.gun_cooldown = 0.0
+            self.assertTrue(fire_deck_gun(self.data))
+            self.assertEqual(self.target["hull_percent"], expected_hull)
+        self.assertTrue(self.target["sunk"])
+        self.assertFalse(self.target["detected"])
+        self.assertEqual(self.data.money - initial_money, 1500)
+        self.assertEqual(len(self.data.combat_events), 4)
+        self.assertTrue(self.data.combat_events[-1]["sunk"])
