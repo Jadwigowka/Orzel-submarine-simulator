@@ -279,6 +279,11 @@ def advance_navigation(
             or not isinstance(turn_input, (int, float))
             or not math.isfinite(turn_input) or not -1.0 <= turn_input <= 1.0):
         raise ValueError("Sterowanie przepustnicą musi należeć do {-1, 0, 1}, a sterem do [-1, 1]")
+    if data.hull_integrity <= 0 or data.flooding_percent >= 100:
+        data.speed_level = 0
+        data.autopilot = False
+        data.interior_systems["engines"] = "ZATRZYMANE"
+        return
     if not data.speed or data.interior_systems.get("engines") != "PRACUJĄ":
         data.speed_level = 0
         return
@@ -399,6 +404,11 @@ def advance_systems(data: GameData, delta_time: float) -> None:
     if not math.isfinite(delta_time) or delta_time < 0:
         raise ValueError("delta_time musi być skończoną, nieujemną liczbą")
     if delta_time == 0:
+        return
+    if data.hull_integrity <= 0 or data.flooding_percent >= 100:
+        data.speed_level = 0
+        data.autopilot = False
+        data.interior_systems["engines"] = "ZATRZYMANE"
         return
     engines_running = data.interior_systems.get("engines") == "PRACUJĄ"
     submerged = data.depth > 1.0
