@@ -878,12 +878,14 @@ def advance_torpedoes(data: GameData, delta_time: float) -> None:
         start_x = float(torpedo["x_nm"])
         start_y = float(torpedo["y_nm"])
         course = math.radians(float(torpedo["course"]))
-        travel = float(torpedo["speed"]) * delta_time / 3600.0
+        remaining_before_step = max(0.0, float(torpedo["remaining_seconds"]))
+        travel_time = min(delta_time, remaining_before_step)
+        travel = float(torpedo["speed"]) * travel_time / 3600.0
         end_x = start_x + math.cos(course) * travel
         end_y = start_y - math.sin(course) * travel
         torpedo["x_nm"] = end_x
         torpedo["y_nm"] = end_y
-        torpedo["remaining_seconds"] -= delta_time
+        torpedo["remaining_seconds"] = max(0.0, remaining_before_step - delta_time)
         target = _torpedo_victim(data, (start_x, start_y), (end_x, end_y), TORPEDO_HIT_NM * accuracy)
         if target is not None:
             sink_contact(data, target)
