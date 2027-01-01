@@ -87,6 +87,19 @@ class SaveSystemTests(unittest.TestCase):
         self.assertEqual(len(restored.active_torpedoes), 1)
         self.assertEqual(restored.active_torpedoes[0]["target_id"], "C-01")
 
+    def test_round_trip_unguided_torpedo_without_target(self):
+        from game_core import fire_torpedo_straight
+
+        original = self.make_game()
+        original.active_torpedoes = []
+        original.selected_target_id = None
+        self.assertTrue(fire_torpedo_straight(original, "DZIÓB"))
+
+        restored = from_dict(to_dict(original))
+        self.assertEqual(len(restored.active_torpedoes), 1)
+        self.assertIsNone(restored.active_torpedoes[0]["target_id"])
+        self.assertEqual(restored.active_torpedoes[0]["launcher"], "DZIÓB")
+
     def test_round_trip_global_map_destination_and_gun(self):
         original = self.make_game()
         original.current_port = "Gdynia"
