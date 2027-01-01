@@ -106,6 +106,20 @@ class CompartmentDamageTests(unittest.TestCase):
         self.assertEqual(self.data.hull_integrity, before_hull)
         self.assertEqual(self.data.flooding_percent, before_flooding)
 
+    def test_unknown_compartment_is_rejected_without_changing_damage_state(self):
+        before = (
+            self.data.hull_integrity,
+            self.data.flooding_percent,
+            self.data.campaign_state.copy(),
+        )
+        for invalid in ("engine_room", "", [], 42):
+            with self.subTest(compartment=invalid):
+                with self.assertRaises(ValueError):
+                    apply_damage(self.data, hull=10.0, flooding=5.0, compartment=invalid)
+        self.assertEqual(self.data.hull_integrity, before[0])
+        self.assertEqual(self.data.flooding_percent, before[1])
+        self.assertEqual(self.data.campaign_state, before[2])
+
 
 if __name__ == "__main__":
     unittest.main()
