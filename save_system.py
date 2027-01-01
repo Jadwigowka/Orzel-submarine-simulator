@@ -403,11 +403,19 @@ def from_dict(payload: Any) -> GameData:
             raise SaveError("Nieprawidłowe dane wystrzelonej torpedy.")
         target_id = torpedo.get("target_id")
         launcher = torpedo.get("launcher")
-        if not isinstance(target_id, str) or target_id not in {item["id"] for item in clean_contacts}:
+        if target_id is not None and (
+            not isinstance(target_id, str)
+            or target_id not in {item["id"] for item in clean_contacts}
+        ):
             raise SaveError("Torpeda wskazuje nieznany cel.")
         if not isinstance(launcher, str) or launcher not in {"DZIÓB", "RUFA"}:
             raise SaveError("Nieprawidłowa wyrzutnia torpedy.")
         clean_torpedo = {"target_id": target_id, "launcher": launcher}
+        guidance = torpedo.get("guidance")
+        if guidance is not None:
+            if guidance != "STRAIGHT" or target_id is not None:
+                raise SaveError("Nieprawidłowy tryb naprowadzania torpedy.")
+            clean_torpedo["guidance"] = guidance
         for field in ("x_nm", "y_nm", "course", "speed", "remaining_seconds"):
             value = _finite_number(torpedo.get(field), "active_torpedoes." + field)
             if field == "speed" and not 0 < value <= 80:
