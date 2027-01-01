@@ -788,3 +788,50 @@ class DeckGunCombatTests(unittest.TestCase):
         self.assertEqual(self.data.money - initial_money, 1500)
         self.assertEqual(len(self.data.combat_events), 4)
         self.assertTrue(self.data.combat_events[-1]["sunk"])
+
+
+
+class TerminalSubmarineTests(unittest.TestCase):
+    def make_data(self):
+        data = GameData()
+        data.set_boat("orzel")
+        set_engine_state(data, True)
+        data.speed_level = 4
+        data.autopilot = True
+        return data
+
+    def test_navigation_stops_after_hull_is_lost(self):
+        data = self.make_data()
+        data.hull_integrity = 0.0
+        position = (data.position_x_nm, data.position_y_nm)
+
+        advance_navigation(data, 10.0, throttle_input=1, turn_input=1.0)
+
+        self.assertEqual((data.position_x_nm, data.position_y_nm), position)
+        self.assertEqual(data.speed_level, 0)
+        self.assertFalse(data.autopilot)
+        self.assertEqual(data.interior_systems["engines"], "ZATRZYMANE")
+
+    def test_systems_stop_after_flooding_reaches_100_percent(self):
+        data = self.make_data()
+        data.flooding_percent = 100.0
+        data.depth = 30.0
+        before = (
+            data.fuel_percent,
+            data.battery_percent,
+            data.oxygen_percent,
+            data.depth,
+        )
+
+        advance_systems(data, 10.0)
+
+        after = (
+            data.fuel_percent,
+            data.battery_percent,
+            data.oxygen_percent,
+            data.depth,
+        )
+        self.assertEqual(after, before)
+        self.assertEqual(data.speed_level, 0)
+        self.assertFalse(data.autopilot)
+        self.assertEqual(data.interior_systems["engines"], "ZATRZYMANE")
