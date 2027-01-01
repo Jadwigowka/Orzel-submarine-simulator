@@ -202,6 +202,21 @@ class NavigationTests(unittest.TestCase):
         self.assertTrue(fire_deck_gun(self.data))
         self.assertEqual(self.data.gun_ammo, 29)
 
+    def test_deck_gun_rejects_non_finite_aim_settings(self):
+        self.data.sonar_contacts = [{
+            "id": "M4", "kind": "MERCHANT", "detected": True, "sunk": False,
+            "x_nm": 0.5, "y_nm": 0.0, "hull_percent": 100.0, "speed": 0.0,
+        }]
+        self.data.selected_target_id = "M4"
+        for field in ("gun_bearing_degrees", "gun_elevation_degrees"):
+            for value in (float("nan"), float("inf"), float("-inf")):
+                with self.subTest(field=field, value=value):
+                    setattr(self.data, field, value)
+                    self.assertFalse(fire_deck_gun(self.data))
+                    self.assertEqual(self.data.gun_ammo, 30)
+                    self.assertEqual(self.data.sonar_contacts[0]["hull_percent"], 100.0)
+                    setattr(self.data, field, 0.0 if field == "gun_bearing_degrees" else 15.0)
+
     def test_deck_gun_cannot_fire_underwater(self):
         self.data.depth = 5
         self.assertFalse(fire_deck_gun(self.data))
