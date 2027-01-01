@@ -586,6 +586,7 @@ def advance_sonar(data: GameData, delta_time: float) -> None:
     if not math.isfinite(delta_time) or delta_time < 0:
         raise ValueError("delta_time sonaru musi być skończonym, nieujemnym czasem")
     initialize_sonar_contacts(data)
+    active_ping_duration = min(delta_time, max(0.0, data.active_ping_timer))
     data.active_ping_timer = max(0.0, data.active_ping_timer - delta_time)
     data.self_detectable_timer = max(0.0, data.self_detectable_timer - delta_time)
     data.sonar_scan_timer += delta_time
@@ -621,7 +622,7 @@ def advance_sonar(data: GameData, delta_time: float) -> None:
         passive_range = max(1.5, 7.0 + float(contact["noise"]) * 2.5 - own_noise * 1.4)
         passive_range *= 0.9 + sonar_skill / 500.0
         passive_range *= 0.5 + 0.5 * hydrophone_condition / 100.0
-        active_detected = data.active_ping_timer > 0 and distance <= 18.0
+        active_detected = active_ping_duration > 0 and distance <= 18.0
         passive_detected = data.sonar_mode == "PASSIVE" and distance <= passive_range
         # Obserwatorzy na mostku albo peryskop.
         visibility = float(world_state.get("visibility_nm", LOOKOUT_RANGE_NM))
@@ -630,8 +631,9 @@ def advance_sonar(data: GameData, delta_time: float) -> None:
         sighted = (lookout and distance <= min(LOOKOUT_RANGE_NM, visibility)
                    * (0.5 + 0.5 * periscope_condition / 100.0))
         if active_detected or passive_detected or sighted:
+            detection_time = scan_step if passive_detected or sighted else min(scan_step, active_ping_duration)
             contact["confidence"] = min(
-                100.0, float(contact["confidence"]) + scan_step * (15.0 + sonar_skill * 0.06)
+                100.0, float(contact["confidence"]) + detection_time * (15.0 + sonar_skill * 0.06)
             )
         else:
             contact["confidence"] = max(0.0, float(contact["confidence"]) - scan_step * 2.5)
