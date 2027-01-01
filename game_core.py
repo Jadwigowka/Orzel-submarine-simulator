@@ -911,8 +911,17 @@ def fire_deck_gun(data: GameData) -> bool:
     if data.gun_ammo <= 0:
         data.last_torpedo_message = "BRAK AMUNICJI DO DZIAŁA."
         return False
-    if not math.isfinite(float(data.gun_bearing_degrees)) or not math.isfinite(float(data.gun_elevation_degrees)):
-        data.last_torpedo_message = "NIEPRAWIDŁOWE USTAWIENIE DZIAŁA."
+    try:
+        gun_bearing = float(data.gun_bearing_degrees)
+        gun_elevation = float(data.gun_elevation_degrees)
+        own_x = float(data.position_x_nm)
+        own_y = float(data.position_y_nm)
+        own_heading = float(data.heading_degrees)
+    except (TypeError, ValueError, OverflowError):
+        data.last_torpedo_message = "NIEPRAWIDŁOWE USTAWIENIE DZIAŁA LUB POZYCJI OKRĘTU."
+        return False
+    if not all(math.isfinite(value) for value in (gun_bearing, gun_elevation, own_x, own_y, own_heading)) or not 0.0 <= gun_elevation <= 45.0:
+        data.last_torpedo_message = "NIEPRAWIDŁOWE USTAWIENIE DZIAŁA LUB POZYCJI OKRĘTU."
         return False
     target = next((item for item in data.sonar_contacts
                    if item.get("id") == data.selected_target_id
@@ -921,18 +930,24 @@ def fire_deck_gun(data: GameData) -> bool:
     if target is None:
         data.last_torpedo_message = "DZIAŁO: wybierz wykryty cel nawodny (T)."
         return False
-    distance = math.hypot(
-        float(target["x_nm"]) - data.position_x_nm,
-        float(target["y_nm"]) - data.position_y_nm,
-    )
+    try:
+        target_x = float(target["x_nm"])
+        target_y = float(target["y_nm"])
+    except (KeyError, TypeError, ValueError, OverflowError):
+        data.last_torpedo_message = "DZIAŁO: NIEPRAWIDŁOWE DANE POZYCJI CELU."
+        return False
+    if not math.isfinite(target_x) or not math.isfinite(target_y):
+        data.last_torpedo_message = "DZIAŁO: NIEPRAWIDŁOWE DANE POZYCJI CELU."
+        return False
+    distance = math.hypot(target_x - own_x, target_y - own_y)
     if distance > 1.5:
         data.last_torpedo_message = f"CEL POZA ZASIĘGIEM DZIAŁA: {distance:.1f} Mm."
         return False
     target_bearing = math.degrees(math.atan2(
-        -(float(target["y_nm"]) - data.position_y_nm),
-        float(target["x_nm"]) - data.position_x_nm,
+        -(target_y - own_y),
+        target_x - own_x,
     )) % 360.0
-    relative_bearing = (target_bearing - data.heading_degrees + 180.0) % 360.0 - 180.0
+    relative_bearing = (target_bearing - own_heading + 180.0) % 360.0 - 180.0
     if abs(relative_bearing) > 160.0:
         data.last_torpedo_message = "CEL POZA SEKTROREM OBROTU DZIAŁA."
         return False
@@ -940,7 +955,7 @@ def fire_deck_gun(data: GameData) -> bool:
     if abs(aim_error) > 8.0:
         data.last_torpedo_message = f"NAPROWADŹ DZIAŁO: BŁĄD {aim_error:+.1f}°."
         return False
-    max_range = 0.8 + 0.7 * max(0.0, min(45.0, float(data.gun_elevation_degrees))) / 45.0
+    max_range = 0.8 + 0.7 * gun_elevation / 45.0
     if distance > max_range:
         data.last_torpedo_message = f"CEL POZA ZASIĘGIEM PRZY TYM PODNIESIENIU LUFY: {distance:.1f} Mm."
         return False
