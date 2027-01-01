@@ -273,6 +273,12 @@ class SaveSystemTests(unittest.TestCase):
         with self.assertRaises(SaveError):
             from_dict(payload)
 
+    def test_rejects_duplicate_sonar_contact_ids(self):
+        payload = to_dict(self.make_game())
+        payload["sonar_contacts"][1]["id"] = payload["sonar_contacts"][0]["id"]
+        with self.assertRaises(SaveError):
+            from_dict(payload)
+
 
     def test_rejects_non_string_sonar_mode(self):
         payload = to_dict(self.make_game())
