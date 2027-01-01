@@ -339,14 +339,18 @@ def from_dict(payload: Any) -> GameData:
     if not isinstance(contacts, list) or len(contacts) > 50:
         raise SaveError("Nieprawidłowa lista kontaktów sonarowych.")
     clean_contacts = []
+    contact_ids = set()
     for index, contact in enumerate(contacts):
         if not isinstance(contact, dict):
             raise SaveError(f"Nieprawidłowy kontakt sonarowy: {index}.")
         contact_id = contact.get("id")
         name = contact.get("name")
         kind = contact.get("kind")
-        if not isinstance(contact_id, str) or len(contact_id) > 20:
+        if not isinstance(contact_id, str) or not contact_id or len(contact_id) > 20:
             raise SaveError("Nieprawidłowy identyfikator kontaktu.")
+        if contact_id in contact_ids:
+            raise SaveError("Powtórzony identyfikator kontaktu sonarowego.")
+        contact_ids.add(contact_id)
         if not isinstance(name, str) or len(name) > 80:
             raise SaveError("Nieprawidłowa nazwa kontaktu.")
         if not isinstance(kind, str) or kind not in {"MERCHANT", "ESCORT"}:
