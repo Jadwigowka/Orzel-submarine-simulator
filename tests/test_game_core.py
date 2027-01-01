@@ -750,6 +750,49 @@ class TorpedoCombatTests(unittest.TestCase):
         self.assertTrue(target["sunk"])
 
 
+
+class CompartmentSystemIntegrationTests(unittest.TestCase):
+    def make_data(self):
+        data = GameData()
+        data.set_boat("orzel")
+        data.depth = 0.0
+        return data
+
+    def test_diesel_room_damage_reduces_surface_diesel_speed(self):
+        data = self.make_data()
+        set_engine_state(data, True)
+        data.speed_level = 4
+        healthy_speed = current_max_speed(data)
+        apply_damage(data, hull=20.0, compartment="diesel_room")
+        self.assertLess(current_max_speed(data), healthy_speed)
+
+    def test_stern_electric_damage_reduces_submerged_electric_speed(self):
+        data = self.make_data()
+        data.depth = 20.0
+        data.electric_motor = True
+        set_engine_state(data, True)
+        data.speed_level = 4
+        healthy_speed = current_max_speed(data)
+        apply_damage(data, hull=20.0, compartment="stern_electric")
+        self.assertLess(current_max_speed(data), healthy_speed)
+
+    def test_battery_compartment_damage_reduces_submerged_speed(self):
+        data = self.make_data()
+        data.depth = 20.0
+        data.electric_motor = True
+        set_engine_state(data, True)
+        data.speed_level = 4
+        healthy_speed = current_max_speed(data)
+        apply_damage(data, hull=20.0, compartment="petty_battery")
+        self.assertLess(current_max_speed(data), healthy_speed)
+
+    def test_control_room_damage_reduces_hydraulic_maintenance(self):
+        data = self.make_data()
+        data.campaign_state["maintenance"] = {"Hydraulika": 100.0}
+        apply_damage(data, hull=10.0, compartment="control_room")
+        self.assertLess(data.campaign_state["maintenance"]["Hydraulika"], 100.0)
+
+
 if __name__ == "__main__":
     unittest.main()
 
