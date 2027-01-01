@@ -391,7 +391,7 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
             WIDTH // 2, 660, UI_COLORS["text"], 25, 860, anchor_x="center", bold=True
         )
         draw_fitted(
-            f"Trudność: {DIFFICULTY_NAMES.get(self.game_data.difficulty, \"Normalny\")}   Port: {port}   Kapitan: {captain}",
+            f"Trudność: {DIFFICULTY_NAMES.get(self.game_data.difficulty, 'Normalny')}   Port: {port}   Kapitan: {captain}",
             WIDTH // 2, 622, UI_COLORS["muted"], 16, 860, anchor_x="center"
         )
         draw_button_group(self.select_boat, self.select_starting_port, self.select_difficulty, self.Captain_selection, self.start_mission_button, self.back_button)
