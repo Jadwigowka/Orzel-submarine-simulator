@@ -129,5 +129,33 @@ class ShipInventoryTests(unittest.TestCase):
             add_item(self.data, "apteczki", -1)
 
 
+    def test_field_repair_restores_hull_by_ten_percent_only(self):
+        from campaign_management import ensure_campaign_data, field_repair
+        data = self.data
+        data.set_boat("orzel")
+        ensure_campaign_data(data)
+        data.hull_integrity = 50.0
+        data.flooding_percent = 30.0
+
+        success, _ = field_repair(data)
+
+        self.assertTrue(success)
+        self.assertAlmostEqual(data.hull_integrity, 60.0)
+        self.assertAlmostEqual(data.flooding_percent, 10.0)
+
+    def test_field_repair_respects_seventy_five_percent_hull_cap(self):
+        from campaign_management import ensure_campaign_data, field_repair
+        data = self.data
+        data.set_boat("orzel")
+        ensure_campaign_data(data)
+        data.hull_integrity = 70.0
+        data.flooding_percent = 0.0
+
+        success, _ = field_repair(data)
+
+        self.assertTrue(success)
+        self.assertAlmostEqual(data.hull_integrity, 75.0)
+
+
 if __name__ == "__main__":
     unittest.main()

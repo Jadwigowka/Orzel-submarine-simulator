@@ -399,9 +399,9 @@ def field_repair(data) -> tuple[bool, str]:
     if data.flooding_percent > 0 or data.hull_integrity < 75:
         consume_item(data, "zestawy naprawcze")
         data.flooding_percent = max(0.0, data.flooding_percent - 20.0)
-        data.hull_integrity = max(data.hull_integrity, min(75.0, data.hull_integrity + 10.0))
         from damage_model import repair_compartments
-        repair_compartments(data, 10.0)
+        hull_repair = min(10.0, max(0.0, 75.0 - float(data.hull_integrity)))
+        repair_compartments(data, hull_repair)
         return True, (f"Uszczelniono kadłub: {data.hull_integrity:.0f}%, "
                       f"zalanie {data.flooding_percent:.0f}%.")
     if maintenance[system] < 90:

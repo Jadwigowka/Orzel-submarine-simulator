@@ -326,7 +326,7 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
         @self.select_difficulty.event("on_click")
         def on_select_difficulty(event):
             levels = ["Easy", "Normal", "Hard"]
-            current = levels.index(self.game_data.difficulty)
+            current = levels.index(self.game_data.difficulty) if self.game_data.difficulty in levels else 1
             self.game_data.difficulty = levels[(current + 1) % len(levels)]
 
         @self.start_mission_button.event("on_click")
@@ -341,6 +341,11 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
             if missing:
                 self.message = "Uzupełnij: " + ", ".join(missing) + "."
                 return
+            if not commander_matches_boat(self.game_data.captain, self.game_data.boat):
+                self.message = "Wybrany historyczny dowódca nie pasuje do tego okrętu. Wybierz innego kapitana."
+                return
+            if self.game_data.difficulty not in DIFFICULTY_NAMES:
+                self.game_data.difficulty = "Normal"
             ensure_campaign_data(self.game_data)
             self.game_data.campaign_state["mission_selected"] = True
             self.window.show_view(GameView(self.game_data))
@@ -386,7 +391,7 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
             WIDTH // 2, 660, UI_COLORS["text"], 25, 860, anchor_x="center", bold=True
         )
         draw_fitted(
-            f"Trudność: {DIFFICULTY_NAMES[self.game_data.difficulty]}   Port: {port}   Kapitan: {captain}",
+            f"Trudność: {DIFFICULTY_NAMES.get(self.game_data.difficulty, 'Normalny')}   Port: {port}   Kapitan: {captain}",
             WIDTH // 2, 622, UI_COLORS["muted"], 16, 860, anchor_x="center"
         )
         draw_button_group(self.select_boat, self.select_starting_port, self.select_difficulty, self.Captain_selection, self.start_mission_button, self.back_button)
@@ -637,7 +642,9 @@ class Starting_port_selection(arcade.View):
     def __init__(self, game_data: GameData):
         super().__init__()
         self.game_data = game_data
-        self.selected = game_data.starting_port or "Gdynia"
+        # Niepoprawna nazwa portu w starszym lub ręcznie zmienionym stanie
+        # nie może przerwać rysowania ekranu wyboru.
+        self.selected = game_data.starting_port if game_data.starting_port in PORTS else "Gdynia"
         self.message = "Wybierz bazę początkową."
 
     def on_show_view(self):
@@ -1693,6 +1700,12 @@ class GameView(arcade.View):
 
     def on_update(self, delta_time):
         delta_time = min(delta_time, 0.25)
+        if mission_status(self.data) == "LOST":
+            self.data.speed_level = 0
+            self.data.autopilot = False
+            self.data.interior_systems["engines"] = "ZATRZYMANE"
+            self.window.show_view(MissionEndView(self.data, False))
+            return
         self.scene_time += delta_time
         advance_personal_weapon_visual(self.data, delta_time)
         self.data.gun_flash = max(0.0, float(getattr(self.data, "gun_flash", 0.0)) - delta_time)
@@ -1764,6 +1777,11 @@ class GameView(arcade.View):
         hunted = is_hunted(self.data)
         air_alert = self.data.campaign_state.get("world", {}).get("air_alert", 0) > 0
         self._simulate(step)
+        if self.data.hull_integrity <= 0 or self.data.flooding_percent >= 100:
+            self.data.speed_level = 0
+            self.data.autopilot = False
+            self.data.interior_systems["engines"] = "ZATRZYMANE"
+            return True
         danger = bool(self.data.combat_events)
         if not hunted and is_hunted(self.data):
             danger = True

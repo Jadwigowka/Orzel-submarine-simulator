@@ -227,12 +227,24 @@ def current_max_speed(data: GameData) -> float:
     crew_factor = max(0.90, min(1.05, 1.0 + (mechanic_skill - 50.0) / 1000.0))
     battery_condition = max(0.0, min(100.0, float(maintenance.get("Akumulatory", 100))))
     battery_factor = 0.75 + 0.25 * battery_condition / 100.0 if data.electric_motor or data.depth > 1.0 else 1.0
+    # Uszkodzenia lokalne ograniczają moc odpowiedniego zespołu napędowego.
+    from damage_model import ensure_damage_state
+    compartments = ensure_damage_state(data)
+    engine_compartment = "stern_electric" if data.electric_motor or data.depth > 1.0 else "diesel_room"
+    engine_integrity = compartments[engine_compartment]["integrity"]
+    engine_damage_factor = 0.50 + 0.50 * engine_integrity / 100.0
+    if data.electric_motor or data.depth > 1.0:
+        battery_integrity = min(
+            compartments["petty_battery"]["integrity"],
+            compartments["officer_battery"]["integrity"],
+        )
+        battery_factor *= 0.75 + 0.25 * battery_integrity / 100.0
     world = state.get("world", {}) if isinstance(state, dict) else {}
     weather = world.get("weather", "clear")
     weather_factor = {"clear": 1.0, "cloudy": 1.0, "rain": 0.94, "fog": 0.97, "storm": 0.78}.get(weather, 1.0)
     temperature = float(world.get("engine_temperature", 25.0))
     heat_factor = max(0.65, 1.0 - max(0.0, temperature - 90.0) * 0.007)
-    return base * condition_factor * crew_factor * battery_factor * weather_factor * heat_factor
+    return base * condition_factor * crew_factor * battery_factor * engine_damage_factor * weather_factor * heat_factor
 
 
 # Ląd i pirs portu [Mm]: x_min, x_max, y_min, y_max, z zapasem na kadłub.
@@ -279,6 +291,11 @@ def advance_navigation(
             or not isinstance(turn_input, (int, float))
             or not math.isfinite(turn_input) or not -1.0 <= turn_input <= 1.0):
         raise ValueError("Sterowanie przepustnicą musi należeć do {-1, 0, 1}, a sterem do [-1, 1]")
+    if data.hull_integrity <= 0 or data.flooding_percent >= 100:
+        data.speed_level = 0
+        data.autopilot = False
+        data.interior_systems["engines"] = "ZATRZYMANE"
+        return
     if not data.speed or data.interior_systems.get("engines") != "PRACUJĄ":
         data.speed_level = 0
         return
@@ -364,9 +381,16 @@ def set_propulsion_mode(data: GameData, electric: bool) -> None:
 def apply_damage(data: GameData, hull: float = 0.0, flooding: float = 0.0,
                  compartment: str | None = None) -> None:
     """Nakłada uszkodzenia agregatu oraz wskazanego przedziału kadłuba."""
+    try:
+        hull = float(hull)
+        flooding = float(flooding)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("Uszkodzenia muszą być skończonymi, nieujemnymi wartościami") from exc
     if not math.isfinite(hull) or not math.isfinite(flooding) or hull < 0 or flooding < 0:
         raise ValueError("Uszkodzenia muszą być skończonymi, nieujemnymi wartościami")
-    from damage_model import apply_compartment_hit, ensure_damage_state
+    from damage_model import COMPARTMENT_KEYS, apply_compartment_hit, ensure_damage_state
+    if compartment is not None and compartment not in COMPARTMENT_KEYS:
+        raise ValueError(f"Nieznany przedział okrętu: {compartment!r}")
     damage_state = ensure_damage_state(data)
     data.hull_integrity = _clamp_percent(data.hull_integrity - hull)
     data.flooding_percent = _clamp_percent(data.flooding_percent + flooding)
@@ -394,6 +418,11 @@ def advance_systems(data: GameData, delta_time: float) -> None:
     if not math.isfinite(delta_time) or delta_time < 0:
         raise ValueError("delta_time musi być skończoną, nieujemną liczbą")
     if delta_time == 0:
+        return
+    if data.hull_integrity <= 0 or data.flooding_percent >= 100:
+        data.speed_level = 0
+        data.autopilot = False
+        data.interior_systems["engines"] = "ZATRZYMANE"
         return
     engines_running = data.interior_systems.get("engines") == "PRACUJĄ"
     submerged = data.depth > 1.0
@@ -430,10 +459,15 @@ def advance_systems(data: GameData, delta_time: float) -> None:
     advance_crew_alarm_response(data)
     pump_rate = (0.05 if data.battery_percent > 0 else 0.01) * get_pump_condition(data) / 100.0
     crew_pump_rates = advance_pump_tasks(data, delta_time)
-    pump_rates = {
-        key: pump_rate + crew_pump_rates.get(key, 0.0)
-        for key in COMPARTMENT_KEYS
-    } if data.flooding_percent > 0 else 0.0
+    if data.flooding_percent > 0:
+        # Pompy mechaniczne pracują jako wspólny układ odwadniający.
+        # Dodatkowa wydajność załogi pozostaje przypisana do konkretnego przedziału.
+        pump_rates = {
+            key: pump_rate + crew_pump_rates.get(key, 0.0)
+            for key in COMPARTMENT_KEYS
+        }
+    else:
+        pump_rates = 0.0
     advance_compartment_flooding(data, delta_time, pump_rates)
     from ballast_model import advance_tanks, normalize_tanks, target_depth as calculate_target_depth
     normalize_tanks(data)
@@ -586,6 +620,7 @@ def advance_sonar(data: GameData, delta_time: float) -> None:
     if not math.isfinite(delta_time) or delta_time < 0:
         raise ValueError("delta_time sonaru musi być skończonym, nieujemnym czasem")
     initialize_sonar_contacts(data)
+    active_ping_duration = min(delta_time, max(0.0, data.active_ping_timer))
     data.active_ping_timer = max(0.0, data.active_ping_timer - delta_time)
     data.self_detectable_timer = max(0.0, data.self_detectable_timer - delta_time)
     data.sonar_scan_timer += delta_time
@@ -621,7 +656,7 @@ def advance_sonar(data: GameData, delta_time: float) -> None:
         passive_range = max(1.5, 7.0 + float(contact["noise"]) * 2.5 - own_noise * 1.4)
         passive_range *= 0.9 + sonar_skill / 500.0
         passive_range *= 0.5 + 0.5 * hydrophone_condition / 100.0
-        active_detected = data.active_ping_timer > 0 and distance <= 18.0
+        active_detected = active_ping_duration > 0 and distance <= 18.0
         passive_detected = data.sonar_mode == "PASSIVE" and distance <= passive_range
         # Obserwatorzy na mostku albo peryskop.
         visibility = float(world_state.get("visibility_nm", LOOKOUT_RANGE_NM))
@@ -630,8 +665,9 @@ def advance_sonar(data: GameData, delta_time: float) -> None:
         sighted = (lookout and distance <= min(LOOKOUT_RANGE_NM, visibility)
                    * (0.5 + 0.5 * periscope_condition / 100.0))
         if active_detected or passive_detected or sighted:
+            detection_time = scan_step if passive_detected or sighted else min(scan_step, active_ping_duration)
             contact["confidence"] = min(
-                100.0, float(contact["confidence"]) + scan_step * (15.0 + sonar_skill * 0.06)
+                100.0, float(contact["confidence"]) + detection_time * (15.0 + sonar_skill * 0.06)
             )
         else:
             contact["confidence"] = max(0.0, float(contact["confidence"]) - scan_step * 2.5)
@@ -821,7 +857,9 @@ def fire_torpedo_straight(data: GameData, launcher_preference: str | None = None
 
 
 def sink_contact(data: GameData, contact: dict) -> None:
-    """Wspólny skutek zatopienia torpedą, działem i miną: nagroda i utrata celu."""
+    """Wspólny, idempotentny skutek zatopienia torpedą, działem i miną."""
+    if contact.get("sunk", False):
+        return
     contact.update(hull_percent=0.0, sunk=True, speed=0.0, detected=False)
     data.money += SINK_REWARD.get(contact.get("kind"), 0)
     if data.selected_target_id == contact["id"]:
@@ -874,12 +912,14 @@ def advance_torpedoes(data: GameData, delta_time: float) -> None:
         start_x = float(torpedo["x_nm"])
         start_y = float(torpedo["y_nm"])
         course = math.radians(float(torpedo["course"]))
-        travel = float(torpedo["speed"]) * delta_time / 3600.0
+        remaining_before_step = max(0.0, float(torpedo["remaining_seconds"]))
+        travel_time = min(delta_time, remaining_before_step)
+        travel = float(torpedo["speed"]) * travel_time / 3600.0
         end_x = start_x + math.cos(course) * travel
         end_y = start_y - math.sin(course) * travel
         torpedo["x_nm"] = end_x
         torpedo["y_nm"] = end_y
-        torpedo["remaining_seconds"] -= delta_time
+        torpedo["remaining_seconds"] = max(0.0, remaining_before_step - delta_time)
         target = _torpedo_victim(data, (start_x, start_y), (end_x, end_y), TORPEDO_HIT_NM * accuracy)
         if target is not None:
             sink_contact(data, target)
@@ -905,6 +945,18 @@ def fire_deck_gun(data: GameData) -> bool:
     if data.gun_ammo <= 0:
         data.last_torpedo_message = "BRAK AMUNICJI DO DZIAŁA."
         return False
+    try:
+        gun_bearing = float(data.gun_bearing_degrees)
+        gun_elevation = float(data.gun_elevation_degrees)
+        own_x = float(data.position_x_nm)
+        own_y = float(data.position_y_nm)
+        own_heading = float(data.heading_degrees)
+    except (TypeError, ValueError, OverflowError):
+        data.last_torpedo_message = "NIEPRAWIDŁOWE USTAWIENIE DZIAŁA LUB POZYCJI OKRĘTU."
+        return False
+    if not all(math.isfinite(value) for value in (gun_bearing, gun_elevation, own_x, own_y, own_heading)) or not 0.0 <= gun_elevation <= 45.0:
+        data.last_torpedo_message = "NIEPRAWIDŁOWE USTAWIENIE DZIAŁA LUB POZYCJI OKRĘTU."
+        return False
     target = next((item for item in data.sonar_contacts
                    if item.get("id") == data.selected_target_id
                    and item.get("detected") and not item.get("sunk")
@@ -912,18 +964,24 @@ def fire_deck_gun(data: GameData) -> bool:
     if target is None:
         data.last_torpedo_message = "DZIAŁO: wybierz wykryty cel nawodny (T)."
         return False
-    distance = math.hypot(
-        float(target["x_nm"]) - data.position_x_nm,
-        float(target["y_nm"]) - data.position_y_nm,
-    )
+    try:
+        target_x = float(target["x_nm"])
+        target_y = float(target["y_nm"])
+    except (KeyError, TypeError, ValueError, OverflowError):
+        data.last_torpedo_message = "DZIAŁO: NIEPRAWIDŁOWE DANE POZYCJI CELU."
+        return False
+    if not math.isfinite(target_x) or not math.isfinite(target_y):
+        data.last_torpedo_message = "DZIAŁO: NIEPRAWIDŁOWE DANE POZYCJI CELU."
+        return False
+    distance = math.hypot(target_x - own_x, target_y - own_y)
     if distance > 1.5:
         data.last_torpedo_message = f"CEL POZA ZASIĘGIEM DZIAŁA: {distance:.1f} Mm."
         return False
     target_bearing = math.degrees(math.atan2(
-        -(float(target["y_nm"]) - data.position_y_nm),
-        float(target["x_nm"]) - data.position_x_nm,
+        -(target_y - own_y),
+        target_x - own_x,
     )) % 360.0
-    relative_bearing = (target_bearing - data.heading_degrees + 180.0) % 360.0 - 180.0
+    relative_bearing = (target_bearing - own_heading + 180.0) % 360.0 - 180.0
     if abs(relative_bearing) > 160.0:
         data.last_torpedo_message = "CEL POZA SEKTROREM OBROTU DZIAŁA."
         return False
@@ -931,13 +989,21 @@ def fire_deck_gun(data: GameData) -> bool:
     if abs(aim_error) > 8.0:
         data.last_torpedo_message = f"NAPROWADŹ DZIAŁO: BŁĄD {aim_error:+.1f}°."
         return False
-    max_range = 0.8 + 0.7 * max(0.0, min(45.0, float(data.gun_elevation_degrees))) / 45.0
+    max_range = 0.8 + 0.7 * gun_elevation / 45.0
     if distance > max_range:
         data.last_torpedo_message = f"CEL POZA ZASIĘGIEM PRZY TYM PODNIESIENIU LUFY: {distance:.1f} Mm."
         return False
+    try:
+        target_hull = float(target.get("hull_percent", 100.0))
+    except (TypeError, ValueError, OverflowError):
+        data.last_torpedo_message = "DZIAŁO: NIEPRAWIDŁOWY STAN KADŁUBA CELU."
+        return False
+    if not math.isfinite(target_hull) or not 0.0 <= target_hull <= 100.0:
+        data.last_torpedo_message = "DZIAŁO: NIEPRAWIDŁOWY STAN KADŁUBA CELU."
+        return False
     data.gun_ammo -= 1
     data.gun_cooldown = 8.0
-    target["hull_percent"] = max(0.0, float(target.get("hull_percent", 100.0)) - 30.0)
+    target["hull_percent"] = max(0.0, target_hull - 30.0)
     if target["hull_percent"] <= 0:
         sink_contact(data, target)
         data.last_torpedo_message = f"DZIAŁO: {target['id']} zniszczony."

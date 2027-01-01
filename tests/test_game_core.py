@@ -2,7 +2,7 @@ import math
 import unittest
 from unittest.mock import patch
 
-from game_core import GameData, SHIPS, advance_navigation, fire_deck_gun, set_engine_state, advance_systems, apply_damage, set_propulsion_mode, advance_sonar, set_sonar_mode, trigger_active_sonar, initialize_sonar_contacts, select_sonar_target, fire_torpedo, advance_torpedoes, current_max_speed, teleport_near_nearest_enemy
+from game_core import GameData, SHIPS, advance_navigation, fire_deck_gun, set_engine_state, advance_systems, apply_damage, set_propulsion_mode, advance_sonar, set_sonar_mode, trigger_active_sonar, initialize_sonar_contacts, select_sonar_target, fire_torpedo, advance_torpedoes, current_max_speed, teleport_near_nearest_enemy, sink_contact
 import ship_models
 
 
@@ -201,6 +201,49 @@ class NavigationTests(unittest.TestCase):
         self.data.gun_bearing_degrees = 90.0
         self.assertTrue(fire_deck_gun(self.data))
         self.assertEqual(self.data.gun_ammo, 29)
+
+    def test_deck_gun_rejects_non_finite_aim_settings(self):
+        self.data.sonar_contacts = [{
+            "id": "M4", "kind": "MERCHANT", "detected": True, "sunk": False,
+            "x_nm": 0.5, "y_nm": 0.0, "hull_percent": 100.0, "speed": 0.0,
+        }]
+        self.data.selected_target_id = "M4"
+        for field in ("gun_bearing_degrees", "gun_elevation_degrees"):
+            for value in (float("nan"), float("inf"), float("-inf")):
+                with self.subTest(field=field, value=value):
+                    setattr(self.data, field, value)
+                    self.assertFalse(fire_deck_gun(self.data))
+                    self.assertEqual(self.data.gun_ammo, 30)
+                    self.assertEqual(self.data.sonar_contacts[0]["hull_percent"], 100.0)
+                    setattr(self.data, field, 0.0 if field == "gun_bearing_degrees" else 15.0)
+
+    def test_deck_gun_rejects_non_finite_target_coordinates(self):
+        for field in ("x_nm", "y_nm"):
+            for value in (float("nan"), float("inf"), float("-inf")):
+                with self.subTest(field=field, value=value):
+                    self.data.sonar_contacts = [{
+                        "id": "M5", "kind": "MERCHANT", "detected": True, "sunk": False,
+                        "x_nm": 0.5, "y_nm": 0.0, "hull_percent": 100.0,
+                    }]
+                    self.data.sonar_contacts[0][field] = value
+                    self.data.selected_target_id = "M5"
+                    self.assertFalse(fire_deck_gun(self.data))
+                    self.assertEqual(self.data.gun_ammo, 30)
+                    self.assertEqual(self.data.sonar_contacts[0]["hull_percent"], 100.0)
+
+    def test_deck_gun_rejects_elevation_outside_physical_limits(self):
+        self.data.sonar_contacts = [{
+            "id": "M6", "kind": "MERCHANT", "detected": True, "sunk": False,
+            "x_nm": 0.5, "y_nm": 0.0, "hull_percent": 100.0,
+        }]
+        self.data.selected_target_id = "M6"
+        for elevation in (-1.0, 46.0, 90.0):
+            with self.subTest(elevation=elevation):
+                self.data.gun_elevation_degrees = elevation
+                self.assertFalse(fire_deck_gun(self.data))
+                self.assertEqual(self.data.gun_ammo, 30)
+                self.assertEqual(self.data.sonar_contacts[0]["hull_percent"], 100.0)
+        self.data.gun_elevation_degrees = 15.0
 
     def test_deck_gun_cannot_fire_underwater(self):
         self.data.depth = 5
@@ -494,6 +537,12 @@ class SonarTests(unittest.TestCase):
         advance_sonar(self.data, 2)
         self.assertTrue(any(contact["detected"] for contact in self.data.sonar_contacts))
 
+    def test_active_ping_is_processed_when_time_step_exceeds_ping_duration(self):
+        self.assertTrue(trigger_active_sonar(self.data))
+        advance_sonar(self.data, 10.0)
+        self.assertTrue(any(contact["detected"] for contact in self.data.sonar_contacts))
+        self.assertEqual(self.data.active_ping_timer, 0.0)
+
     def test_active_ping_cannot_be_spammed(self):
         self.assertTrue(trigger_active_sonar(self.data))
         self.assertFalse(trigger_active_sonar(self.data))
@@ -515,6 +564,23 @@ class TorpedoCombatTests(unittest.TestCase):
         target["course"] = 0.0
         target["speed"] = 0.0
         target["detected"] = True
+
+    def test_sinking_contact_twice_awards_reward_only_once(self):
+        target = self.data.sonar_contacts[0]
+        self.data.selected_target_id = target["id"]
+        initial_money = self.data.money
+
+        sink_contact(self.data, target)
+        money_after_first_sink = self.data.money
+        sink_contact(self.data, target)
+
+        self.assertEqual(money_after_first_sink - initial_money, 1500)
+        self.assertEqual(self.data.money, money_after_first_sink)
+        self.assertTrue(target["sunk"])
+        self.assertEqual(target["hull_percent"], 0.0)
+        self.assertEqual(target["speed"], 0.0)
+        self.assertFalse(target["detected"])
+        self.assertIsNone(self.data.selected_target_id)
 
     def test_select_and_fire_torpedo(self):
         target = select_sonar_target(self.data)
@@ -586,6 +652,29 @@ class TorpedoCombatTests(unittest.TestCase):
         target["y_nm"] = 0.003
         advance_torpedoes(self.data, 450)
         self.assertTrue(target["sunk"])
+
+    def test_torpedo_cannot_travel_beyond_remaining_run_time(self):
+        target = self.data.sonar_contacts[0]
+        target["x_nm"] = 0.2
+        target["y_nm"] = 0.0
+        target["speed"] = 0.0
+        torpedo = {
+            "x_nm": 0.0,
+            "y_nm": 0.0,
+            "course": 0.0,
+            "target_id": target["id"],
+            "speed": 40.0,
+            "remaining_seconds": 1.0,
+            "launcher": "DZIÓB",
+        }
+        self.data.active_torpedoes.append(torpedo)
+
+        advance_torpedoes(self.data, 20.0)
+
+        self.assertFalse(target["sunk"])
+        self.assertEqual(len(self.data.active_torpedoes), 0)
+        self.assertAlmostEqual(torpedo["x_nm"], 40.0 / 3600.0)
+        self.assertEqual(torpedo["remaining_seconds"], 0.0)
 
     def test_torpedo_requires_detected_target(self):
         self.data.sonar_contacts[0]["detected"] = False
@@ -661,5 +750,131 @@ class TorpedoCombatTests(unittest.TestCase):
         self.assertTrue(target["sunk"])
 
 
+
+class CompartmentSystemIntegrationTests(unittest.TestCase):
+    def make_data(self):
+        data = GameData()
+        data.set_boat("orzel")
+        data.depth = 0.0
+        return data
+
+    def test_diesel_room_damage_reduces_surface_diesel_speed(self):
+        data = self.make_data()
+        set_engine_state(data, True)
+        data.speed_level = 4
+        healthy_speed = current_max_speed(data)
+        apply_damage(data, hull=20.0, compartment="diesel_room")
+        self.assertLess(current_max_speed(data), healthy_speed)
+
+    def test_stern_electric_damage_reduces_submerged_electric_speed(self):
+        data = self.make_data()
+        data.depth = 20.0
+        data.electric_motor = True
+        set_engine_state(data, True)
+        data.speed_level = 4
+        healthy_speed = current_max_speed(data)
+        apply_damage(data, hull=20.0, compartment="stern_electric")
+        self.assertLess(current_max_speed(data), healthy_speed)
+
+    def test_battery_compartment_damage_reduces_submerged_speed(self):
+        data = self.make_data()
+        data.depth = 20.0
+        data.electric_motor = True
+        set_engine_state(data, True)
+        data.speed_level = 4
+        healthy_speed = current_max_speed(data)
+        apply_damage(data, hull=20.0, compartment="petty_battery")
+        self.assertLess(current_max_speed(data), healthy_speed)
+
+    def test_control_room_damage_reduces_hydraulic_maintenance(self):
+        data = self.make_data()
+        data.campaign_state["maintenance"] = {"Hydraulika": 100.0}
+        apply_damage(data, hull=10.0, compartment="control_room")
+        self.assertLess(data.campaign_state["maintenance"]["Hydraulika"], 100.0)
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class DeckGunCombatTests(unittest.TestCase):
+    def setUp(self):
+        self.data = GameData()
+        self.data.set_boat("orzel")
+        self.target = {
+            "id": "GUN-TARGET", "name": "Cel działa", "kind": "MERCHANT",
+            "x_nm": 0.5, "y_nm": 0.0, "course": 0.0, "speed": 0.0,
+            "detected": True, "sunk": False, "hull_percent": 100.0,
+        }
+        self.data.sonar_contacts = [self.target]
+        self.data.selected_target_id = self.target["id"]
+        self.data.gun_bearing_degrees = 0.0
+        self.data.gun_elevation_degrees = 45.0
+
+    def test_deck_gun_rejects_invalid_target_hull_without_spending_ammunition(self):
+        for invalid_hull in (float("nan"), float("inf"), -1.0, 101.0, "damaged"):
+            with self.subTest(hull=invalid_hull):
+                self.target["hull_percent"] = invalid_hull
+                ammo_before = self.data.gun_ammo
+                self.assertFalse(fire_deck_gun(self.data))
+                self.assertEqual(self.data.gun_ammo, ammo_before)
+                self.assertIn("NIEPRAWIDŁOWY STAN KADŁUBA", self.data.last_torpedo_message)
+
+    def test_deck_gun_damage_sinks_contact_and_rewards_only_once(self):
+        initial_money = self.data.money
+        for expected_hull in (70.0, 40.0, 10.0, 0.0):
+            self.data.gun_cooldown = 0.0
+            self.assertTrue(fire_deck_gun(self.data))
+            self.assertEqual(self.target["hull_percent"], expected_hull)
+        self.assertTrue(self.target["sunk"])
+        self.assertFalse(self.target["detected"])
+        self.assertEqual(self.data.money - initial_money, 1500)
+        self.assertEqual(len(self.data.combat_events), 4)
+        self.assertTrue(self.data.combat_events[-1]["sunk"])
+
+
+
+class TerminalSubmarineTests(unittest.TestCase):
+    def make_data(self):
+        data = GameData()
+        data.set_boat("orzel")
+        set_engine_state(data, True)
+        data.speed_level = 4
+        data.autopilot = True
+        return data
+
+    def test_navigation_stops_after_hull_is_lost(self):
+        data = self.make_data()
+        data.hull_integrity = 0.0
+        position = (data.position_x_nm, data.position_y_nm)
+
+        advance_navigation(data, 10.0, throttle_input=1, turn_input=1.0)
+
+        self.assertEqual((data.position_x_nm, data.position_y_nm), position)
+        self.assertEqual(data.speed_level, 0)
+        self.assertFalse(data.autopilot)
+        self.assertEqual(data.interior_systems["engines"], "ZATRZYMANE")
+
+    def test_systems_stop_after_flooding_reaches_100_percent(self):
+        data = self.make_data()
+        data.flooding_percent = 100.0
+        data.depth = 30.0
+        before = (
+            data.fuel_percent,
+            data.battery_percent,
+            data.oxygen_percent,
+            data.depth,
+        )
+
+        advance_systems(data, 10.0)
+
+        after = (
+            data.fuel_percent,
+            data.battery_percent,
+            data.oxygen_percent,
+            data.depth,
+        )
+        self.assertEqual(after, before)
+        self.assertEqual(data.speed_level, 0)
+        self.assertFalse(data.autopilot)
+        self.assertEqual(data.interior_systems["engines"], "ZATRZYMANE")

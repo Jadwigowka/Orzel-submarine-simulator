@@ -339,14 +339,18 @@ def from_dict(payload: Any) -> GameData:
     if not isinstance(contacts, list) or len(contacts) > 50:
         raise SaveError("Nieprawidłowa lista kontaktów sonarowych.")
     clean_contacts = []
+    contact_ids = set()
     for index, contact in enumerate(contacts):
         if not isinstance(contact, dict):
             raise SaveError(f"Nieprawidłowy kontakt sonarowy: {index}.")
         contact_id = contact.get("id")
         name = contact.get("name")
         kind = contact.get("kind")
-        if not isinstance(contact_id, str) or len(contact_id) > 20:
+        if not isinstance(contact_id, str) or not contact_id or len(contact_id) > 20:
             raise SaveError("Nieprawidłowy identyfikator kontaktu.")
+        if contact_id in contact_ids:
+            raise SaveError("Powtórzony identyfikator kontaktu sonarowego.")
+        contact_ids.add(contact_id)
         if not isinstance(name, str) or len(name) > 80:
             raise SaveError("Nieprawidłowa nazwa kontaktu.")
         if not isinstance(kind, str) or kind not in {"MERCHANT", "ESCORT"}:
@@ -403,11 +407,19 @@ def from_dict(payload: Any) -> GameData:
             raise SaveError("Nieprawidłowe dane wystrzelonej torpedy.")
         target_id = torpedo.get("target_id")
         launcher = torpedo.get("launcher")
-        if not isinstance(target_id, str) or target_id not in {item["id"] for item in clean_contacts}:
+        if target_id is not None and (
+            not isinstance(target_id, str)
+            or target_id not in {item["id"] for item in clean_contacts}
+        ):
             raise SaveError("Torpeda wskazuje nieznany cel.")
         if not isinstance(launcher, str) or launcher not in {"DZIÓB", "RUFA"}:
             raise SaveError("Nieprawidłowa wyrzutnia torpedy.")
         clean_torpedo = {"target_id": target_id, "launcher": launcher}
+        guidance = torpedo.get("guidance")
+        if guidance is not None:
+            if guidance != "STRAIGHT" or target_id is not None:
+                raise SaveError("Nieprawidłowy tryb naprowadzania torpedy.")
+            clean_torpedo["guidance"] = guidance
         for field in ("x_nm", "y_nm", "course", "speed", "remaining_seconds"):
             value = _finite_number(torpedo.get(field), "active_torpedoes." + field)
             if field == "speed" and not 0 < value <= 80:

@@ -87,6 +87,52 @@ class SaveSystemTests(unittest.TestCase):
         self.assertEqual(len(restored.active_torpedoes), 1)
         self.assertEqual(restored.active_torpedoes[0]["target_id"], "C-01")
 
+    def test_round_trip_preserves_terminal_submarine_state(self):
+        from combat_ai import mission_status
+
+        original = self.make_game()
+        original.hull_integrity = 0.0
+        original.flooding_percent = 100.0
+
+        restored = from_dict(to_dict(original))
+
+        self.assertEqual(restored.hull_integrity, 0.0)
+        self.assertEqual(restored.flooding_percent, 100.0)
+        self.assertEqual(mission_status(restored), "LOST")
+
+    def test_round_trip_preserves_sunk_sonar_contact(self):
+        original = self.make_game()
+        contact = original.sonar_contacts[0]
+        contact.update(
+            hull_percent=0.0,
+            sunk=True,
+            speed=0.0,
+            detected=False,
+            discovered=True,
+        )
+
+        restored = from_dict(to_dict(original))
+        restored_contact = restored.sonar_contacts[0]
+
+        self.assertTrue(restored_contact["sunk"])
+        self.assertEqual(restored_contact["hull_percent"], 0.0)
+        self.assertEqual(restored_contact["speed"], 0.0)
+        self.assertFalse(restored_contact["detected"])
+        self.assertTrue(restored_contact["discovered"])
+
+    def test_round_trip_unguided_torpedo_without_target(self):
+        from game_core import fire_torpedo_straight
+
+        original = self.make_game()
+        original.active_torpedoes = []
+        original.selected_target_id = None
+        self.assertTrue(fire_torpedo_straight(original, "DZIÓB"))
+
+        restored = from_dict(to_dict(original))
+        self.assertEqual(len(restored.active_torpedoes), 1)
+        self.assertIsNone(restored.active_torpedoes[0]["target_id"])
+        self.assertEqual(restored.active_torpedoes[0]["launcher"], "DZIÓB")
+
     def test_round_trip_global_map_destination_and_gun(self):
         original = self.make_game()
         original.current_port = "Gdynia"
@@ -257,6 +303,12 @@ class SaveSystemTests(unittest.TestCase):
     def test_rejects_invalid_sonar_contact(self):
         payload = to_dict(self.make_game())
         payload["sonar_contacts"][0]["speed"] = 500
+        with self.assertRaises(SaveError):
+            from_dict(payload)
+
+    def test_rejects_duplicate_sonar_contact_ids(self):
+        payload = to_dict(self.make_game())
+        payload["sonar_contacts"][1]["id"] = payload["sonar_contacts"][0]["id"]
         with self.assertRaises(SaveError):
             from_dict(payload)
 
