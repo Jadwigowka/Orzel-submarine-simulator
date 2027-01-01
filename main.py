@@ -1700,6 +1700,12 @@ class GameView(arcade.View):
 
     def on_update(self, delta_time):
         delta_time = min(delta_time, 0.25)
+        if mission_status(self.data) == "LOST":
+            self.data.speed_level = 0
+            self.data.autopilot = False
+            self.data.interior_systems["engines"] = "ZATRZYMANE"
+            self.window.show_view(MissionEndView(self.data, False))
+            return
         self.scene_time += delta_time
         advance_personal_weapon_visual(self.data, delta_time)
         self.data.gun_flash = max(0.0, float(getattr(self.data, "gun_flash", 0.0)) - delta_time)
@@ -1771,6 +1777,11 @@ class GameView(arcade.View):
         hunted = is_hunted(self.data)
         air_alert = self.data.campaign_state.get("world", {}).get("air_alert", 0) > 0
         self._simulate(step)
+        if self.data.hull_integrity <= 0 or self.data.flooding_percent >= 100:
+            self.data.speed_level = 0
+            self.data.autopilot = False
+            self.data.interior_systems["engines"] = "ZATRZYMANE"
+            return True
         danger = bool(self.data.combat_events)
         if not hunted and is_hunted(self.data):
             danger = True
