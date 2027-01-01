@@ -376,7 +376,9 @@ def apply_damage(data: GameData, hull: float = 0.0, flooding: float = 0.0,
         raise ValueError("Uszkodzenia muszą być skończonymi, nieujemnymi wartościami") from exc
     if not math.isfinite(hull) or not math.isfinite(flooding) or hull < 0 or flooding < 0:
         raise ValueError("Uszkodzenia muszą być skończonymi, nieujemnymi wartościami")
-    from damage_model import apply_compartment_hit, ensure_damage_state
+    from damage_model import COMPARTMENT_KEYS, apply_compartment_hit, ensure_damage_state
+    if compartment is not None and compartment not in COMPARTMENT_KEYS:
+        raise ValueError(f"Nieznany przedział okrętu: {compartment!r}")
     damage_state = ensure_damage_state(data)
     data.hull_integrity = _clamp_percent(data.hull_integrity - hull)
     data.flooding_percent = _clamp_percent(data.flooding_percent + flooding)
