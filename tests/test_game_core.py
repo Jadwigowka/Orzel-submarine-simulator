@@ -2,7 +2,7 @@ import math
 import unittest
 from unittest.mock import patch
 
-from game_core import GameData, SHIPS, advance_navigation, fire_deck_gun, set_engine_state, advance_systems, apply_damage, set_propulsion_mode, advance_sonar, set_sonar_mode, trigger_active_sonar, initialize_sonar_contacts, select_sonar_target, fire_torpedo, advance_torpedoes, current_max_speed, teleport_near_nearest_enemy
+from game_core import GameData, SHIPS, advance_navigation, fire_deck_gun, set_engine_state, advance_systems, apply_damage, set_propulsion_mode, advance_sonar, set_sonar_mode, trigger_active_sonar, initialize_sonar_contacts, select_sonar_target, fire_torpedo, advance_torpedoes, current_max_speed, teleport_near_nearest_enemy, sink_contact
 import ship_models
 
 
@@ -521,6 +521,23 @@ class TorpedoCombatTests(unittest.TestCase):
         target["course"] = 0.0
         target["speed"] = 0.0
         target["detected"] = True
+
+    def test_sinking_contact_twice_awards_reward_only_once(self):
+        target = self.data.sonar_contacts[0]
+        self.data.selected_target_id = target["id"]
+        initial_money = self.data.money
+
+        sink_contact(self.data, target)
+        money_after_first_sink = self.data.money
+        sink_contact(self.data, target)
+
+        self.assertEqual(money_after_first_sink - initial_money, 1500)
+        self.assertEqual(self.data.money, money_after_first_sink)
+        self.assertTrue(target["sunk"])
+        self.assertEqual(target["hull_percent"], 0.0)
+        self.assertEqual(target["speed"], 0.0)
+        self.assertFalse(target["detected"])
+        self.assertIsNone(self.data.selected_target_id)
 
     def test_select_and_fire_torpedo(self):
         target = select_sonar_target(self.data)
