@@ -87,6 +87,26 @@ class SaveSystemTests(unittest.TestCase):
         self.assertEqual(len(restored.active_torpedoes), 1)
         self.assertEqual(restored.active_torpedoes[0]["target_id"], "C-01")
 
+    def test_round_trip_preserves_sunk_sonar_contact(self):
+        original = self.make_game()
+        contact = original.sonar_contacts[0]
+        contact.update(
+            hull_percent=0.0,
+            sunk=True,
+            speed=0.0,
+            detected=False,
+            discovered=True,
+        )
+
+        restored = from_dict(to_dict(original))
+        restored_contact = restored.sonar_contacts[0]
+
+        self.assertTrue(restored_contact["sunk"])
+        self.assertEqual(restored_contact["hull_percent"], 0.0)
+        self.assertEqual(restored_contact["speed"], 0.0)
+        self.assertFalse(restored_contact["detected"])
+        self.assertTrue(restored_contact["discovered"])
+
     def test_round_trip_unguided_torpedo_without_target(self):
         from game_core import fire_torpedo_straight
 
