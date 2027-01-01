@@ -87,6 +87,19 @@ class SaveSystemTests(unittest.TestCase):
         self.assertEqual(len(restored.active_torpedoes), 1)
         self.assertEqual(restored.active_torpedoes[0]["target_id"], "C-01")
 
+    def test_round_trip_preserves_terminal_submarine_state(self):
+        from combat_ai import mission_status
+
+        original = self.make_game()
+        original.hull_integrity = 0.0
+        original.flooding_percent = 100.0
+
+        restored = from_dict(to_dict(original))
+
+        self.assertEqual(restored.hull_integrity, 0.0)
+        self.assertEqual(restored.flooding_percent, 100.0)
+        self.assertEqual(mission_status(restored), "LOST")
+
     def test_round_trip_preserves_sunk_sonar_contact(self):
         original = self.make_game()
         contact = original.sonar_contacts[0]
