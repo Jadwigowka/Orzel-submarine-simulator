@@ -326,7 +326,7 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
         @self.select_difficulty.event("on_click")
         def on_select_difficulty(event):
             levels = ["Easy", "Normal", "Hard"]
-            current = levels.index(self.game_data.difficulty)
+            current = levels.index(self.game_data.difficulty) if self.game_data.difficulty in levels else 1
             self.game_data.difficulty = levels[(current + 1) % len(levels)]
 
         @self.start_mission_button.event("on_click")
@@ -341,6 +341,11 @@ class GameCreation(arcade.View):  # Widok tworzenia i konfiguracji gry
             if missing:
                 self.message = "Uzupełnij: " + ", ".join(missing) + "."
                 return
+            if not commander_matches_boat(self.game_data.captain, self.game_data.boat):
+                self.message = "Wybrany historyczny dowódca nie pasuje do tego okrętu. Wybierz innego kapitana."
+                return
+            if self.game_data.difficulty not in DIFFICULTY_NAMES:
+                self.game_data.difficulty = "Normal"
             ensure_campaign_data(self.game_data)
             self.game_data.campaign_state["mission_selected"] = True
             self.window.show_view(GameView(self.game_data))
@@ -637,7 +642,9 @@ class Starting_port_selection(arcade.View):
     def __init__(self, game_data: GameData):
         super().__init__()
         self.game_data = game_data
-        self.selected = game_data.starting_port or "Gdynia"
+        # Niepoprawna nazwa portu w starszym lub ręcznie zmienionym stanie
+        # nie może przerwać rysowania ekranu wyboru.
+        self.selected = game_data.starting_port if game_data.starting_port in PORTS else "Gdynia"
         self.message = "Wybierz bazę początkową."
 
     def on_show_view(self):
