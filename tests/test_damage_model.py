@@ -82,5 +82,30 @@ class CompartmentDamageTests(unittest.TestCase):
         self.assertEqual(original, loaded)
 
 
+    def test_apply_damage_rejects_non_numeric_values_with_value_error(self):
+        for invalid in ("uszkodzenie", None, object()):
+            with self.subTest(value=repr(invalid)):
+                with self.assertRaises(ValueError):
+                    apply_damage(self.data, hull=invalid)
+                with self.assertRaises(ValueError):
+                    apply_damage(self.data, flooding=invalid)
+
+    def test_apply_damage_rejects_non_finite_and_negative_values(self):
+        for invalid in (float("nan"), float("inf"), float("-inf"), -1.0):
+            with self.subTest(value=invalid):
+                with self.assertRaises(ValueError):
+                    apply_damage(self.data, hull=invalid)
+                with self.assertRaises(ValueError):
+                    apply_damage(self.data, flooding=invalid)
+
+    def test_invalid_damage_does_not_change_submarine_state(self):
+        before_hull = self.data.hull_integrity
+        before_flooding = self.data.flooding_percent
+        with self.assertRaises(ValueError):
+            apply_damage(self.data, hull="NaN", flooding=5.0)
+        self.assertEqual(self.data.hull_integrity, before_hull)
+        self.assertEqual(self.data.flooding_percent, before_flooding)
+
+
 if __name__ == "__main__":
     unittest.main()
